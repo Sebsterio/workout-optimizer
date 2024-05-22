@@ -1,0 +1,23 @@
+$_initial: #808080;
+
+// :root, [data-theme="default"] {
+:root {
+	// params:
+	--scheme--neutral: #{$_initial}; // main layer bg and text
+	// --scheme--alt: #{$_initial}; /// neutral-variant
+	--scheme--base: #{$_initial}; ///// panels, buttons
+	--scheme--alt: #{$_initial}; ////// links, headlines, floating buttons, selection
+	--scheme--action: #{$_initial}; /// interactive | cta ??
+	--scheme--accent: #{$_initial}; /// native controls: slider, checkbox, scrollbar (?)
+
+	// overwrites:
+	--image--base: null; ////// gradient, texture, pattern
+
+	// fn params:
+	--lightness-step: 10%; //// emphasis
+	--saturation-step: 10%; /// availability
+	// --emphasis-step: 10%; // semantic ?
+}
+
+// (i): fallback
+// var(--custom-prop, var(--default-value, initial));

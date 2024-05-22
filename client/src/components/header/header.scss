@@ -1,4 +1,4 @@
-@use "src/style/library" as *;
+@use "/src/style/library/_index.scss" as *;
 
 .header {
 	width: 100vw;
@@ -41,7 +41,8 @@
 .nav-link {
 	flex: 1 1 100%;
 	text-decoration: none;
-	color: $color-text;
+	// color: $color-text;
+	color: $color--base--ink;
 	@include flex-bar;
 	padding: $spacing-xs $spacing-xxs;
 

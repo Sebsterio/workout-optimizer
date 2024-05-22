@@ -1,9 +1,26 @@
+@use "src/style/library" as *;
+
 .button {
-	flex: 1 0 auto;
-	margin: 2px;
+	flex: 1 0 auto; // # out
+	margin: 2px; // # out
 	padding: 0.5em;
 
+	background: $color--control--bg;
+	color: $color--control--ink;
+
+	&:disabled {
+		background: $color--control-disabled--bg;
+		color: $color--control-disabled--ink;
+	}
+
+	&:not(:disabled) {
+		&:hover {
+			background: $color--control-highlight--bg;
+			color: $color--control-highlight--ink;
+		}
+	}
+
 	&--active {
-		border: 2px solid blue;
+		border: 2px solid blue; // ???
 	}
 }

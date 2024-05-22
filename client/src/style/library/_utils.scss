@@ -1,0 +1,94 @@
+// TEMP placeholder implementation
+@function color-change($color, $shade) {
+	$weight: calc(math.abs($shade * 2 - 100) * 1%);
+	@if $shade > 50 {
+		@return color-mix(in srgb, $color, black $weight);
+	}
+	@return color-mix(in srgb, $color, white $weight);
+}
+
+/// Selects scheme-color parameter by token name
+@function scheme($name) {
+	@return var(--scheme--#{$name});
+}
+
+/// Generates a scheme-color variant
+@function palette($name, $level: null) {
+	$color: scheme($name);
+	@if $level {
+		@return color-change($color, calc($level / 10));
+	}
+	@return $color;
+}
+
+/// Generates a contrast-color for a selected scheme-color
+@function palette-on($name, $level: null) {
+	@if $level == null or $level > 500 {
+		@return rgb(205, 205, 205);
+	}
+	@return black;
+}
+
+// WIP
+// @function _palette_($name, $lightness, $contrast: false) {
+// 	@if $contrast { @return palette-on($name, $lightness); }
+// 	@return palette($name, $lightness);
+// }
+
+// ------------------------------------------------------
+
+/// Adds black (quantised)
+@function shade($color, $steps: 1) {
+	$weight: calc(100% + $steps * var(--lightness-step));
+	@return color-mix(in srgb, $color, black $weight);
+}
+
+/// Adds white (quantised)
+@function tint($color, $steps: 1) {
+	$weight: calc(100% - $steps * var(--lightness-step));
+	@return color-mix(in srgb, $color, white $weight);
+}
+
+/// Adds gray (quantised)
+@function tone($color, $steps: 1) {
+	$weight: calc($steps * var(--saturation-step));
+	@return color-mix(in srgb, $color, gray $weight);
+}
+
+// =========================== LATER ===========================
+
+// ALT: quote the filter function then unquote() it.
+// css: * { filter: unquote("filter-function(values)") }
+
+// ALT: Sass is case-sensitive, but CSS isn’t.
+// css: Min(a, b); HSL(a,b,c)
+
+// // Ref: https://codyhouse.co/blog/post/how-to-combine-sass-color-functions-and-css-variables
+// @function lightness($color, $lightnessMultiplier){
+//   $color: str-replace($color, 'var(');
+//   $color: str-replace($color, ')');
+//   $color-h: var(#{$color+'-h'});
+//   $color-s: var(#{$color+'-s'});
+//   $color-l: var(#{$color+'-l'});
+//   @return hsl($color-h, $color-s, calc(#{$color-l} * #{$lightnessMultiplier}));
+// }
+
+// ----------------------------------------------
+// $color-data: (bg: (app: #f9fafc ))
+// $bg1: color(bg, brand);       // coloring a background
+// $tx1: color(text, primary);   // coloring a text
+// ----------------------------------------------
+
+// @function color($category, $type) {
+// 	$fetched-color: map-get(map-get($color-data, $category), $type);
+
+// 	@if map-has-key($color-data, $fetched-color) {
+// 		$fetched-color: map-get(map-get($color-data, $fetched-color), $type);
+// 	}
+
+// 	@if type-of($fetched-color) == color {
+// 		@return $fetched-color;
+// 	} @else {
+// 		@error 'Color `#{$category} - #{$type}` not found. Available colors: #{$color-data}';
+// 	}
+// }

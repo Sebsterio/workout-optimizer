@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Route, Switch } from "react-router-dom";
 
+import ColorViewer from "components/color-viewer";
 import Header from "components/header";
 import Spinner from "components/spinner";
 import AccountPage from "containers/account";
@@ -24,9 +25,13 @@ const App = ({ isAuthenticated, isIncognito, isLoading, loadUser }) => {
 	});
 
 	return (
-		<div className="app" style={cssVars}>
+		<div className="app app__background app__background--animated" style={cssVars}>
 			{userIsDefined && <Header routes={routes} />}
+
 			<Alert />
+
+			<ColorViewer />
+
 			<main>
 				{isLoading ? <Spinner /> : userIsDefined ? <Switch>{pages}</Switch> : <AccountPage />}
 				<Modal />

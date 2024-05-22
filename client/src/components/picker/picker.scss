@@ -7,7 +7,7 @@
 	gap: $spacing-m;
 	justify-content: center;
 	list-style-type: none;
-	background-color: var(--background-color);
+	background-color: $color--section---bg;
 
 	// TODO extend Menu with bg:app|primary|etc.. OR replace with Accordion or Modal
 	margin-top: -1rem;

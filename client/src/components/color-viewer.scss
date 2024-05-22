@@ -1,0 +1,35 @@
+@use "src/style/library" as *;
+
+// TEMP - testing
+
+/* stylelint-disable-next-line selector-class-pattern */
+.ColorViewer__palette {
+	display: flex;
+	justify-content: center;
+
+	& .test {
+		width: 50px;
+		height: 50px;
+		display: inline-block;
+	}
+
+	@each $level in 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950 {
+		& .bg-#{$level} {
+			background: palette(neutral, $level);
+			color: palette-on(neutral, $level);
+		}
+		& .bg1-#{$level} {
+			background: palette(base, $level);
+			color: palette-on(base, $level);
+		}
+	}
+}
+
+/* stylelint-disable-next-line selector-class-pattern */
+.ColorViewer__scheme {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 30;
+	margin-top: 30px;
+}
