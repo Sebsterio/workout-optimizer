@@ -26,7 +26,7 @@ export function hexToRgb(hex) {
 		.substring(0, 7)
 		.replace(shortHexRegx, (_, ...rgb) => rgb.map((c) => c + c).join(""));
 	const hexArr = hexSplitRegx.exec(hex6) ?? (console.error("Invalid hex:", hex), []);
-	const [_, r, g, b] = hexArr.map((val, i) => (i ? parseInt(val, 16) : 0)); // eslint-disable-line no-unused-vars
+	const [_, r, g, b] = hexArr.map((val, i) => (i ? parseInt(val, 16) : 0));
 	return { r, g, b };
 }
 
@@ -48,7 +48,7 @@ export function rgbToHsv(rgb) {
 }
 
 // prettier-ignore
-/* eslint-disable no-sequences, no-unused-expressions */
+
 export function hsvToRgb(hsv) {
 	const h = hsv.h / 360, s = hsv.s / 100, v = hsv.v / 100; 
 	const i = Math.floor(h * 6);

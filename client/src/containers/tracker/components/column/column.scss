@@ -1,9 +1,9 @@
 @use "src/style/library" as *;
 
-$bg-color-side: rgba(255, 255, 255, 0.5);
+$bg-color-side: rgb(255 255 255 / 50%);
 $bg-color-side-head: $bg-color-side;
 $bg-color-content-head: $bg-color-side;
-$bg-color-content-head-today: rgba(255, 255, 255, 0.2);
+$bg-color-content-head-today: rgb(255 255 255 / 20%);
 
 $gap: 4px; // $spacing-xxs;
 
@@ -37,7 +37,7 @@ $gap: 4px; // $spacing-xxs;
 			background: $bg-color-content-head;
 		}
 
-		&:not(.tracker-column--side > &):before {
+		&:not(.tracker-column--side > &)::before {
 			height: calc(100% - $gap);
 		}
 
@@ -72,6 +72,7 @@ $gap: 4px; // $spacing-xxs;
 		color: $color-text-strong;
 	}
 
+	/* stylelint-disable-next-line no-descending-specificity */
 	&--today &__head::before {
 		background: $bg-color-content-head-today !important;
 	}
@@ -89,6 +90,7 @@ $gap: 4px; // $spacing-xxs;
 		width: 100%;
 		background: inherit;
 
+		/* stylelint-disable-next-line no-descending-specificity */
 		&::before {
 			height: 101%;
 			clip-path: polygon(

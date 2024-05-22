@@ -8,9 +8,9 @@
 		height: 100%;
 		// max-width: $screen-l;
 		margin: auto;
-		@include flexBar;
+		@include flex-bar;
 
-		@include minWidth("s") {
+		@include min-width("s") {
 			justify-content: space-between;
 		}
 	}
@@ -21,8 +21,8 @@
 		font-family: "Trade Winds", cursive;
 		user-select: none;
 
-		@include minWidth("s") {
-			@include flexBar;
+		@include min-width("s") {
+			@include flex-bar;
 			padding: 0 $spacing-m;
 		}
 	}
@@ -42,10 +42,10 @@
 	flex: 1 1 100%;
 	text-decoration: none;
 	color: $color-text;
-	@include flexBar;
+	@include flex-bar;
 	padding: $spacing-xs $spacing-xxs;
 
-	@include minWidth("xs") {
+	@include min-width("xs") {
 		padding: $spacing-m;
 	}
 
@@ -53,7 +53,7 @@
 		// smaller on mobile
 		transition: transform $duration-short;
 		transform: scale(0.9);
-		@include minWidth("xs") {
+		@include min-width("xs") {
 			transform: none;
 		}
 	}
@@ -69,13 +69,13 @@
 		transform-origin: left;
 		transition: none;
 
-		@include minWidth("s") {
+		@include min-width("s") {
 			width: auto;
 			transform: translateX(0); // `none` blocks :after transform
 			opacity: 1;
 
 			// Custom underline on desktop && hover
-			&:after {
+			&::after {
 				content: "";
 				display: block;
 				position: absolute;
@@ -99,8 +99,8 @@
 		opacity: 1;
 		transform: translateX(0); // `none` causes a bug
 
-		@include minWidth("s") {
-			&:after {
+		@include min-width("s") {
+			&::after {
 				transform: none;
 			}
 		}

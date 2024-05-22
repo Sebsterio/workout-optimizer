@@ -5,8 +5,7 @@
 	display: flex;
 	align-items: center;
 	padding: 1rem;
-	overflow-x: hidden;
-	overflow-y: auto;
+	overflow: hidden auto;
 
 	&__content {
 		width: 100%;
