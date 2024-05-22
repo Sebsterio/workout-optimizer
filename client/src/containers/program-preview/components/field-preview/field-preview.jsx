@@ -24,7 +24,7 @@ export const FieldPreview = ({ field }) => {
 				<Row center>
 					<Table
 						headCells={["Label", "Intensity", "Recovery"]}
-						bodyRows={levels.map((level, i) => {
+						bodyRows={levels.map((level) => {
 							const { label, intensity, rest } = level;
 							return [label, intensity, rest];
 						})}

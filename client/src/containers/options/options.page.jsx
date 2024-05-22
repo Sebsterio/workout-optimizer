@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 
 import { Button, ColorPicker, Heading, Menu, Page, Stack } from "components";
-import { gradients, useThemeContext } from "theme";
+import { schemes as gradients, useThemeContext } from "theme";
 
 const OptionsPage = () => {
 	const { bgName, bgId, setBgId } = useThemeContext();

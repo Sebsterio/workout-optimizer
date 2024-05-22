@@ -11,15 +11,17 @@
 	border: var(--border) solid red;
 
 	&--current {
-		background-color: rgb(250, 226, 226);
+		background-color: rgb(250 226 226);
 	}
 
 	&--level-1 {
 		--border: 1px;
 	}
+
 	&--level-2 {
 		--border: 2px;
 	}
+
 	&--level-3 {
 		--border: 3px;
 	}
