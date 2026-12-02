@@ -1,4 +1,5 @@
 @use "src/style/library" as *;
+@use "src/style/theme" as *; // TEMP: proto
 
 .app {
 	width: 100vw;
@@ -10,16 +11,17 @@
 	flex-flow: column nowrap;
 
 	&__background {
-		$angle: 135deg; // temp-unused: vars unsupported by gradient-preview tool
-		$duration: 6s;
-
-		background-color: var(--background-color);
-		background-image: var(--background-image);
-		background-attachment: fixed;
+		background-color: $color--base--bg;
+		background-image: $bg-image--base; // $-img-...
 
 		&--animated {
-			background-size: 200% 200%;
+			$angle: 135deg; // unused (temp): vars not supported by gradient-previewer tool
+			$duration: 6s;
+
+			background-attachment: fixed;
+			background-size: 200% 200%; // > adjust at the end
 			// background-size: 1000% 1000%;
+
 			@include animation(slide, $duration);
 		}
 	}

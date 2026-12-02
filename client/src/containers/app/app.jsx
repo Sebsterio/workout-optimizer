@@ -21,9 +21,17 @@ const App = ({ isAuthenticated, isIncognito, isLoading, loadUser }) => {
 	});
 
 	return (
-		<div className="app">
+		<div className="app app__background app__background--animated">
 			{userIsDefined && <Header routes={routes} />}
 			<Alert />
+
+			{/* TEMP */}
+			{/* <div className="ui-glass__card">
+				<p>ui-glass</p>
+				<p>ui-glass</p>
+				<p>ui-glass</p>
+			</div> */}
+
 			<main>
 				{isLoading ? <Spinner /> : userIsDefined ? <Switch>{pages}</Switch> : <AccountPage />}
 				<Modal />

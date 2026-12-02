@@ -1,9 +1,41 @@
-// ------ Colors ------
+@use "utils" as *;
 
-:root {
-	--background-color: "#000";
-	--background-image: "#000";
-}
+// ---------------------------------------------------------------------------- //
+//                                 THEME                                        //
+// ---------------------------------------------------------------------------- //
+
+//// Color - legacy
+
+$color--transparent: rgb(0 0 0 / 0%); // more reliable than "transprent";
+
+$color--base--bg: palette(base);
+$color--base--ink: palette-on(base);
+
+$color--main--bg: palette(neutral, 100);
+$color--main--ink: palette-on(neutral, 100); // ink: text, border, shadow, fill, stroke
+$color--main--ink-strong: shade(palette-on(neutral, 100)); //// headings
+$color--main--ink-subtle: tint(palette-on(neutral, 100)); ///// labels, placeholders
+$color--main--ink-muted: tone(palette-on(base, 100)); ///////// grayed-out
+$color--main--ink-highlight: palette-on(base, 100); // mix ? // colored
+
+$color--section--bg: palette(neutral, 200);
+
+$color--control--bg: palette(neutral, 100);
+$color--control--ink: palette-on(neutral, 100);
+$color--control-highlight--bg: palette(neutral, 200);
+$color--control-highlight--ink: tint(palette-on(neutral, 200));
+$color--control-disabled--bg: palette(neutral, 50);
+$color--control-disabled--ink: tone(palette-on(neutral, 50));
+$color--control-primary--bg: palette(base);
+$color--control-primary--ink: palette-on(base);
+
+//// Color
+
+// $color--main-lowered: "__"; /// section, article
+// $color--main-raised: "__"; //// card, modal
+
+// $color-of--ui-bg--highlight: '___'
+// $color-on--ui-bg--highlight: '___'
 
 $color-background: var(--background-color);
 
@@ -13,17 +45,25 @@ $color-text-weak: rgb(128 128 128);
 
 $color-transparent: rgb(0 0 0 / 0%); // for gradients
 
-// ------ Box-shadoow ------
+//// Bg-image
 
+$bg-image--base: var(--image--base);
+
+//// Box-shadoow
+
+// TODO: mixin/function
 $box-shadow-container: 0 0.1rem 0.6rem 0 rgb(0 0 0 / 60%);
-
 $box-shadow-item: 0 0 0.3rem 0 rgb(0 0 0 / 15%);
 $box-shadow-item-strong: 0 0 0.6rem 0 rgb(0 0 0 / 30%);
 // $box-shadow-item-inset: inset 0 0 0.2rem 0 rgba(0, 0, 0, 0.2);
+// $box-shadow-primary: 0 0 0.2rem 0 $color--primary;
 
-// $box-shadow-primary: 0 0 0.2rem 0 $color-primary;
+//
+// ---------------------------------------------------------------------------- //
+//                                 LAYOUT                                       //
+// ---------------------------------------------------------------------------- //
 
-// ------ Spacing ------
+//// Spacing
 
 $spacing-xxs: 0.3rem;
 $spacing-xs: 0.5rem;
@@ -32,11 +72,11 @@ $spacing-m: 1rem;
 $spacing-l: 1.5rem;
 $spacing-xl: 2rem;
 
-// ------ Radius ------
+//// Radius
 
 $radius-1: 0.2rem;
 
-// ------ Sizing ------
+//// Sizing
 
 $sizing-xs: 0.7rem;
 $sizing-s: 0.9rem;
@@ -46,29 +86,26 @@ $sizing-l: 1.4rem;
 $sizing-2xl: 2.8rem;
 $sizing-3xl: 3.5rem;
 
-// ------ Duration ------
+//// Duration
 
 $duration-short: 0.2s;
 // $duration-medium: 0.4s;
 
-// ------ Timing function ------
+//// Timing function
 
 $timing-bounce: cubic-bezier(0.77, 2.14, 0.77, 0.93);
 
-// ------ Screen width ------
+//// Screen width
 
 $screen-xs: 350px;
 $screen-s: 700px;
-$screen-m: 900px; // unused
-$screen-l: 1200px; // unused
-$screen-xl: 1500px; // unused
+// $screen-m: 900px;
+// $screen-l: 1200px;
+// $screen-xl: 1500px;
 
-// ====================== Tracker ======================
-
-/* stylelint-disable-next-line no-duplicate-selectors */
-:root {
-	--cell-size: 100px;
-}
+// ---------------------------------------------------------------------------- //
+//                                TRACKER                                       //
+// ---------------------------------------------------------------------------- //
 
 $cell-size: var(--cell-size);
 $head-height: calc(var(--cell-size) / 3);
