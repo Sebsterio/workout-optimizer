@@ -13,8 +13,8 @@ const user = {
 };
 const entry = { dateStr: "2026-01-01", content: JSON.stringify({ smoke: stamp }) };
 
-let token = null;
-let logCreated = false;
+let token = null; // sent as x-auth-token when set
+let registeredToken = null;
 
 // expected: one status code or an array of allowed codes.
 async function call(method, path, body, expected) {
@@ -40,9 +40,12 @@ async function step(name, fn) {
 }
 
 async function cleanup() {
+	// Fall back to the register token, so the user is removed even when login failed.
+	token = token || registeredToken;
 	if (!token) return;
 	try {
-		if (logCreated) await call("DELETE", "/api/log", undefined, 200);
+		// 400 means "Log does not exist": nothing to remove.
+		await call("DELETE", "/api/log", undefined, [200, 400]);
 		await call("POST", "/api/auth/delete", { password: user.password }, 200);
 		console.log("ok   cleanup (log and user deleted)");
 	} catch (e) {
@@ -57,9 +60,8 @@ try {
 
 	const registered = await step("register", () => call("POST", "/api/auth/register", user, 200));
 	if (!registered?.token) throw new Error("register: no token in response");
-	token = registered.token;
+	registeredToken = registered.token;
 
-	token = null;
 	const loggedIn = await step("login", () =>
 		call("POST", "/api/auth/login", { email: user.email, password: user.password }, 200)
 	);
@@ -72,7 +74,6 @@ try {
 	await step("create log", () =>
 		call("POST", "/api/log/create", { dateModified: new Date().toISOString(), PTs: [], entries: [] }, 201)
 	);
-	logCreated = true;
 
 	await step("add entry", () =>
 		call("POST", "/api/log/entry", { ...entry, dateModified: new Date().toISOString() }, 200)

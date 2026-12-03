@@ -1,3 +1,70 @@
 # workout-optimizer
 
-Exercise Tracker PWA
+Exercise Tracker PWA: an Express + MongoDB API and a React single-page app.
+
+## Getting started (Windows)
+
+The commands below are for PowerShell. Git Bash, macOS and Linux work the same way, except for setting `NODE_ENV`.
+
+### Prerequisites
+- **Node 26** and **npm 11 or later**. The version is pinned in `.nvmrc`; with nvm-windows, run `nvm install 26` and
+  `nvm use 26`.
+- **A MongoDB database.** A free MongoDB Atlas cluster works. Your IP must be on the cluster's network access list.
+
+### Configure
+Copy the example env files and fill in the values:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item client/.env.example client/.env
+```
+
+| File | Variable | Required | Meaning |
+|---|---|---|---|
+| `.env` | `MONGO_URI` | yes | MongoDB connection string |
+| `.env` | `JWT_SECRET` | yes | Secret for signing auth tokens; any long random string |
+| `.env` | `PORT` | no | API port, default `5000` |
+| `.env` | `NODE_ENV` | no | Set to `production` to serve the built client (see below) |
+| `client/.env` | `ESLINT_USE_FLAT_CONFIG` | no | Leave empty; the client uses `.eslintrc.js` |
+
+### Install and run
+
+```powershell
+npm ci
+npm ci --prefix client
+npm run dev
+```
+
+`npm run dev` starts the API on http://localhost:5000 (restarted by nodemon on changes) and the client dev server on
+http://localhost:3000, which proxies `/api` to the API. Open http://localhost:3000.
+
+### Smoke test
+With the API running, in a second terminal:
+
+```powershell
+node scripts/smoke.mjs
+```
+
+It registers a throwaway user, logs in, creates a log, adds an entry and checks that sync returns it. It then deletes
+the user and the log. It exits 0 on success and 1 on failure. Set `$env:BASE_URL` to test a server that isn't on
+`http://localhost:5000`.
+
+### Production build
+
+```powershell
+npm run client-build
+$env:NODE_ENV='production'; npm start
+```
+
+The API then serves the built client from `client/build` at http://localhost:5000. Run
+`Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
+mode.
+
+## Project docs
+- [docs/PRODUCT.md](docs/PRODUCT.md): what the product is for
+- [docs/ROADMAP.md](docs/ROADMAP.md): milestones
+- [docs/STATUS.md](docs/STATUS.md): current state
+- [docs/decisions/](docs/decisions/README.md): architecture decision records
+
+## License
+[MIT](LICENSE)
