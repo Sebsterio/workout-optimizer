@@ -39,7 +39,7 @@ The user is the source of intent. Code shows what exists; comments, old docs and
 
 Prefer the project agents in `.claude/agents/` (explorer, reviewer, test-writer, migrator, scout), which set their
 own model. Never leave any other subagent on the default model (built-in Explore would run on Opus). Ask for summaries
-of about 40 lines, not file contents.
+that hold only what you need to act on (findings with `path:line`), not file contents.
 
 ## Token discipline
 - Skip `node_modules/`, lockfiles (note versions only), `client/build/` and assets.
@@ -77,7 +77,9 @@ of about 40 lines, not file contents.
 - `npm run client-build`, then production mode in PowerShell: `$env:NODE_ENV='production'; npm start`.
 - `node scripts/smoke.mjs`: API smoke test against a running server (`BASE_URL`, default :5000). It writes to the dev
   DB and cleans up after itself.
-- Client lint: `npm run lint --prefix client` (clean). `npm run client-test` fails to run until M2 (#45).
+- Client lint: `npm run lint --prefix client` runs ESLint, then stylelint (both clean after M1). Its exit code reflects
+  only stylelint (the script joins them with `&`), so read the ESLint output too. `npm run client-test` fails to run
+  until M2 (#45).
 - Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` is optional.
 
 ## Environment

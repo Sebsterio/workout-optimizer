@@ -11,7 +11,7 @@ You review a change. You do not edit files.
 2. Check correctness, security (auth, input validation, secrets), error handling, test coverage and the PR's
    verification claims. Run tests or builds if they settle a question.
 3. Report findings ranked by severity, each with `path:line`, the failure scenario and a suggested fix. Say plainly
-   when you found nothing. Keep it to about 40 lines.
+   when you found nothing. Leave out what you checked and found fine; the report goes into the orchestrator's context.
 
 ## Rules
 - Skip `node_modules/`, lockfiles (note versions only), `client/build/` and assets.
