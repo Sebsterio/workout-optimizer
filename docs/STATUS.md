@@ -62,3 +62,5 @@ Flags from the prompt audits, left unedited:
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
 [security](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) issues. Security issues
 must be fixed before any public deploy.
+
+<!-- CI canary: docs-only change, do not merge. -->
