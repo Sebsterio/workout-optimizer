@@ -34,8 +34,12 @@ Precedence: the step issue (including its "Plan review additions" section) > the
 5. Wait for CI in the background: `gh pr checks <pr> --watch --fail-fast` with `run_in_background`. Don't poll. If a
    job fails, read its log (`gh run view <id> --log-failed`), fix and push. Rerun a likely flake once
    (`gh run rerun <id> --failed`).
-6. Run the **reviewer** agent on the PR (effort `xhigh` for steps 7–10). Fix its findings, or list the ones you
-   defer in the PR as follow-up issues. Its verdict must be "approve".
+6. Run the **reviewer** agent on the PR (effort `xhigh` for steps 7–10). Besides the diff, ask it to check:
+   - changes that could weaken CI without touching a guardrail file: `package.json` scripts, `vitest.config.mjs`,
+     `playwright.config.mjs`, `scripts/vitest.mjs`, lint configs;
+   - every test that was removed or loosened.
+
+   Fix its findings, or list the ones you defer in the PR as follow-up issues. Its verdict must be "approve".
 7. Merge: `gh pr merge <pr> --squash --delete-branch --match-head-commit <sha>`, where `<sha>` comes from
    `gh pr view <pr> --json headRefOid -q .headRefOid`. The guard-merge hook checks ci-pass, the head and the paths.
 8. Wait for the `m4` push run to go green (`gh run list --branch m4 --event push --limit 1`, then

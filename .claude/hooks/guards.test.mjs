@@ -157,3 +157,59 @@ test("--repo limits each hook to this repo", () => {
 		assert.equal(run(hook, bash(cmd), {}, ["--repo", repo]).code, 2, `${hook} inside the repo`);
 	}
 });
+
+// Bypasses and false positives found by the adversarial review of PR #105.
+test("review fixes: merge and admin bypasses are blocked", () => {
+	const ok = fixture("review-ok");
+	for (const cmd of [
+		`gh pr edit 7 --base main; gh pr merge 7 --squash --match-head-commit ${SHA}`,
+		`gh pr merge 7 --squash --match-head-commit ${SHA} && echo done`,
+		"bash -c 'gh pr merge 7 --admin'",
+		'cmd /c "gh pr merge 7 --admin --merge"',
+		"Start-Process gh -ArgumentList 'pr merge 7 --admin'",
+		"bash <<'EOF'\ngh pr merge 7 --admin\nEOF",
+		"gh pr edit 7 --base main",
+		"gh pr edit 7 -B master",
+		"gh api graphql --input body.json",
+		"gh api graphql -F query=@q.graphql",
+		'gh api graphql -f query="$(cat m.gql)"',
+		"gh api -iXDELETE repos/o/r/git/refs/heads/m4",
+		"gh alias set mm 'pr merge'",
+		"gh extension install someone/gh-x",
+		"gh auth status --show-token",
+		"git credential fill",
+		"curl -X POST -H 'Authorization: token x' https://api.github.com/repos/o/r/pulls/7/merge",
+		"Invoke-RestMethod -Method Put https://api.github.com/repos/o/r/pulls/7/merge",
+	]) {
+		assert.equal(run("guard-merge.mjs", bash(cmd), ok).code, 2, cmd);
+	}
+	for (const cmd of [
+		"gh pr edit 7 --base m4",
+		"gh pr edit 7 --add-label fixed-in-m4",
+		"gh auth status",
+		"gh pr create --base m4 --body-file - <<'EOF'\nMerged with gh pr merge 7 --squash --admin later\nEOF",
+	]) {
+		assert.equal(run("guard-merge.mjs", bash(cmd), ok).code, 0, cmd);
+	}
+	assert.equal(run("guard-push.mjs", bash("bash -c 'git push origin main'")).code, 2, "nested push");
+});
+
+test("review fixes: more guardrail files, fewer false positives", () => {
+	const edit = (file_path) => ({ tool_name: "Write", tool_input: { file_path } });
+	for (const p of [".mcp.json", "CLAUDE.local.md", ".gitleaksignore", ".gitleaks.toml", "C:/Users/x/.claude.json"]) {
+		assert.equal(run("guard-edit.mjs", edit(p)).code, 2, p);
+	}
+	for (const cmd of ["cat > .env <<'EOF'\nX=1\nEOF", "echo x > .mcp.json"]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 2, cmd);
+	}
+	for (const cmd of [
+		'git commit -m "fix: load JWT_SECRET from .env in tests"',
+		'gh pr create --title "x" --body "Reads TRUST_PROXY_HOPS from .env"',
+		"gh issue comment 104 --body-file - <<'EOF'\nPlease add Read(./**/.env.staging) to the denies\nEOF",
+		"type CLAUDE.md",
+		"find .claude -name '*.mjs'",
+		"sed -n 1,5p .github/workflows/ci.yml",
+	]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 0, cmd);
+	}
+});

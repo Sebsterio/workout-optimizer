@@ -6,13 +6,16 @@
 // them off. It also sets `autoContinueAtUsageLimit: true` and adds two `autoMode.environment` notes for this repo.
 // The first run writes a backup of the settings file.
 // Run from the repo: `node .claude/hooks/install-user-guards.mjs` (or `--uninstall` when M4 closes).
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = join(here, "..", "..").replace(/\\/g, "/");
+// The main checkout, even when this runs from a worktree: the parent of git's common directory.
+const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: here, encoding: "utf8" });
+const repo = dirname(common.trim().replace(/\\/g, "/").replace(/\/$/, ""));
 const home = homedir().replace(/\\/g, "/");
 const target = `${home}/.claude/hooks/workout-optimizer`;
 const settingsPath = `${home}/.claude/settings.json`;
