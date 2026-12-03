@@ -34,13 +34,11 @@ if (process.env.NODE_ENV === "production") {
 
 const db = process.env.MONGO_URI;
 
+// Keep Mongoose 5's query filtering (Mongoose 6 defaults strictQuery to true).
+mongoose.set("strictQuery", false);
+
 mongoose
-	.connect(db, {
-		useNewUrlParser: true,
-		useCreateIndex: true,
-		useUnifiedTopology: true,
-		useFindAndModify: false,
-	})
+	.connect(db)
 	.then(() => console.log("MongoDB Connected..."))
 	.catch((err) => console.log(err));
 

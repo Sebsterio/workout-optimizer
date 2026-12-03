@@ -3,10 +3,10 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M1 in progress (started 2026-12-03). PR 1 (install and build) is open; PR 2 (run locally) is next.
-- **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass. The server can't
-  reach the database yet: Mongoose 5 fails on Node 26 (see the log), and the fix comes in PR 2. There are no working
-  tests.
+- **Milestone:** M1 in progress (started 2026-12-03). PR 1 (#50) is merged; PR 2 (#52) and the #51 fix (#53) are
+  open.
+- **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass. `npm run dev` and
+  production mode run, and `node scripts/smoke.mjs` passes against both. There are no automated tests yet.
 - **Repo:**
   - Public on GitHub, MIT license. Default branch is `main` (renamed from `master`).
   - Tags on the remote: `archive/theme-js-2024` (520de02), `archive/glass-ui-2024` (b87cd1e), `legacy-2020` (98af34e).
@@ -20,10 +20,11 @@ Last updated: 2026-12-03
 ## Next step
 M1 in 3 PRs ([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2),
 [ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)):
-- PR 1 (#50): Node pin, install, client build, `install-build` CI job (#16, #17, #21).
-- PR 2, next: make `npm run dev` and production mode work (Mongoose bump), add `scripts/smoke.mjs` and do the
+- PR 1 (#50, merged): Node pin, install, client build, `install-build` CI job (#16, #17, #21).
+- PR 2 (#52): make `npm run dev` and production mode work (Mongoose bump, jwa), add `scripts/smoke.mjs`, and do the
   manual browser check (#18, #19).
-- PR 3: README Getting started, `npm audit` / `npm outdated` counts, M1 close-out (#20).
+- #53 (fixes #51): publishing a program crashed the client, which blocked the publish/browse check.
+- PR 3, next: README Getting started, `npm audit` / `npm outdated` counts, M1 close-out (#20).
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
@@ -84,3 +85,26 @@ must be fixed before any public deploy.
     only when the variable is `true`.
   - CI: added the `install-build` job (`npm ci` twice and the client build, Node from `.nvmrc`) under `needs` of
     `ci-pass`.
+- 2026-12-03: M1 PR 2 (run locally).
+  - Forced change: Mongoose 5.13.22 → 6.13.13 (mongodb driver 3.7.4 → 4.17.2) for the `url.parse()` error above.
+    6.x is the lowest major whose driver parses URIs with WHATWG `URL`. Mongoose 6 then rejected the old connect
+    options (`MongoParseError: options usecreateindex, usefindandmodify are not supported`), so `server/app.js` now
+    calls `mongoose.connect(db)` with no options. It also sets `strictQuery: false`, which keeps Mongoose 5's query
+    filtering; Mongoose 6 defaults it to `true`. All query filters use schema paths (`id`, `userId`, `isPublic`).
+    `Model.remove`, `findOneAndRemove` and `findByIdAndRemove` still exist in 6.
+  - Forced change: the API crashed on load with `TypeError: Cannot read properties of undefined (reading 'prototype')`
+    in `buffer-equal-constant-time` (jsonwebtoken → jws → jwa), because Node 25+ removed `buffer.SlowBuffer`. Updated
+    the transitive `jwa` 1.4.1 → 1.4.2 (lockfile only, inside jws's `^1.4.1` range); 1.4.2 uses
+    `crypto.timingSafeEqual` and loads that package only as a fallback.
+  - concurrently 3.6.1 and nodemon 3.0.3 work on Node 26; no change.
+  - `GET /api/programs/public` answers 404 "No programs found" until a program is published, which is existing
+    behaviour. It returned 200 after the publish check below.
+  - Added `scripts/smoke.mjs`: register, log in, get user, create log, add entry, then sync returns the entry. It
+    cleans up its user and log, and accepts 200 or 404 from `/api/programs/public`. It passes against `npm run dev`
+    (also through the :3000 proxy) and against production mode, and exits 1 when the server is down.
+  - Manual check in Chrome: local mode (an entry saved and survived a reload) and program editing (duplicate,
+    rename, save) work. Publish crashed the client (#51, a code bug, not Node). The user chose a separate fix PR (#53),
+    because the bug blocks the publish/browse check. With the fix, the program published, showed under Public, and
+    `/api/programs/public` returned 200. One public program, "M1 check program" by Guest, stays in the dev DB.
+  - Production mode (`$env:NODE_ENV='production'; npm start` in PowerShell): `/` and the SPA route `/programs/public`
+    serve the built `index.html`, and `/api/programs/public` returns 200.
