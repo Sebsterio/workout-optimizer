@@ -373,3 +373,16 @@ when the history of a past change matters.
   - One low-confidence flag, left unedited: the `migrator` description names M4, which goes stale when M4 closes.
   - Nothing written for older models: no boosters, reasoning scaffolds or verification rituals. All 25 paths and
     every npm script the instructions name exist.
+
+## CI hardening (before M4)
+- 2026-12-03: The `e2e` job's apt step (`playwright install-deps`) stalled again: over 5 minutes on PR #82 (run
+  47203740534, docs only), after 14 minutes on M2's first run on `main`. Before the autonomous M4 the user had it fixed
+  in `chore/ci-e2e-container`:
+  - `e2e` runs in `mcr.microsoft.com/playwright:v<version>-noble`. A new `changes` job reads the version from
+    `package-lock.json` and passes it to `container.image`, so a Playwright bump moves the image with it, and a
+    "Check the browser" step fails clearly if the image lacks the build `@playwright/test` wants. setup-node still
+    installs Node 26 over the image's own Node.
+  - In a container `$ImageOS` is unset and HOME is `/github/home`, so the MongoDB cache key names the OS from
+    `/etc/os-release` instead.
+  - Docs-only PRs (`*.md`, `docs/**`) skip install-build, test and e2e, using a `git diff` step rather than a new
+    action. `ci-pass` accepts a skip only for those three jobs and only when `changes` said docs-only.

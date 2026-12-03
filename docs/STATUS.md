@@ -32,8 +32,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks.
   - Expected-fail tests (Vitest `it.fails`, Playwright `test.fail()`) name and link every open bug and security
     issue: #32–#44, #54, #65, #66.
-  - CI runs `test` and `e2e` under `ci-pass`, about 1.5–2 minutes in all, with the MongoDB and browser binaries
-    cached.
+  - CI runs `test` and `e2e` under `ci-pass`, with the MongoDB binary cached. `e2e` runs in Playwright's container
+    image, tagged from the lockfile, so nothing is installed with apt. Docs-only PRs skip install-build, test and e2e.
 - **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
   1 critical) and 79 in the client (14 low, 18 moderate, 42 high, 5 critical). `npm outdated` lists 12 root packages
   (7 a major version behind) and 25 client packages (18 a major behind).
