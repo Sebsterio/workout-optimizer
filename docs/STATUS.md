@@ -18,8 +18,12 @@ Last updated: 2026-12-03
   the default `test` database.
 
 ## Next step
-M1 PR 2: make `npm run dev` and production mode work (Mongoose bump), and add `scripts/smoke.mjs`
-([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2), [ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)).
+M1 in 3 PRs ([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2),
+[ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)):
+- PR 1 (#50): Node pin, install, client build, `install-build` CI job (#16, #17, #21).
+- PR 2, next: make `npm run dev` and production mode work (Mongoose bump), add `scripts/smoke.mjs` and do the
+  manual browser check (#18, #19).
+- PR 3: README Getting started, `npm audit` / `npm outdated` counts, M1 close-out (#20).
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and

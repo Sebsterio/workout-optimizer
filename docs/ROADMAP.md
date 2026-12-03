@@ -74,7 +74,9 @@ and use Opus only for judgment.
 Low to medium token cost.
 
 **Rule:** change only what blocks install, build or run. Each forced change gets a line in the STATUS log with the
-error that forced it. No refactors, no security fixes (those are M4 and M6), and no Heroku cleanup.
+error that forced it. No refactors, no security fixes (those are M4 and M6), and no Heroku cleanup. A minimal version
+bump of any dependency is pre-approved when it clears a confirmed blocker (user decision, 2026-12-03); new packages
+still need approval.
 
 1. Check that `MONGO_URI` points at the dev database created in M0 (#13) and connects, without writing anything
    ([ADR 0014](decisions/0014-local-dev-database.md)). The old 2020 cluster was deleted or re-passworded.
