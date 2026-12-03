@@ -3,8 +3,7 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M1's done checks all pass (2026-12-03; see the log). What's left: the user runs
-  `/doctor prompt-audit`, and this close-out PR merges. M2 is next after that.
+- **Milestone:** M1 done (2026-12-03). M2 not started; it waits for the user's go-ahead.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean. `npm run client-test` fails to run: Jest 27 can't parse axios 1.x's ESM entry
@@ -23,9 +22,8 @@ Last updated: 2026-12-03
   the default `test` database.
 
 ## Next step
-1. The user runs `/doctor prompt-audit` (a built-in only the user can run) to finish M1.
-2. M2: characterization tests ([ROADMAP.md](ROADMAP.md#m2-characterization-tests-outline)). Detail the milestone
-   when it starts. Start only when the user says so.
+M2: characterization tests ([ROADMAP.md](ROADMAP.md#m2-characterization-tests-outline)). Detail the milestone when it
+starts. Start only when the user says so.
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
@@ -135,3 +133,19 @@ must be fixed before any public deploy.
     - `install-build` is green in CI on #50, #52, #53 and `main`.
     - Every forced change is in this log: the Sass variable, Mongoose 6 with its connect options, jwa, and the #51
       fix.
+- 2026-12-03: M1 closed. The user merged #55 and ran `/doctor prompt-audit`.
+  - The audit covered `CLAUDE.md` and the 5 project agents (target: Opus 5.5, or each agent's pinned model). The
+    user-level synced skills were reported only. Findings: 2 to edit, 3 flags; no pressure language, scaffolds or
+    conflicts. Every path, script and version named in `CLAUDE.md` checks out.
+  - Applied at the user's request:
+    - The fixed "about 40 lines" report caps in `CLAUDE.md` and all 5 agents became "only what the orchestrator
+      needs to act on" (a numeric output cap).
+    - `CLAUDE.md`'s lint line now says that `npm run lint --prefix client` exits with stylelint's status only. The
+      script joins ESLint and stylelint with `&`.
+  - Left for the user to decide (flags, no edit):
+    - `CLAUDE.md:17`: "creating external accounts or resources" is broader than ADR 0011 ("creating accounts, adding
+      new tools"). It doesn't say whether GitHub issues and milestones count; in M1 Claude treated them as routine
+      (#51, #54, moving #45).
+    - "`/doctor prompt-audit` (a built-in command Claude can't invoke)": in this session the command ran the
+      `claude-api` skill's `prompt-audit` subcommand, which Claude can probably invoke itself.
+    - "built-in Explore would run on Opus": not checkable from the repository.

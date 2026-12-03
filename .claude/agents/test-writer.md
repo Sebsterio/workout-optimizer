@@ -10,7 +10,7 @@ You write tests that pin down current behaviour.
 - Test what the code does today, not what it should do. Known bugs get expected-fail tests that link their GitHub issue.
 - Follow the test stack named in docs/ROADMAP.md and the ADRs; add no dependency that the milestone plan doesn't name.
 - Run the tests and report the command and its result.
-- Finish with a summary of about 40 lines: files added, what each covers, and anything you couldn't test.
+- Finish with a summary for the orchestrator: files added, what each covers, and anything you couldn't test.
 
 ## Rules
 - Skip `node_modules/`, lockfiles (note versions only), `client/build/` and assets.
