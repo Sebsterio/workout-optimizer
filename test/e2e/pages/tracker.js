@@ -1,0 +1,61 @@
+import { expect } from "@playwright/test";
+
+// The tracker grid: a sticky column of fields on the left and one column per day.
+// Nothing here has an accessible role, so cells are located by structure (class names of the current client).
+export class TrackerPage {
+	constructor(page) {
+		this.page = page;
+		this.syncIcon = page.locator(".mini-spinner img");
+		this.modalTitle = page.getByRole("heading", { name: /^(New|Edit) Exercise$/ });
+	}
+
+	async goto() {
+		await this.page.goto("/");
+	}
+
+	async expectVisible() {
+		await expect(this.field("arms")).toBeVisible();
+	}
+
+	field(name) {
+		return this.page.locator(".tracker-field").filter({ hasText: new RegExp(`^${name}$`) });
+	}
+
+	// The cell for a field in today's column. Rows line up by index across the side column and day columns.
+	async todayCell(field) {
+		const names = await this.page.locator(".tracker-column--side .tracker-field").allTextContents();
+		const row = names.indexOf(field);
+		if (row < 0) throw new Error(`No field "${field}" in: ${names.join(", ")}`);
+		return this.page.locator(".tracker-column--today .tracker-column__cell").nth(row).locator(".entry");
+	}
+
+	// Opens the "New Exercise" modal on today's cell and picks a level (which saves and closes)
+	async addEntry({ field, level }) {
+		await (await this.todayCell(field)).click();
+		await expect(this.modalTitle).toHaveText("New Exercise");
+		await this.page.getByRole("button", { name: new RegExp(`^${level} Rest:`) }).click();
+		await expect(this.modalTitle).toHaveCount(0);
+	}
+
+	async expectEntry(field) {
+		await expect(await this.todayCell(field)).toHaveClass(/entry--activity/);
+	}
+
+	async expectNoEntry(field) {
+		await expect(await this.todayCell(field)).not.toHaveClass(/entry--activity/);
+	}
+
+	// Number of cells with an exercise logged, across all rendered days
+	activityCount() {
+		return this.page.locator(".entry--activity");
+	}
+
+	async expectSync(state) {
+		const alt = { disabled: "Sync disabled", synced: "Log synced", syncing: "Log syncing", notSynced: "Log not synced" }[state];
+		await expect(this.syncIcon).toHaveAttribute("alt", alt);
+	}
+
+	syncState() {
+		return this.syncIcon.getAttribute("alt");
+	}
+}

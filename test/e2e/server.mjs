@@ -1,0 +1,41 @@
+// Starts the app for the end-to-end tests: an in-memory MongoDB and the production server (server.js), which serves the
+// client build. Playwright runs this as its webServer (playwright.config.mjs).
+//
+// No .env or secrets: every variable the server reads is set here, and dotenv never overrides a variable that is
+// already set. Run `npm run client-build` first.
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { MongoMemoryServer } from "mongodb-memory-server";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+
+if (!existsSync(`${root}client/build/index.html`)) {
+	console.error("e2e server: no client build. Run `npm run client-build` first.");
+	process.exit(1);
+}
+
+// One fixed database folder, emptied at every start. On Windows, Playwright force-kills this process when the tests
+// end, so stop() never runs; with mongodb-memory-server's default random temp folder, every run would leave about
+// 260 MB behind.
+const dbPath = path.join(tmpdir(), "workout-optimizer-e2e-mongo");
+rmSync(dbPath, { recursive: true, force: true });
+mkdirSync(dbPath, { recursive: true });
+
+const mongod = await MongoMemoryServer.create({ instance: { dbPath } });
+
+process.env.MONGO_URI = mongod.getUri("e2e");
+process.env.JWT_SECRET = "e2e-jwt-secret"; // a dummy, not a secret
+process.env.NODE_ENV = "production";
+process.env.PORT = process.env.E2E_PORT || "5055";
+
+async function stop() {
+	await mongod.stop();
+	process.exit(0);
+}
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+
+createRequire(import.meta.url)("../../server.js");

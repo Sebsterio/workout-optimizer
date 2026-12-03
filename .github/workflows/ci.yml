@@ -93,11 +93,64 @@ jobs:
       - name: Run tests
         run: npm test
 
+  # Playwright: the 5 core flows in Chromium, against a production build backed by an in-memory MongoDB.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      # Cache keys name the runner image too, and the tool versions that decide what is downloaded.
+      - name: Read the pinned versions
+        id: versions
+        run: |
+          echo "mongodb=$(node -p "require('./package.json').config.mongodbMemoryServer.version")" >> "$GITHUB_OUTPUT"
+          echo "mms=$(node -p "require('./package-lock.json').packages['node_modules/mongodb-memory-server'].version")" >> "$GITHUB_OUTPUT"
+          echo "playwright=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
+      - name: Cache the MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-${{ steps.versions.outputs.image }}-${{ runner.arch }}-mms${{ steps.versions.outputs.mms }}-${{ steps.versions.outputs.mongodb }}
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.versions.outputs.image }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}
+      - name: Install server
+        run: npm ci
+      - name: Install client
+        run: npm ci --prefix client
+      - name: Build client
+        run: npm run client-build
+      # Downloads the headless Chromium only when the cache missed; the system libraries are installed every run.
+      - name: Install the browser and its system dependencies
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset.
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [gitleaks, install-build, test]
+    needs: [gitleaks, install-build, test, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded

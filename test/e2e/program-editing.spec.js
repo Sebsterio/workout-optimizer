@@ -1,0 +1,68 @@
+import { expect, test } from "@playwright/test";
+import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
+import { ApiLog } from "./pages/network.js";
+import { ProgramEditor } from "./pages/program-editor.js";
+import { ProgramsPage } from "./pages/programs.js";
+
+test("duplicate the standard program, rename it, change descriptions, and keep it after a reload", async ({ page }) => {
+	const stamp = Date.now();
+	const copyName = `Copy ${stamp}`;
+	const description = `Described ${stamp}`;
+	const armsNote = `Arms note ${stamp}`;
+
+	const api = new ApiLog(page);
+	const app = new App(page);
+	const account = new AccountPage(page);
+	const programs = new ProgramsPage(page);
+	const editor = new ProgramEditor(page);
+
+	await account.signUp("Editor");
+	await app.goTo("Programs");
+	await programs.expectOpen();
+	await expect(page).toHaveURL(/\/programs\/private$/);
+	await programs.expectListed("Standard program");
+
+	// Duplicate: the copy is created remotely and the programs list is updated
+	await programs.duplicate("Standard program");
+	await programs.expectListed("Standard program (copy)");
+	expect((await api.waitFor("POST", "/api/program/create")).status).toBe(201);
+	expect((await api.waitFor("PUT", "/api/programs-list")).status).toBeLessThan(300);
+
+	// Rename and describe
+	await programs.edit("Standard program (copy)");
+	await editor.expectOpen();
+	await expect(page).toHaveURL(/\/edit-program$/);
+	await expect(editor.saveButton).toBeDisabled();
+	await editor.rename(copyName);
+	await editor.describe(description);
+	await expect(editor.saveButton).toBeEnabled();
+	await editor.save();
+	// The client posts the update to "api/program/update" without a leading slash (#44,
+	// https://github.com/Sebsterio/workout-optimizer/issues/44); from /edit-program that still resolves to /api.
+	expect((await api.waitFor("POST", "/api/program/update")).status).toBe(200);
+	await expect(editor.saveButton).toBeDisabled();
+
+	// Edit one field's description through the "Edit Field" modal
+	await editor.editField("arms");
+	await editor.fieldDescription().fill(armsNote);
+	await editor.saveField();
+	await expect.poll(() => api.count("POST", "/api/program/update")).toBe(2);
+	expect(api.find("POST", "/api/program/update").status).toBe(200);
+
+	// Reload: local state and the server agree
+	await page.reload();
+	await editor.expectOpen();
+	await expect(editor.nameInput).toHaveValue(copyName);
+	await expect(editor.descriptionInput).toHaveValue(description);
+	await editor.editField("arms");
+	await expect(editor.fieldDescription()).toHaveValue(armsNote);
+	await editor.cancelField();
+	expect((await api.waitFor("POST", "/api/programs/sync")).status).toBeLessThan(300);
+
+	await editor.done();
+	await programs.expectOpen();
+	await programs.expectListed(copyName);
+	await programs.expectListed("Standard program");
+	await expect(programs.row("Standard program (copy)")).toHaveCount(0);
+});
