@@ -46,7 +46,7 @@ const ProgramMenu = ({ program, modify, publish, openModal, history }) => {
 		<Row>
 			<Button
 				text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
-				handler={publish}
+				handler={() => publish(program)}
 				disabled={isPublishing || isPublished || isPublic}
 			/>
 			<Button text="Done" handler={goBack} />
