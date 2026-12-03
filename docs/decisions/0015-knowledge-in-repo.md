@@ -17,6 +17,11 @@ instruction files also go stale and start to contradict themselves.
 - Keep the root `CLAUDE.md` under 100 lines.
 - At the end of each milestone, run `/doctor prompt-audit` and prune stale or conflicting instructions. (Note,
   2026-12-03: `/doctor` is a built-in command only the user can run; Claude audits the instructions itself.)
+- Session-start docs hold only what is current (added 2026-12-03). `docs/STATUS.md` is a snapshot, history goes to
+  `docs/LOG.md`, and a closed milestone's detailed plan moves to `docs/ROADMAP-ARCHIVE.md`. The log is searched on
+  demand, not read at start. A lesson that still applies is put where it acts, not left only in the log. Why: after
+  M2, about 7.5k of the roughly 10k tokens read at each session start were history, some of it superseded, and the
+  log grows with every milestone.
 
 ## Consequences
 - No project facts go into auto memory.

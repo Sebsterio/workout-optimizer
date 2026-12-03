@@ -4,7 +4,7 @@ Local-first workout tracker PWA: an Express + MongoDB API and a React single-pag
 prototype into a production-quality, open-source (MIT) portfolio product. There is one developer; Claude orchestrates.
 
 ## Start every session
-1. Read [docs/STATUS.md](docs/STATUS.md) for the current state, the next step and the log.
+1. Read [docs/STATUS.md](docs/STATUS.md) for the current state, the next step and open decisions. Not [docs/LOG.md](docs/LOG.md): grep it only when a past change's history matters.
 2. Read the current milestone in [docs/ROADMAP.md](docs/ROADMAP.md). Work on that milestone unless told otherwise.
 3. As needed, read [docs/PRODUCT.md](docs/PRODUCT.md) for intent and requirements, and [docs/decisions/](docs/decisions/README.md) for the ADRs.
 
@@ -15,7 +15,7 @@ The user is the source of intent. Code shows what exists; comments, old docs and
   requires a PR and the `ci-pass` check, and `.claude/hooks/guard-push.mjs` blocks pushes to `main` and force-pushes.
 - New CI jobs go under `needs` of `ci-pass` in `.github/workflows/ci.yml`, never into the ruleset.
 - Ask before spending money, creating external accounts or resources, or rewriting history.
-- Verify with commands before calling anything done, and keep docs/STATUS.md current.
+- Verify with commands before calling anything done. Keep docs/STATUS.md current; log forced or surprising things in docs/LOG.md.
 - When proposing an automation technique, briefly say why it fits, its token cost and what to watch. Start simple.
 - Suggest tools and platforms with reasons and cost. Install nothing without approval. An approved milestone plan that
   names a dependency counts as approval; anything it doesn't name needs a separate approval.

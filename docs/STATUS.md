@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-03
 
+A snapshot of the current state: rewrite it when the state changes, don't append to it. History is in
+[LOG.md](LOG.md).
+
 ## Current state
 - **Milestone:** M2 closed (2026-12-03). M3 (stack decisions) is next.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
@@ -27,239 +30,21 @@ Last updated: 2026-12-03
   ([ADR 0012](decisions/0012-repo-housekeeping-and-secrets.md)).
 - **Local environment:** the root `.env` holds `MONGO_URI` and `JWT_SECRET`; `client/.env` holds `ESLINT_USE_FLAT_CONFIG`,
   which nothing needs. Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
-  the default `test` database.
+  the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
 M3: stack decisions ([ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together-outline)). Detail the milestone when it
 starts, and start only when the user says so. The test-stack ADR should record that M2 already chose Vitest for the
 client unit tests (#45).
 
+## Open decisions (the user's)
+Flags from the M1 and M2 prompt audits, left unedited:
+- `CLAUDE.md:17` "creating external accounts or resources" is broader than ADR 0011 ("creating accounts, adding new
+  tools"). It doesn't say whether GitHub issues and milestones count; so far Claude has treated them as routine.
+- test-writer's "Test what the code does today, not what it should do" fits M4 but not test-first fixes or M6
+  features. Decide whether it stays characterization-only.
+
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
 [security](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) issues. Security issues
 must be fixed before any public deploy.
-
-## Log
-- 2026-12-02: Discovery.
-  - Surveyed the code with 3 Sonnet subagents and mined git history in one pass.
-  - Interviewed the user over 4 rounds.
-  - Wrote CLAUDE.md, PRODUCT.md, ROADMAP.md, this file and ADRs 0001–0015.
-- 2026-12-03: M0 started.
-  - Upgraded gh 2.2.0 → 2.106.0 (`winget upgrade --id GitHub.cli`), moved up from task 8 with the user's approval.
-  - Pushed `chore/discovery` and opened the discovery PR.
-  - Housekeeping: pushed the 2 archive tags and `legacy-2020`; deleted `refactor-design-system`, `temp/styles`,
-    `setup-agents` and the 3 `dependabot/*` branches; renamed `master` to `main`.
-  - `gh auth setup-git`: the stale HTTPS credential failed pushes; gh is now Git's credential helper.
-  - Local gitleaks 8.30.1 scan of all 232 commits: no leaks, so no `.gitleaksignore` is needed.
-  - Guardrails PR: CI (gitleaks + `ci-pass`), `.env.example` files, `.gitignore`, `.claude/` settings, push-guard hook
-    and 5 subagents, PR template. Hook tested with 21 sample commands.
-  - Repo settings: squash merge only, auto-delete head branches, secret scanning and push protection on, Dependabot
-    alerts on, Dependabot security-update PRs off.
-  - Ruleset `main` (id 28653608) on the default branch: PR required (0 approvals, squash only), `ci-pass` required,
-    no deletion, no force-push, linear history, no bypass.
-  - Closed Dependabot PRs #6–#11 (node-forge, minimatch, express/path-to-regexp, ws, proxy-addr, compression); to be
-    tracked in an M4 issue.
-  - Guardrails PR #12 merged through the new ruleset.
-  - Created labels (`security`, `chore`, `epic`), milestones M0–M7 and 34 issues (#13–#46): M0 3, M1 7, M2 5,
-    one epic each for M3–M7, 8 security, 6 bugs, 1 deferred-dependencies. Moved Known issues to GitHub.
-- 2026-12-03: M0 closed.
-  - #13 (user): `JWT_SECRET` rotated, old Atlas cluster deleted or re-passworded, dev database created.
-  - #14: in a fresh session, all 5 project agents loaded with their file-set models; `git push origin HEAD:main` was
-    blocked by `guard-push.mjs` at PreToolUse, before git ran.
-  - #15: prompt audit done by hand (`/doctor` is a built-in only the user can run). Pruned the stale gh-path note,
-    clarified the audit step, fixed `master` and pre-tag wording in PRODUCT.md, aligned M1 step 1 with the new dev DB,
-    and added dated notes to ADRs 0012, 0014 and 0015.
-  - M0 done checks, all pass: repo settings (`default_branch=main`, squash only, `delete_branch_on_merge=true`,
-    secret scanning and push protection enabled); ruleset 28653608 active on the default branch (PR required,
-    `ci-pass` required, deletion and force-push blocked, linear history, no bypass); remote heads are `main` only,
-    with both archive tags and `legacy-2020`; CI green on #12 (gitleaks full history, `ci-pass`); hook verified (#14).
-- 2026-12-03: M1 started (PR 1: install and build).
-  - User decision: a minimal version bump of a dependency the roadmap doesn't name is pre-approved when it clears a
-    confirmed blocker, and each one is logged here with its error. New packages still need approval.
-  - `npm ci` (root) and `npm ci --prefix client` passed unchanged on Node 26.14 / npm 11.21. npm 11 skipped the
-    `core-js` and `core-js-pure` postinstall scripts (funding notices only).
-  - #16: the dev database connects and pings `{"ok":1}`. The check used Mongoose 6.13.13 in a scratchpad folder,
-    read-only, and printed no values.
-  - Blocker, confirmed, fixed in PR 2: Mongoose 5.13.22 (mongodb driver 3.7.4) fails to connect with
-    `MongoParseError: URI malformed, cannot be parsed`. Node 26's legacy `url.parse()` throws `ERR_INVALID_ARG_VALUE`
-    on multi-host URIs, which every Atlas SRV URI resolves to. Not the `util.is*` removal predicted in the roadmap.
-  - Forced change: `npm run client-build` failed with `SassError: Undefined variable` for `$color--base--ink` in
-    `client/src/components/header/header.scss`. Commit 84adddb (2024) referenced a variable that is never defined on
-    `main`, so the build had been broken since then, independent of Node. Restored the previous `color: $color-text`.
-    The build now compiles with no warnings.
-  - Pinned Node: `.nvmrc` = `26`, `engines` `node: 26.x`, `npm: >=11` (root `package.json` and its lockfile root
-    entry).
-  - `ESLINT_USE_FLAT_CONFIG` didn't block anything: the client uses `.eslintrc.js`, and ESLint 8 uses flat config
-    only when the variable is `true`.
-  - CI: added the `install-build` job (`npm ci` twice and the client build, Node from `.nvmrc`) under `needs` of
-    `ci-pass`.
-- 2026-12-03: M1 PR 2 (run locally).
-  - Forced change: Mongoose 5.13.22 → 6.13.13 (mongodb driver 3.7.4 → 4.17.2) for the `url.parse()` error above.
-    6.x is the lowest major whose driver parses URIs with WHATWG `URL`. Mongoose 6 then rejected the old connect
-    options (`MongoParseError: options usecreateindex, usefindandmodify are not supported`), so `server/app.js` now
-    calls `mongoose.connect(db)` with no options. It also sets `strictQuery: false`, which keeps Mongoose 5's query
-    filtering; Mongoose 6 defaults it to `true`. All query filters use schema paths (`id`, `userId`, `isPublic`).
-    `Model.remove`, `findOneAndRemove` and `findByIdAndRemove` still exist in 6.
-  - Forced change: the API crashed on load with `TypeError: Cannot read properties of undefined (reading 'prototype')`
-    in `buffer-equal-constant-time` (jsonwebtoken → jws → jwa), because Node 25+ removed `buffer.SlowBuffer`. Updated
-    the transitive `jwa` 1.4.1 → 1.4.2 (lockfile only, inside jws's `^1.4.1` range); 1.4.2 uses
-    `crypto.timingSafeEqual` and loads that package only as a fallback.
-  - concurrently 3.6.1 and nodemon 3.0.3 work on Node 26; no change.
-  - `GET /api/programs/public` answers 404 "No programs found" until a program is published, which is existing
-    behaviour. It returned 200 after the publish check below.
-  - Added `scripts/smoke.mjs`: register, log in, get user, create log, add entry, then sync returns the entry. It
-    cleans up its user and log, and accepts 200 or 404 from `/api/programs/public`. It passes against `npm run dev`
-    (also through the :3000 proxy) and against production mode, and exits 1 when the server is down.
-  - Manual check in Chrome: local mode (an entry saved and survived a reload) and program editing (duplicate,
-    rename, save) work. Publish crashed the client (#51, a code bug, not Node). The user chose a separate fix PR (#53),
-    because the bug blocks the publish/browse check. With the fix, the program published, showed under Public, and
-    `/api/programs/public` returned 200. One public program, "M1 check program" by Guest, stays in the dev DB.
-  - Production mode (`$env:NODE_ENV='production'; npm start` in PowerShell): `/` and the SPA route `/programs/public`
-    serve the built `index.html`, and `/api/programs/public` returns 200.
-- 2026-12-03: M1 close-out (PR 3). The user merged #50, #52 and #53.
-  - Reviewer agent (Opus) on #52 and #53: approved both. Follow-ups:
-    - Mongoose 6 behaviour change: updates now drop `undefined` keys instead of setting them to `null`. So
-      `/api/program/update` and `PUT /api/programs-list` without a field leave it unchanged instead of clearing it.
-      Recorded for M2's characterization tests.
-    - The Mongoose 6 lockfile also brings in mongodb 4's optional `@aws-sdk/credential-providers` (about 23
-      `@aws-sdk`/`@smithy` packages) and moves `@types/node` from 20 to 26. Harmless; left as is.
-    - `scripts/smoke.mjs` left its test user behind if register passed and login then failed. Cleanup now falls back
-      to the register token and always tries to delete the log. Checked with a forced wrong-password login: the user
-      was deleted, exit 1.
-    - New bug #54 (M4): `/edit-program` crashes when no program is selected. The other findings were already tracked
-      (#32–#34, #38, #40).
-  - #45 moved to M2, with a comment: Jest 27 can't parse axios 1.x's ESM entry.
-  - README: Windows-first Getting started (#20).
-  - Prompt audit: the CLAUDE.md Commands section is verified, no longer "expected broken". It adds the smoke script
-    and nodemon/Windows notes, and makes `client/.env` optional. ADR 0008 gets a dated note on Mongoose 6. No stale
-    instructions in `.claude/`. `/doctor prompt-audit` is pending (the user runs it).
-  - M1 done checks, all pass:
-    - Clean clone of `main` (6002723) from GitHub on Node 26.14: `npm ci; npm ci --prefix client;
-      npm run client-build` → 0 / 0 / 0.
-    - `npm run dev`: `GET /api/programs/public` → 200, and the tracker renders at :3000.
-    - `node scripts/smoke.mjs` → exit 0.
-    - Production mode serves the built client at :5000.
-    - `install-build` is green in CI on #50, #52, #53 and `main`.
-    - Every forced change is in this log: the Sass variable, Mongoose 6 with its connect options, jwa, and the #51
-      fix.
-- 2026-12-03: M1 closed. The user merged #55 and ran `/doctor prompt-audit`.
-  - The audit covered `CLAUDE.md` and the 5 project agents (target: Opus 5.5, or each agent's pinned model). The
-    user-level synced skills were reported only. Findings: 2 to edit, 3 flags; no pressure language, scaffolds or
-    conflicts. Every path, script and version named in `CLAUDE.md` checks out.
-  - Applied at the user's request:
-    - The fixed "about 40 lines" report caps in `CLAUDE.md` and all 5 agents became "only what the orchestrator
-      needs to act on" (a numeric output cap).
-    - `CLAUDE.md`'s lint line now says that `npm run lint --prefix client` exits with stylelint's status only. The
-      script joins ESLint and stylelint with `&`.
-  - Left for the user to decide (flags, no edit):
-    - `CLAUDE.md:17`: "creating external accounts or resources" is broader than ADR 0011 ("creating accounts, adding
-      new tools"). It doesn't say whether GitHub issues and milestones count; in M1 Claude treated them as routine
-      (#51, #54, moving #45).
-    - "`/doctor prompt-audit` (a built-in command Claude can't invoke)": in this session the command ran the
-      `claude-api` skill's `prompt-audit` subcommand, which Claude can probably invoke itself.
-    - "built-in Explore would run on Opus": not checkable from the repository.
-- 2026-12-03: M2 started. The user approved the detailed plan (ROADMAP M2).
-  - Survey:
-    - I read the 5 route files myself: 19 endpoints.
-    - One Sonnet explorer (73k tokens) mapped the 5 UI flows and the client's import chains.
-  - Findings that shaped the plan:
-    - Tracker cells are bare `div.entry` with no role, label or test id, so end-to-end selectors live in page objects.
-    - The client utilities import through `jsconfig` baseUrl paths, and `programs.utils` imports PNGs and `shortid`.
-    - Sign-up hits #42 silently: `/api/program/update` returns 404 for the standard program.
-  - Decisions:
-    - #45: the client tests move to Vitest, and Jest 27 is not fixed.
-    - The tests run on MongoDB 7.0 in memory.
-    - Single attended session, with Sonnet test-writers, instead of the cloud plus worktree split. The ROADMAP gives
-      the token reasoning.
-  - Package versions: `vitest` 5.1.2, `supertest` 7.3.2, `mongodb-memory-server` 11.4.0, `@playwright/test` 1.65.2.
-    CI took 38 s on `main` before M2.
-  - Issues: rewrote #22–#26 and #45 with each step's details and "Done when"; created #57 (close-out).
-- 2026-12-03: M2 work, all in one session.
-  - **PRs merged by the user:**
-    - #59 split building the app from connecting and listening (#26, the only production change).
-    - #60 Vitest harness and API tests (#22, #45).
-    - #62 review fixes that landed after #60 merged.
-    - #63 Playwright end-to-end tests (#23).
-    - #64 CI time limits.
-  - **PRs merged by Claude** (docs or tests only, green, ADR 0011): #58 plan, #61 client unit tests (#24), #67
-    expected-fail tests for #65 and #66.
-  - **Reviews:**
-    - The reviewer agent (Opus) checked #59, #60 and #63. It approved #59 and #60, and asked for changes on #63; all
-      findings were applied.
-    - Notable fixes:
-      - the route listing moved into the one helper that knows Express (#62);
-      - the cache keys name the runner image (`ubuntu-latest` is now ubuntu-26.04);
-      - one e2e assertion re-checked the first response instead of the second;
-      - the end-to-end server is no longer reused across worktrees.
-  - **Forced changes and surprises** (none in app source beyond #59):
-    - **Windows drive-letter case.** With a lowercase cwd (`c:\…`, as in VS Code's terminal), Vitest loaded its runner
-      from `c:\` while Vite resolved the tests' `vitest` import to `C:\`. Every API test then failed with
-      `TypeError: Cannot read properties of undefined (reading 'config')`. Fixed with `scripts/vitest.mjs`, which starts
-      Vitest from the realpath. Claude Code's automatic worktree isolation failed on the same mismatch, so worktrees
-      were created by hand at `C:/…`.
-    - **mongodb-memory-server defaults.** It defaults to MongoDB 8.2.6, so 7.0.48 is pinned in `package.json`
-      `config`, and the postinstall download is off. The Windows binary is 607 MB, the Linux one 83 MB.
-    - **Disk full.** The end-to-end launcher leaked about 260 MB per run: on Windows, Playwright force-kills its web
-      server, so `stop()` never ran. 28 temp databases (6.9 GB) filled drive C:. With the user's approval Claude
-      deleted them; the launcher now reuses one folder per checkout and port and empties it at start.
-    - **CI stall.** The first `e2e` run on `main` (47162271047) spent 14 minutes in
-      `playwright install --with-deps`; the same step took under a minute on the PRs. It ended green after 14m47s.
-      Its log shows the browser download was fine, but apt downloads from `azure.archive.ubuntu.com` crawled, with
-      gaps of 1–5 minutes between packages. #64 adds time limits to every job and splits the browser download from the
-      apt install (5 minutes each), so a repeat fails fast and can be rerun. If it recurs, use Playwright's container
-      image, which has the libraries preinstalled (M5).
-    - **Denied actions:** an edit to `.claude/settings.json` (allow rules for the test commands) and `gh run cancel`.
-      Neither was worked around; the allow rules are left for the user.
-    - **The push guard** blocked a bare `git push` run from a worktree, because the main checkout was on `main`.
-      Pushing with an explicit branch name works.
-  - **Findings pinned in tests:**
-    - #35's "update writes any client field" doesn't reproduce; the id-collision half does. Comment on #35.
-    - #41's expected-fail assumes the fix stores `PTs`; delete it if the fix removes the read instead. Comment on #41.
-    - #42 happens only for programs made offline. The standard program is a public template and is never uploaded.
-    - After registering, the app lands on the tracker; "Welcome" is on the Account page.
-    - "Use offline" chosen on `/account` leaves you on the Account page.
-    - Saving your own public program adds a second private row with the same name. Its intended behaviour is
-      undecided (M6, public library).
-  - **New bugs:** #65 (log and programs-list create accept duplicates per user) and #66 (input labels not linked to
-    their controls). Both are M4, with expected-fail tests from #67.
-  - **Execution mode:**
-    - Single session.
-    - Subagents:
-      - Sonnet: explorer 73k; test-writers 50k (API), 41k (unit) and 93k (e2e).
-      - Opus reviewer: 22k, 77k and 61k.
-    - Two subagents at most ran in parallel, in hand-made worktrees.
-    - `/loop` watched #63's CI for 4 ticks with no fix iterations. A background `gh pr checks --watch` would have done
-      as well; `/loop` only pays off when CI needs several fix-and-push rounds.
-  - **M2 done checks, all pass:**
-    - On Windows on `main` (f5b5a04 plus #67), from a lowercase-drive shell:
-      - `npm test` → `Test Files 12 passed (12)`, `Tests 185 passed | 21 expected fail (206)`;
-      - `npm run test:api` → 7 files, covering all 19 endpoints and the route inventory;
-      - `npm run client-test` → `5 passed`, exit 0, so #45 is closed.
-    - Every open bug and security issue has an expected-fail test that names and links it, and each issue links back
-      (#25 closed): #32–#44 and #54, plus the new #65 and #66. In all, 21 Vitest `it.fails` and 2 Playwright
-      `test.fail()`.
-    - `npm run client-build; npm run test:e2e` → `12 passed (29.2s)`: the 5 flows, the #42 and #66 pins, and the
-      expected-fail tests for #54 and #66. It runs with no `.env`, in CI as well.
-    - `node scripts/smoke.mjs` → `SMOKE PASSED` against the dev API (`npm run server`, the API half of `npm run dev`)
-      and against production mode, where `GET /` → 200.
-    - CI on `main`, run 47167060597 (1e5796a), is green:
-      - `test` and `e2e` run under `ci-pass`;
-      - the whole run took **1m26s** (`e2e` 1m11s, `test` 32s);
-      - the `e2e` job logged `Cache hit for: mongodb-ubuntu26-X64-mms11.4.0-7.0.48` and
-        `Cache hit for: playwright-ubuntu26-X64-1.65.2`; the first `main` run had seeded them.
-- 2026-12-03: M2 closed. The user ran `/doctor prompt-audit`.
-  - Same scope and targets as the M1 audit. All project lines date from 2026-12-02/03, so none patch an older model.
-    Findings: 1 to edit, 4 flags; every path, script, port and hook claim in `CLAUDE.md` checks out.
-  - Applied at the user's request: test-writer's description no longer says "Use for M2".
-  - Left for the user to decide (flags, no edit):
-    - `CLAUDE.md:17` "creating external accounts or resources" is still broader than ADR 0011 (open since M1).
-    - test-writer's "Test what the code does today, not what it should do" fits M4 but not test-first fixes or M6
-      features. Decide whether it stays characterization-only.
-    - Synced user-level skills (report only): deep-research forbids the coordinator from researching even single-fact
-      questions; skill-creator's example uses the all-caps "ALWAYS" its own advice warns against.
-- 2026-12-03: Outside the roadmap, at the user's request.
-  - #70 (merged, self-merge authorized by the user): allow rules in `.claude/settings.json` for `npm test`,
-    `npm run test:api`, `npm run test:e2e` and the headless Chromium install.
-  - #71 (merged at the user's request): `npm run test:e2e:ui` (UI mode) and `npm run test:e2e:debug` (headed,
-    Playwright Inspector), so the user can run and step through the end-to-end tests. They need the full Chromium
-    (`npx playwright install chromium`, installed locally with the user's approval). README "Testing" explains them.

@@ -5,7 +5,7 @@
 
 ## Context
 The current stack is Express 4, Mongoose 5, React 16 on Create React App (deprecated), Redux without Toolkit, React
-Router 5 and enzyme. (Note, 2026-12-03: M1 moved to Mongoose 6, which Node 26 forced; see STATUS.) The options were:
+Router 5 and enzyme. (Note, 2026-12-03: M1 moved to Mongoose 6, which Node 26 forced; see LOG.) The options were:
 - evolve in place;
 - replace aggressively, with a full-stack framework or a backend-as-a-service;
 - upgrade versions only, staying on plain JavaScript.
