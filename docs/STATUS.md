@@ -3,7 +3,8 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M0 in progress. Discovery PR #5 merged; housekeeping done; guardrails PR open.
+- **Milestone:** M0 in progress. Discovery PR #5 merged; housekeeping, repo settings and ruleset done; guardrails PR
+  #12 open.
 - **Build:** dependencies aren't installed, and the build is expected to fail: Create React App 5, React 16 and
   Mongoose 5 on Node 26.14. There are no working tests.
 - **Repo:**
@@ -15,8 +16,7 @@ Last updated: 2026-12-03
   Values were not read. Whether the 2020 database still exists is unknown.
 
 ## Next step
-M0: merge the guardrails PR once CI is green, apply repo settings and the ruleset (task 5), then milestones and
-issues (task 7). User: rotate `JWT_SECRET` and the old Atlas cluster, create the dev database (task 3)
+M0: the user merges the guardrails PR (#12); then milestones and issues (task 7). User: rotate `JWT_SECRET` and the old Atlas cluster, create the dev database (task 3)
 (see [ROADMAP.md](ROADMAP.md#m0-safety-net-and-guardrails)).
 
 ## Known issues (move to GitHub issues in M0, then delete this section)
@@ -56,3 +56,9 @@ Bugs:
   - Local gitleaks 8.30.1 scan of all 232 commits: no leaks, so no `.gitleaksignore` is needed.
   - Guardrails PR: CI (gitleaks + `ci-pass`), `.env.example` files, `.gitignore`, `.claude/` settings, push-guard hook
     and 5 subagents, PR template. Hook tested with 21 sample commands.
+  - Repo settings: squash merge only, auto-delete head branches, secret scanning and push protection on, Dependabot
+    alerts on, Dependabot security-update PRs off.
+  - Ruleset `main` (id 28653608) on the default branch: PR required (0 approvals, squash only), `ci-pass` required,
+    no deletion, no force-push, linear history, no bypass.
+  - Closed Dependabot PRs #6–#11 (node-forge, minimatch, express/path-to-regexp, ws, proxy-addr, compression); to be
+    tracked in an M4 issue.
