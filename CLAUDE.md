@@ -65,7 +65,7 @@ that hold only what you need to act on (findings with `path:line`), not file con
 - Client: `client/` is a Create React App app.
   - `src/containers/*`: pages and features, each split into `*.container.jsx` and a presentational component.
   - `src/components/*`: shared UI.
-  - `src/state/*`: Redux slices, each with actions, types, reducer, operations and selectors files.
+  - `src/state/*`: Redux slices, each with actions, types and reducer files; selectors, operations, utils as needed.
   - `src/style/`: SCSS.
 - Docs: `docs/` holds product, roadmap, status and decisions. Tests: `test/api`, `test/e2e`, `client/test/unit`.
 

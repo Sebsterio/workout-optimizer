@@ -6,7 +6,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M3 (stack decisions) is done, except the prompt audit, which only the user can run (#79). M4 is next.
+- **Milestone:** M3 (stack decisions) is done, prompt audit included (#79). M4 is next.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -48,15 +48,13 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
-- The user runs `/doctor prompt-audit` to finish M3 (#79). Claude's own audit found two follow-ups for M4 steps 1 and 2,
-  noted on #87 and #88.
-- Then M4 starts with step 1 (#87): detail M4 in the ROADMAP when it starts, then work through the steps in order.
-- Waiting on the user:
-  - PR #82 (test-writer's two modes, ADR 0019);
-  - deleting the leftover spike folder `C:/wo-spike-toolchain`.
+- M4 starts with step 1 (#87): detail M4 in the ROADMAP when it starts, then work through the steps in order. The M3
+  audits left two follow-ups for M4 steps 1 and 2, noted on #87 and #88.
+- Waiting on the user: deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)
-Flags from the M1 and M2 prompt audits, left unedited:
+Flags from the prompt audits, left unedited:
+- `.claude/agents/migrator.md:3` names M4 in its description; drop it when M4 closes (M3 audit, low confidence).
 - `CLAUDE.md:17` "creating external accounts or resources" is broader than ADR 0011 ("creating accounts, adding new
   tools"). It doesn't say whether GitHub issues and milestones count; so far Claude has treated them as routine.
 
