@@ -132,12 +132,26 @@ engine, the same scenarios run against it, timeboxed.
 Follow the M3 ADRs, in small PRs, keeping M2's tests green at every step. Scope:
 - Security fixes and known bugs.
 - A structured data model, replacing the JSON-string fields.
-- Design tokens with 2–3 presets.
 - Removing dead code: Heroku scripts, the `config` package, enzyme, the service worker file.
+
+Design tokens moved to M4b ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)).
 
 **Done when:** the ported tests are green, strict type checking passes, and the security issues are closed.
 
 **Mode:** `/batch` or worktrees with the migrator agent; the reviewer agent on each PR; `/loop` for CI.
+
+## M4b: UI and design tokens (outline)
+Planned when M4 closes ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
+- The token contract as plain CSS custom properties: names, roles, and pairs such as a background with its
+  on-background colour ([ADR 0003](decisions/0003-theming-tokens-first.md)).
+- 2–3 preset themes, switchable at runtime, with the choice saved.
+- A stylelint rule against raw colours outside the tokens.
+- Moving the existing hard-coded colours into tokens, and fixing the quoted CSS variables.
+- The colour-contrast failures that M4's axe scans found.
+- Deciding whether SCSS stays.
+
+**Done when:** stylelint finds no raw colours outside the tokens, the presets switch at runtime and the choice
+survives a reload, and the axe contrast checks pass.
 
 ## M5: CI/CD and hosting (outline)
 - A Dockerfile, deployed to Cloud Run for production ([ADR 0009](decisions/0009-hosting-cloud-run.md)).
