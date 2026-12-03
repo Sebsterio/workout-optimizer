@@ -1,7 +1,9 @@
+// Builds the Express app. Importing this file has no side effects beyond Mongoose's strictQuery setting: it doesn't
+// load .env, connect to MongoDB or listen. server.js does those, and tests import the app directly.
+
 const express = require("express");
 const mongoose = require("mongoose");
 const path = require("path");
-const dotenv = require("dotenv");
 const cors = require("cors");
 const compression = require("compression");
 
@@ -10,8 +12,6 @@ const logRoutes = require("./routes/api/log");
 const programRoutes = require("./routes/api/program");
 const programsRoutes = require("./routes/api/programs");
 const ProgramsListRoutes = require("./routes/api/programs-list");
-
-dotenv.config();
 
 const app = express();
 
@@ -32,15 +32,8 @@ if (process.env.NODE_ENV === "production") {
 
 // ---------------- Mongo ----------------
 
-const db = process.env.MONGO_URI;
-
 // Keep Mongoose 5's query filtering (Mongoose 6 defaults strictQuery to true).
 mongoose.set("strictQuery", false);
-
-mongoose
-	.connect(db)
-	.then(() => console.log("MongoDB Connected..."))
-	.catch((err) => console.log(err));
 
 // --------------- Routing ---------------
 
@@ -59,14 +52,5 @@ if (process.env.NODE_ENV === "production") {
 		);
 	});
 }
-
-// ---------------------------------------
-
-const port = process.env.PORT || 5000;
-
-app.listen(port, (err) => {
-	if (err) throw err;
-	console.log(`Server started on PORT ${port}`);
-});
 
 module.exports = app;
