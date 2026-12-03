@@ -202,9 +202,12 @@ must be fixed before any public deploy.
     - **Disk full.** The end-to-end launcher leaked about 260 MB per run: on Windows, Playwright force-kills its web
       server, so `stop()` never ran. 28 temp databases (6.9 GB) filled drive C:. With the user's approval Claude
       deleted them; the launcher now reuses one folder per checkout and port and empties it at start.
-    - **CI stall.** The first `e2e` run on `main` (47162271047) stalled for more than 10 minutes in
-      `playwright install --with-deps`. The same step took under a minute on the PRs. #64 adds time limits to every
-      job and splits the download from the apt install.
+    - **CI stall.** The first `e2e` run on `main` (47162271047) spent 14 minutes in
+      `playwright install --with-deps`; the same step took under a minute on the PRs. It ended green after 14m47s.
+      Its log shows the browser download was fine, but apt downloads from `azure.archive.ubuntu.com` crawled, with
+      gaps of 1–5 minutes between packages. #64 adds time limits to every job and splits the browser download from the
+      apt install (5 minutes each), so a repeat fails fast and can be rerun. If it recurs, use Playwright's container
+      image, which has the libraries preinstalled (M5).
     - **Denied actions:** an edit to `.claude/settings.json` (allow rules for the test commands) and `gh run cancel`.
       Neither was worked around; the allow rules are left for the user.
     - **The push guard** blocked a bare `git push` run from a worktree, because the main checkout was on `main`.
@@ -227,4 +230,20 @@ must be fixed before any public deploy.
     - Two subagents at most ran in parallel, in hand-made worktrees.
     - `/loop` watched #63's CI for 4 ticks with no fix iterations. A background `gh pr checks --watch` would have done
       as well; `/loop` only pays off when CI needs several fix-and-push rounds.
-  - **M2 done checks:** _filled in after #64's run on `main` (see the close-out PR)._
+  - **M2 done checks, all pass:**
+    - On Windows on `main` (f5b5a04 plus #67), from a lowercase-drive shell:
+      - `npm test` → `Test Files 12 passed (12)`, `Tests 185 passed | 21 expected fail (206)`;
+      - `npm run test:api` → 7 files, covering all 19 endpoints and the route inventory;
+      - `npm run client-test` → `5 passed`, exit 0, so #45 is closed.
+    - Every open bug and security issue has an expected-fail test that names and links it, and each issue links back
+      (#25 closed): #32–#44 and #54, plus the new #65 and #66. In all, 21 Vitest `it.fails` and 2 Playwright
+      `test.fail()`.
+    - `npm run client-build; npm run test:e2e` → `12 passed (29.2s)`: the 5 flows, the #42 and #66 pins, and the
+      expected-fail tests for #54 and #66. It runs with no `.env`, in CI as well.
+    - `node scripts/smoke.mjs` → `SMOKE PASSED` against the dev API (`npm run server`, the API half of `npm run dev`)
+      and against production mode, where `GET /` → 200.
+    - CI on `main`, run 47167060597 (1e5796a), is green:
+      - `test` and `e2e` run under `ci-pass`;
+      - the whole run took **1m26s** (`e2e` 1m11s, `test` 32s);
+      - the `e2e` job logged `Cache hit for: mongodb-ubuntu26-X64-mms11.4.0-7.0.48` and
+        `Cache hit for: playwright-ubuntu26-X64-1.65.2`; the first `main` run had seeded them.
