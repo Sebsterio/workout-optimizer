@@ -257,3 +257,9 @@ must be fixed before any public deploy.
       features. Decide whether it stays characterization-only.
     - Synced user-level skills (report only): deep-research forbids the coordinator from researching even single-fact
       questions; skill-creator's example uses the all-caps "ALWAYS" its own advice warns against.
+- 2026-12-03: Outside the roadmap, at the user's request.
+  - #70 (merged, self-merge authorized by the user): allow rules in `.claude/settings.json` for `npm test`,
+    `npm run test:api`, `npm run test:e2e` and the headless Chromium install.
+  - #71 (merged at the user's request): `npm run test:e2e:ui` (UI mode) and `npm run test:e2e:debug` (headed,
+    Playwright Inspector), so the user can run and step through the end-to-end tests. They need the full Chromium
+    (`npx playwright install chromium`, installed locally with the user's approval). README "Testing" explains them.
