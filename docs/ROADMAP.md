@@ -1,6 +1,6 @@
 # Roadmap
 
-Every milestone has a verifiable done condition and a suggested execution mode. M0 and M1 are detailed; the later
+Every milestone has a verifiable done condition and a suggested execution mode. M0–M2 are detailed; the later
 milestones are outlines, to be detailed when each one starts. Track progress in [STATUS.md](STATUS.md).
 
 **Every milestone's done condition also includes:**
@@ -104,19 +104,105 @@ still need approval.
 - `install-build` is green in CI.
 - STATUS lists every forced change.
 
-## M2: Characterization tests (outline)
-Pin down current behaviour so later migrations can be checked against it.
-- API tests: Vitest, supertest and mongodb-memory-server, covering every endpoint.
-- Playwright end-to-end tests for 5 core flows: local mode; sign up, sync and reload; program editing; publish and
-  browse; logout. These tests survive the client rewrite.
-- Unit tests for pure logic: log, entry and program utilities.
-- Known bugs and security holes are captured as expected-fail tests linked to issues.
-- Minimal code change: separate building the app from listening and connecting to the database.
+## M2: Characterization tests
+Pin down today's behaviour, quirks included, so the M3/M4 migration can be checked against it.
 
-**Done when:** every endpoint is covered, the 5 end-to-end flows pass, and CI is green in under about 6 minutes.
+**Mode:** a single attended local session. Medium token cost.
+- Claude orchestrates and writes the app split and the test harness.
+- test-writer subagents (Sonnet) write the bulk of the tests, at most 2 at a time, each in its own worktree once the
+  harness exists.
+- The reviewer agent (Opus) checks PRs 1, 2 and 4.
+- CI is watched with a background `gh pr checks --watch`. `/loop` is tried once, on the end-to-end CI PR, with an end
+  condition: `ci-pass` green on a run with cache hits, or stop after 4 failed runs.
 
-**Mode:** two parallel tracks with the test-writer agent: API tests in a **cloud session** (they need no secrets) and
-end-to-end tests in a local **worktree**. This is the first use of `/loop`, to watch CI.
+Why not the earlier plan, a cloud session for the API tests and a worktree for the end-to-end tests? It costs about 30%
+more tokens:
+- Each extra session cold-starts at about 50–80k tokens.
+- The cloud session would need Node 26 and network access to MongoDB's binary host.
+- Both tracks add devDependencies, so lockfile conflicts are certain.
+- It would save an hour or two, while the user's review of PRs 1, 2 and 4 is the real bottleneck.
+
+**Rule:**
+- Tests pin what the code does today, not what it should do.
+- The only production-code change is step 2. Nothing is fixed in M2.
+- Every open `bug` and `security` issue gets an expected-fail test whose name starts with the issue number and that
+  links the issue (Vitest `it.fails`, Playwright `test.fail()`). It sits beside a passing test that pins today's
+  behaviour. When a fix lands, the expected-fail test turns red, and the fix flips it.
+- If an issue's claim doesn't reproduce, comment on the issue instead of writing a test for it.
+- A newly found bug gets an issue (M4) and an expected-fail test.
+- New devDependencies approved by this plan: `vitest`, `supertest`, `mongodb-memory-server` and `@playwright/test`.
+  Anything else needs approval.
+
+1. Detail this milestone and mirror it as GitHub issues (#22–#26, #45 and #57).
+2. Split building the app from connecting and listening (#26):
+   - `server/app.js` builds and exports the app: middleware, `strictQuery: false`, routes, and the production static
+     files and SPA fallback.
+   - `server.js` loads `.env`, connects to MongoDB and listens, with the same log lines.
+   - Check that requiring `server/app.js` exits at once, with no port or connection opened, and that
+     `node scripts/smoke.mjs` passes against `npm run dev` and production mode.
+3. Test harness and API tests (#22):
+   - Vitest with two projects in `vitest.config.mjs`:
+     - `api`: `test/api/`.
+     - `unit`: `client/test/unit/`, outside `client/src` so CRA's Jest never picks it up.
+
+     `npm test` runs both.
+   - mongodb-memory-server, started once per run. The MongoDB version is pinned in the root `package.json`
+     (7.0, the newest server that Mongoose 6's driver supports), and each test file uses its own database.
+   - supertest, called through one helper that builds the app. That helper is the only file that knows how the app is
+     made, so a new server framework in M4 changes one file.
+   - One `describe` per endpoint, 19 in all (listed in #22), plus a route-inventory test that fails when the app's route
+     table and the tested list differ.
+   - Status codes, bodies and messages are pinned, including:
+     - the 404 from `/api/programs/public` when no program is public;
+     - Mongoose 6 dropping `undefined` keys on update: `/api/program/update` and `PUT /api/programs-list` without a
+       field leave it unchanged.
+   - Expected-fail tests for #32–#41. For #38, the real `server.js` runs in a child process, and the test checks that one
+     bad request kills it.
+   - #45: client tests move to Vitest. Fixing Jest 27 under CRA would mean porting every test again when CRA goes in M4.
+     - Delete the broken `client/src/containers/app/app.test.js`.
+     - `npm run client-test` runs the `unit` project.
+     - `setupTests.js` and enzyme stay until M4 removes them.
+
+     This pre-empts M3's test-stack ADR a little; that ADR should note it.
+   - CI: a `test` job under `ci-pass`, with the MongoDB binary cached (keyed on OS and the pinned version).
+4. Client unit tests (#24), in `client/test/unit/`:
+   - Utilities: `log.utils`, `programs.utils`, `programs-list.utils`, `state/utils`, `utils/array` and the tracker's
+     `entry.utils`.
+   - The log reducer.
+   - Expected-fail tests:
+     - #42: the thunk, with axios mocked.
+     - #43: the reducer.
+     - #44: request URLs without a leading slash.
+5. End-to-end tests (#23):
+   - Playwright (Chromium only) against a production build of the client, served by `server.js` and backed by
+     mongodb-memory-server. `test/e2e/server.mjs` starts both on port 5055. No `.env` or secrets are needed.
+   - The 5 flows:
+     - local mode;
+     - sign up, sync and reload (a second browser that logs in sees the entry);
+     - program editing;
+     - publish and browse;
+     - logout.
+
+     Plus an expected-fail test for #54.
+   - The app has no test ids, and M2 adds none. Selectors live only in page objects under `test/e2e/pages/`, and the specs
+     speak in user terms, so the client rewrite only changes the page objects.
+   - CI: an `e2e` job under `ci-pass`, with the Playwright browser and the MongoDB binary cached. The report is uploaded
+     on failure.
+6. Close-out (#57):
+   - Each issue #32–#44 and #54 links its expected-fail test (#25).
+   - CLAUDE.md's Commands and the README list the test commands.
+   - STATUS is updated.
+   - The prompt audit runs.
+
+**Done when:**
+- `npm test` exits 0 on Windows and in CI, covering all 19 endpoints and the route inventory.
+- Every open bug and security issue (#32–#44, #54) has an expected-fail test that names and links it, and the issue
+  links back.
+- `npm run test:e2e` passes the 5 flows against a production build with no `.env`, locally and in CI.
+- `npm run client-test` exits 0, and #45 is closed.
+- `node scripts/smoke.mjs` still passes against `npm run dev` and production mode.
+- CI is green on `main` with `test` and `e2e` under `ci-pass`. The whole run finishes in under about 6 minutes, and a
+  rerun shows cache hits for the MongoDB binary and the browser.
 
 ## M3: Stack decisions, made together (outline)
 One ADR for each of these:

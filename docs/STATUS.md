@@ -3,7 +3,8 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M1 done (2026-12-03). M2 not started; it waits for the user's go-ahead.
+- **Milestone:** M1 done (2026-12-03). M2 started (2026-12-03); its plan is in
+  [ROADMAP.md](ROADMAP.md#m2-characterization-tests).
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean. `npm run client-test` fails to run: Jest 27 can't parse axios 1.x's ESM entry
@@ -22,8 +23,7 @@ Last updated: 2026-12-03
   the default `test` database.
 
 ## Next step
-M2: characterization tests ([ROADMAP.md](ROADMAP.md#m2-characterization-tests-outline)). Detail the milestone when it
-starts. Start only when the user says so.
+M2 step 2 (#26): split building the app from connecting and listening, then the test harness and API tests (#22).
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
@@ -149,3 +149,19 @@ must be fixed before any public deploy.
     - "`/doctor prompt-audit` (a built-in command Claude can't invoke)": in this session the command ran the
       `claude-api` skill's `prompt-audit` subcommand, which Claude can probably invoke itself.
     - "built-in Explore would run on Opus": not checkable from the repository.
+- 2026-12-03: M2 started. The user approved the detailed plan (ROADMAP M2).
+  - Survey:
+    - I read the 5 route files myself: 19 endpoints.
+    - One Sonnet explorer (73k tokens) mapped the 5 UI flows and the client's import chains.
+  - Findings that shaped the plan:
+    - Tracker cells are bare `div.entry` with no role, label or test id, so end-to-end selectors live in page objects.
+    - The client utilities import through `jsconfig` baseUrl paths, and `programs.utils` imports PNGs and `shortid`.
+    - Sign-up hits #42 silently: `/api/program/update` returns 404 for the standard program.
+  - Decisions:
+    - #45: the client tests move to Vitest, and Jest 27 is not fixed.
+    - The tests run on MongoDB 7.0 in memory.
+    - Single attended session, with Sonnet test-writers, instead of the cloud plus worktree split. The ROADMAP gives
+      the token reasoning.
+  - Package versions: `vitest` 5.1.2, `supertest` 7.3.2, `mongodb-memory-server` 11.4.0, `@playwright/test` 1.65.2.
+    CI took 38 s on `main` before M2.
+  - Issues: rewrote #22–#26 and #45 with each step's details and "Done when"; created #57 (close-out).
