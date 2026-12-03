@@ -12,6 +12,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # mongodb-memory-server downloads its MongoDB binary on first use, into a cached folder (see the test jobs), instead
+  # of in `npm ci`'s postinstall.
+  MONGOMS_DISABLE_POSTINSTALL: "1"
+
 jobs:
   gitleaks:
     name: gitleaks (full history)
@@ -54,11 +59,41 @@ jobs:
       - name: Build client
         run: npm run client-build
 
+  # Vitest: API characterization tests (in-memory MongoDB) and client unit tests.
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - name: Read the pinned MongoDB version
+        id: mongo
+        run: |
+          echo "version=$(node -p "require('./package.json').config.mongodbMemoryServer.version")" >> "$GITHUB_OUTPUT"
+          echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
+      - name: Cache the MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-${{ runner.os }}-${{ runner.arch }}-${{ steps.mongo.outputs.version }}
+      - name: Install server
+        run: npm ci
+      - name: Install client
+        run: npm ci --prefix client
+      - name: Run tests
+        run: npm test
+
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset.
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [gitleaks, install-build]
+    needs: [gitleaks, install-build, test]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded

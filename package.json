@@ -7,7 +7,9 @@
 	"main": "server.js",
 	"scripts": {
 		"client": "npm start --prefix client",
-		"client-test": "npm test --prefix client",
+		"test": "node scripts/vitest.mjs run",
+		"test:api": "node scripts/vitest.mjs run --project api",
+		"client-test": "node scripts/vitest.mjs run --project unit",
 		"client-install": "npm install --prefix client",
 		"client-build": "npm run build --prefix client",
 		"start": "node server.js",
@@ -29,12 +31,21 @@
 		"mongoose": "^6.13.13"
 	},
 	"devDependencies": {
+		"mongodb-memory-server": "^11.4.0",
 		"morgan": "^1.10.0",
-		"nodemon": "^3.0.3"
+		"nodemon": "^3.0.3",
+		"supertest": "^7.3.2",
+		"vitest": "^5.1.2"
 	},
 	"engines": {
 		"node": "26.x",
 		"npm": ">=11"
+	},
+	"config": {
+		"mongodbMemoryServer": {
+			"version": "7.0.48",
+			"disablePostinstall": "1"
+		}
 	},
 	"repository": {
 		"type": "git",
