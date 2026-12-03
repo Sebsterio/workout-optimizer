@@ -264,12 +264,22 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then echo "$EVENT: nothing to compare"; exit 0; fi
-          added=$(git diff -U0 HEAD^1 HEAD -- 'test/**' 'client/test/**' '*.test.*' '*.spec.*' | grep -E '^\+[^+]' || true)
-          bad=$(printf '%s\n' "$added" | grep -E '\b(describe|it|test|bench|suite)(\.[A-Za-z]+)*\.(skip|only|todo|fixme|skipIf|runIf)\b|\b(xit|xdescribe|fit|fdescribe)\(' || true)
-          if [ -n "$bad" ]; then
-            echo "::error::This PR adds skipped, focused or to-do tests. Fix the test, or pin a known bug with it.fails / test.fail() and its issue."
-            printf '%s\n' "$bad"
+          diff=$(git diff -U0 HEAD^1 HEAD -- 'test/**' 'client/test/**' '*.test.*' '*.spec.*')
+          added=$(printf '%s\n' "$diff" | grep -E '^\+[^+]' || true)
+          removed=$(printf '%s\n' "$diff" | grep -E '^-[^-]' || true)
+          skip='\b(describe|it|test|bench|suite)(\.[A-Za-z]+)*\.(skip|only|todo|fixme|skipIf|runIf)\b|\b(xit|xdescribe|fit|fdescribe)\(|\bskip:\s*true|\b(ctx|context|t|testInfo)\.(skip|fixme)\('
+          bad=$(printf '%s\n' "$added" | grep -E "$skip" || true)
+          # The convention: an expected-fail test names its issue first, e.g. it.fails("#32: ...").
+          unlinked=$(printf '%s\n' "$added" | grep -E '\.fails\(' | grep -vE '\.fails\(\s*["'"'"'`]#[0-9]+' || true)
+          if [ -n "$bad$unlinked" ]; then
+            echo "::error::This PR adds skipped, focused or to-do tests, or an expected-fail test without its issue. Fix the test, or pin a known bug with it.fails(\"#<issue>: ...\") / test.fail() and its issue."
+            printf '%s\n' "$bad" "$unlinked"
             exit 1
+          fi
+          # Removing tests can be right (M4 step 11 retires endpoints), so this only warns; the PR must list them.
+          count() { printf '%s\n' "$1" | grep -cE '\b(it|test)(\.fails)?\(' || true; }
+          if [ "$(count "$removed")" -gt "$(count "$added")" ]; then
+            echo "::warning::This PR removes more test cases ($(count "$removed")) than it adds ($(count "$added")). List each retired test and its reason in the PR."
           fi
           echo "no skipped, focused or to-do tests added"
 
