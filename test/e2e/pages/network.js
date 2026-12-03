@@ -1,0 +1,65 @@
+// Records the API traffic of a page so specs can assert on requests and wait for responses.
+// - Responses (`entries`) carry a status; use them to check what the server answered.
+// - Requests (`requests`) are recorded when sent, so absence checks also see calls still in flight.
+export class ApiLog {
+	constructor(page) {
+		this.page = page;
+		this.entries = []; // responses: { method, path, status }
+		this.requests = []; // requests: { method, path }
+		const apiPath = (url) => {
+			const { pathname } = new URL(url);
+			return pathname.startsWith("/api/") ? pathname : null;
+		};
+		page.on("request", (req) => {
+			const path = apiPath(req.url());
+			if (path) this.requests.push({ method: req.method(), path });
+		});
+		page.on("response", (res) => {
+			const path = apiPath(res.url());
+			if (path) this.entries.push({ method: res.request().method(), path, status: res.status() });
+		});
+	}
+
+	/** A position in the response log; pass it as `after` to wait only for responses that come later. */
+	mark() {
+		return this.entries.length;
+	}
+
+	/**
+	 * Resolves with the first matching response at or after position `after` (default: the start), waiting for it if
+	 * needed, e.g. `waitFor("POST", "/api/log/entry", { after: api.mark() })` taken before the action.
+	 */
+	async waitFor(method, path, { after = 0, timeout = 10_000 } = {}) {
+		const deadline = Date.now() + timeout;
+		for (;;) {
+			const found = this.entries.slice(after).find((e) => e.method === method && e.path === path);
+			if (found) return found;
+			if (Date.now() > deadline) throw new Error(`No ${method} ${path} seen. Saw: ${this.summary()}`);
+			await this.page.waitForResponse((r) => new URL(r.url()).pathname === path, { timeout: 1000 }).catch(() => {});
+		}
+	}
+
+	/** The latest matching response, or undefined. */
+	last(method, path) {
+		return this.entries.filter((e) => e.method === method && e.path === path).at(-1);
+	}
+
+	/** How many matching responses arrived. */
+	count(method, path) {
+		return this.entries.filter((e) => e.method === method && e.path === path).length;
+	}
+
+	/** How many matching requests were sent, answered or not. Use this for "no such call" checks. */
+	requested(method, path) {
+		return this.requests.filter((r) => r.method === method && r.path === path).length;
+	}
+
+	/** The requests sent to paths starting with `prefix`, as "METHOD /path" strings. */
+	requestedPaths(prefix) {
+		return this.requests.filter((r) => r.path.startsWith(prefix)).map((r) => `${r.method} ${r.path}`);
+	}
+
+	summary() {
+		return this.entries.map((e) => `${e.method} ${e.path} ${e.status}`).join(", ");
+	}
+}
