@@ -39,6 +39,8 @@ describe("POST /api/log/create", () => {
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/41
+	// This assumes the fix stores PTs. PT features are deferred (ADR 0002), so the fix may instead remove the unused
+	// PTs read from the route; that changes nothing visible, so then delete this test and keep the pin above.
 	it.fails("#41: PTs sent to create is stored", async () => {
 		const user = await registerUser();
 		await authed("post", "/api/log/create", user.token).send({ PTs: ["pt-1"] });

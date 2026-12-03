@@ -57,6 +57,16 @@ describe("POST /api/auth/register", () => {
 		expect(res.body).toEqual({ msg: "User already exists" });
 		expect(await User.countDocuments()).toBe(1);
 	});
+
+	// #33: the email goes into the query unchecked, so an operator object matches any existing user.
+	it("403 User already exists for an operator object as email, once any user exists", async () => {
+		await registerUser();
+		const res = await api()
+			.post("/api/auth/register")
+			.send({ name: "X", email: { $ne: null }, password: "pw" });
+		expect(res.status).toBe(403);
+		expect(res.body).toEqual({ msg: "User already exists" });
+	});
 });
 
 describe("POST /api/auth/login", () => {

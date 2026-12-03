@@ -22,6 +22,27 @@ export const jwt = require("jsonwebtoken");
 /** A supertest agent for the app. */
 export const api = () => request(app);
 
+/** The app's routes as "METHOD /path" strings, for the route inventory (routes.test.js). Reads Express 4 internals. */
+export function listRoutes() {
+	// A mounted router is a layer whose regexp encodes the mount path, e.g. /^\/api\/log\/?(?=\/|$)/i.
+	const mountPath = (layer) =>
+		layer.regexp.source
+			.replace("\\/?(?=\\/|$)", "")
+			.replace(/^\^/, "")
+			.replace(/\\\//g, "/");
+	const routes = [];
+	for (const layer of app._router.stack) {
+		if (layer.name !== "router") continue;
+		const base = mountPath(layer);
+		for (const sub of layer.handle.stack) {
+			if (!sub.route) continue;
+			const path = sub.route.path === "/" ? base : base + sub.route.path;
+			for (const method of Object.keys(sub.route.methods)) routes.push(`${method.toUpperCase()} ${path}`);
+		}
+	}
+	return routes;
+}
+
 /**
  * Connects Mongoose to a database of its own for this test file, and empties every collection before each test.
  * Call once at the top level of a test file.
