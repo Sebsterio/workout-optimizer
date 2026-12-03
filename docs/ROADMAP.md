@@ -70,8 +70,8 @@ survives a reload, and the axe contrast checks pass.
 - PR previews as tagged revisions, each with a throwaway database ([ADR 0010](decisions/0010-cicd-previews-no-staging.md)).
 - GitHub Actions authenticating to Google Cloud via OIDC, with no stored keys.
 - A $1 budget alert, Secret Manager, a health check, free-tier error tracking, and a backup plan.
-- If `playwright install --with-deps` stalls on apt again (14 minutes on the first M2 run on `main`), run the `e2e` job
-  in Playwright's container image, which has the libraries preinstalled.
+- Done early (before M4): the `e2e` job runs in Playwright's container image, so apt no longer stalls it, and docs-only
+  PRs skip the heavy jobs (`chore/ci-e2e-container`).
 
 **Done when:** merging to `main` deploys, every PR gets a preview URL that is cleaned up when it closes, and the bill
 is $0.
