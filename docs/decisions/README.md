@@ -21,3 +21,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0013](0013-start-fresh-data.md) | Start fresh: no data migration | Accepted |
 | [0014](0014-local-dev-database.md) | Local dev database | Accepted |
 | [0015](0015-knowledge-in-repo.md) | Project knowledge lives in the repo | Accepted |
+| [0016](0016-typescript-workspaces-shared-schemas.md) | TypeScript, npm workspaces and shared Zod schemas | Accepted |
+| [0017](0017-vite.md) | Vite replaces Create React App | Accepted |
+| [0018](0018-react-19.md) | React 19 | Accepted |
+| [0019](0019-test-stack.md) | Test stack | Accepted |

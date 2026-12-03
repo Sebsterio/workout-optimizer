@@ -6,8 +6,14 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M3 (stack decisions) started 2026-12-03. Step 2 is done: the research briefs are in. Round 1
-  (foundations, #73) is current.
+- **Milestone:** M3 (stack decisions) started 2026-12-03.
+  - Research is done.
+  - Round 1 (#73): ADRs 0016–0019 are accepted, and spike B is done.
+  - Round 2 (#74) was decided in chat; its ADRs wait for spike A (#75). The decisions:
+    - our own per-record sync;
+    - **staying on MongoDB** (the user's call; Claude had recommended Postgres);
+    - Dexie (IndexedDB) as the client store;
+    - each program stored as one record.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean.
@@ -34,16 +40,14 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
-M3 round 1, foundations (#73): decide ADRs 0016–0019 with the user, following the plan in
-[ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together). The research briefs live only in that session's context.
-A fresh session reruns the research it needs, using the ROADMAP's step 2 list.
+M3 spike A (#75), then ADRs 0020–0022 (#74), following the plan in
+[ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together). Then rounds 3 (#76) and 4 (#77). The research briefs live
+only in the session that ran them; the facts each ADR relies on are cited in the ADR itself.
 
 ## Open decisions (the user's)
 Flags from the M1 and M2 prompt audits, left unedited:
 - `CLAUDE.md:17` "creating external accounts or resources" is broader than ADR 0011 ("creating accounts, adding new
   tools"). It doesn't say whether GitHub issues and milestones count; so far Claude has treated them as routine.
-- test-writer's "Test what the code does today, not what it should do" fits M4 but not test-first fixes or M6
-  features. Decide whether it stays characterization-only.
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
