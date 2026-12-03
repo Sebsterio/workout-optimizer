@@ -6,7 +6,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M2 closed (2026-12-03). M3 (stack decisions) is next.
+- **Milestone:** M3 (stack decisions) started 2026-12-03. Step 2 is done: the research briefs are in. Round 1
+  (foundations, #73) is current.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean.
@@ -33,9 +34,9 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
-M3: stack decisions ([ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together-outline)). Detail the milestone when it
-starts, and start only when the user says so. The test-stack ADR should record that M2 already chose Vitest for the
-client unit tests (#45).
+M3 round 1, foundations (#73): decide ADRs 0016–0019 with the user, following the plan in
+[ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together). The research briefs live only in that session's context.
+A fresh session reruns the research it needs, using the ROADMAP's step 2 list.
 
 ## Open decisions (the user's)
 Flags from the M1 and M2 prompt audits, left unedited:

@@ -250,3 +250,22 @@ when the history of a past change matters.
   ([ADR 0015](decisions/0015-knowledge-in-repo.md) note). Before the move, lessons found only in the log went to
   where they act: the open audit flags to STATUS "Open decisions", the Playwright container fallback to ROADMAP M5,
   the duplicate public-program row to M6, the `/loop` lesson to Execution modes, and the dev DB fixture to STATUS.
+
+## M3
+- 2026-12-03: M3 started. The plan is in ROADMAP M3; the issues are #73–#79 under epic #27.
+  - User decisions: the ADRs are decided in 4 rounds in the session, with one docs PR per round that Claude merges
+    once green. When the evidence is close, the recommendation leans to mainstream tools.
+  - Survey (explorer agents, Sonnet):
+    - The server is 676 lines and the client about 5,100 lines in 167 files.
+    - Sync never pushes, and the server wins on pull, so offline edits are lost on the next pull.
+  - Research (three Sonnet briefs, run in the background, much of it from search snippets) flagged these facts. Each
+    is checked against a primary source before an ADR relies on it:
+    - Vite 8 runs on Rolldown.
+    - React Router 8 needs React 19.2.7+, and `react-router-dom` is gone.
+    - TypeScript 7, the Go port, is stable, but its programmatic API comes only in 7.1.
+    - ESLint 10 is current; ESLint 9 reached end of life on 2026-08-06.
+    - Node 26 type stripping is stable.
+    - The Atlas free tier pauses after 30 days without activity.
+    - Prisma 7 dropped MongoDB.
+    - redux-persist is unmaintained.
+    - vite-plugin-pwa's maintenance status is uncertain.
