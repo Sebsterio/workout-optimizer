@@ -55,7 +55,8 @@ of about 40 lines, not file contents.
   - `.claude/rules/*.md` with `paths:` for file-type conventions,
   - a skill for a repeatable procedure,
   - an ADR in `docs/decisions/` for a decision.
-- Keep this file lean (under 100 lines). At the end of each milestone, run `/doctor prompt-audit` and prune stale or
+- Keep this file lean (under 100 lines). At the end of each milestone, ask the user to run `/doctor prompt-audit` (a
+  built-in command Claude can't invoke), audit CLAUDE.md, `.claude/` and `docs/` yourself, and prune stale or
   conflicting instructions.
 
 ## Repo layout
@@ -75,8 +76,7 @@ of about 40 lines, not file contents.
 - Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` needs `ESLINT_USE_FLAT_CONFIG`.
 
 ## Environment
-Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106 (in `C:\Program Files\GitHub CLI`;
-a shell started before the upgrade may need that full path). No Docker.
+Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
 
 ## Conventions
 - Branch prefixes: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, followed by a short kebab-case name. One concern per PR.

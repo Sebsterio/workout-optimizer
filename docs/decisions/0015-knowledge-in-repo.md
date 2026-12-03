@@ -15,7 +15,8 @@ instruction files also go stale and start to contradict themselves.
   - a skill for a repeatable procedure;
   - an ADR for a decision.
 - Keep the root `CLAUDE.md` under 100 lines.
-- At the end of each milestone, run `/doctor prompt-audit` and prune stale or conflicting instructions.
+- At the end of each milestone, run `/doctor prompt-audit` and prune stale or conflicting instructions. (Note,
+  2026-12-03: `/doctor` is a built-in command only the user can run; Claude audits the instructions itself.)
 
 ## Consequences
 - No project facts go into auto memory.

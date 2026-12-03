@@ -23,5 +23,6 @@
 
 ## Consequences
 - Old commit hashes stay valid, and links keep working because GitHub redirects the renamed branch.
-- The gitleaks allowlist records the known finding in 951ac44.
+- The gitleaks allowlist records the known finding in 951ac44. (Note, 2026-12-03: the file matched no gitleaks rule,
+  so no allowlist was needed; see the comment in `.github/workflows/ci.yml`.)
 - After the rename, each local clone runs `git branch -m master main` and points the branch at the new remote branch.

@@ -12,6 +12,9 @@ Use a free cloud dev database.
 - Reuse the old `MONGO_URI` if it still connects.
 - Otherwise the user creates a free dev database by hand (the MongoDB Atlas free tier).
 
+Note, 2026-12-03: in M0 (#13) the user deleted or re-passworded the old cluster and created a new dev database, so
+the old `MONGO_URI` is no longer reused.
+
 From M2, automated tests use an in-memory MongoDB (mongodb-memory-server).
 
 ## Consequences
