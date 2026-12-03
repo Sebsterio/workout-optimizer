@@ -366,3 +366,10 @@ when the history of a past change matters.
     - `npm ci --prefix client` in `.claude/settings.json` and CLAUDE.md, after the workspace switch (#87).
   - Token use: 3 research briefs and 2 spikes on Sonnet, the version table on Haiku, 2 surveys on Sonnet, and 1 review
     on Opus. That's about 450k subagent tokens in all, by the agents' own reports.
+- 2026-12-03: The user ran `/doctor prompt-audit` (target Opus 5.5; subagents against their own models), which closes
+  M3.
+  - One finding: CLAUDE.md said every Redux slice has actions, types, reducer, operations and selectors files, but
+    `error/` and `modal/` have no operations file and `programs-list/` no selectors file. Rewritten.
+  - One low-confidence flag, left unedited: the `migrator` description names M4, which goes stale when M4 closes.
+  - Nothing written for older models: no boosters, reasoning scaffolds or verification rituals. All 25 paths and
+    every npm script the instructions name exist.
