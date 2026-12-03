@@ -1,10 +1,9 @@
 # Status
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M0 hasn't started. Discovery is done: the docs are committed on branch `chore/discovery`, which hasn't
-  been pushed.
+- **Milestone:** M0 in progress. Discovery docs are in the PR from `chore/discovery`, waiting for the user to merge.
 - **Build:** dependencies aren't installed, and the build is expected to fail: Create React App 5, React 16 and
   Mongoose 5 on Node 26.14. There are no working tests.
 - **Repo:**
@@ -18,7 +17,7 @@ Last updated: 2026-12-02
   Values were not read. Whether the 2020 database still exists is unknown.
 
 ## Next step
-M0, task 1: push `chore/discovery` and open a PR for the user to merge. Then the user's manual steps and the rest of M0
+M0, task 2 (housekeeping) once the discovery PR is merged; then the rest of M0
 (see [ROADMAP.md](ROADMAP.md#m0-safety-net-and-guardrails)).
 
 ## Known issues (move to GitHub issues in M0, then delete this section)
@@ -49,3 +48,6 @@ Bugs:
   - Surveyed the code with 3 Sonnet subagents and mined git history in one pass.
   - Interviewed the user over 4 rounds.
   - Wrote CLAUDE.md, PRODUCT.md, ROADMAP.md, this file and ADRs 0001–0015.
+- 2026-12-03: M0 started.
+  - Upgraded gh 2.2.0 → 2.106.0 (`winget upgrade --id GitHub.cli`), moved up from task 8 with the user's approval.
+  - Pushed `chore/discovery` and opened the discovery PR.
