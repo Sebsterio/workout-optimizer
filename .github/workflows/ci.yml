@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # m4 is the M4 integration branch (ADR 0028): each merged step gets a full run on the merge result.
+    branches: [main, m4]
 
 permissions:
   contents: read
@@ -42,7 +43,8 @@ jobs:
         run: ./gitleaks git --redact --no-banner --verbose .
 
   # Decides whether the heavy jobs run, and reads the Playwright version for the e2e job's container image. A pull
-  # request that changes only docs (`*.md`, `docs/**`) skips install-build, test and e2e; pushes to main run them all.
+  # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, lint and typecheck; pushes to
+  # main and m4 run them all.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -90,13 +92,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            client/package-lock.json
-      - name: Install server
-        run: npm ci
-      - name: Install client
-        run: npm ci --prefix client
+          # Every lockfile in the repo: the root and client ones today, the one root lockfile after M4 step 1.
+          cache-dependency-path: "**/package-lock.json"
+      # The client install runs only while the client has its own lockfile (M4 step 1 moves to one root lockfile).
+      - name: Install
+        run: |
+          npm ci
+          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
       - name: Build client
         run: npm run client-build
 
@@ -113,9 +115,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            client/package-lock.json
+          # Every lockfile in the repo: the root and client ones today, the one root lockfile after M4 step 1.
+          cache-dependency-path: "**/package-lock.json"
       # The cache key names the runner image and the mongodb-memory-server version too: both decide which MongoDB build
       # is downloaded, and a key that hits is never saved again.
       - name: Read the pinned MongoDB version
@@ -130,10 +131,11 @@ jobs:
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
-      - name: Install server
-        run: npm ci
-      - name: Install client
-        run: npm ci --prefix client
+      # The client install runs only while the client has its own lockfile (M4 step 1 moves to one root lockfile).
+      - name: Install
+        run: |
+          npm ci
+          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
       - name: Run tests
         run: npm test
 
@@ -158,9 +160,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            client/package-lock.json
+          # Every lockfile in the repo: the root and client ones today, the one root lockfile after M4 step 1.
+          cache-dependency-path: "**/package-lock.json"
       # The job runs as root with HOME=/github/home, so ~ in the cache paths below is that folder. $ImageOS is not set
       # in a container, so the key names the OS from /etc/os-release instead (mongodb-memory-server picks its build
       # from that file too).
@@ -178,10 +179,11 @@ jobs:
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-container-${{ steps.versions.outputs.os }}-${{ runner.arch }}-mms${{ steps.versions.outputs.mms }}-${{ steps.versions.outputs.mongodb }}
-      - name: Install server
-        run: npm ci
-      - name: Install client
-        run: npm ci --prefix client
+      # The client install runs only while the client has its own lockfile (M4 step 1 moves to one root lockfile).
+      - name: Install
+        run: |
+          npm ci
+          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
       - name: Build client
         run: npm run client-build
       # The image's browsers live in $PLAYWRIGHT_BROWSERS_PATH. If @playwright/test wants a build the image lacks,
@@ -205,13 +207,94 @@ jobs:
             test-results/
           retention-days: 7
 
+  # Every linter, through the root `lint` script, whose exit code reflects each one (unlike the client's own script).
+  lint:
+    name: lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - name: Install
+        run: |
+          npm ci
+          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+      - name: Lint
+        run: npm run lint
+
+  # Strict TypeScript checking. Passes trivially until M4 step 1 adds the root `typecheck` script, then enforces it.
+  typecheck:
+    name: typecheck
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - name: Install
+        run: |
+          npm ci
+          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+      - name: Type check
+        run: npm run typecheck --if-present
+
+  # Fails when a pull request adds a skipped, focused or to-do test. Expected-fail tests (`it.fails`, `test.fail()`)
+  # are the project's way to pin a known bug and stay allowed. Vitest and Playwright already reject `.only` in CI.
+  test-guard:
+    name: test-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: No new skipped, focused or to-do tests
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "$EVENT: nothing to compare"; exit 0; fi
+          added=$(git diff -U0 HEAD^1 HEAD -- 'test/**' 'client/test/**' '*.test.*' '*.spec.*' | grep -E '^\+[^+]' || true)
+          bad=$(printf '%s\n' "$added" | grep -E '\b(describe|it|test|bench|suite)(\.[A-Za-z]+)*\.(skip|only|todo|fixme|skipIf|runIf)\b|\b(xit|xdescribe|fit|fdescribe)\(' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::This PR adds skipped, focused or to-do tests. Fix the test, or pin a known bug with it.fails / test.fail() and its issue."
+            printf '%s\n' "$bad"
+            exit 1
+          fi
+          echo "no skipped, focused or to-do tests added"
+
+  # Tests for the guard hooks in .claude/hooks (ADR 0028). Light, so it runs on every pull request and push.
+  hooks:
+    name: hooks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Guard hook tests
+        run: |
+          if ! ls .claude/hooks/*.test.mjs >/dev/null 2>&1; then echo "no hook tests yet"; exit 0; fi
+          node --test ".claude/hooks/*.test.mjs"
+
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset. A job counts as passed
   # when it succeeded, or when it was skipped because the changes job found a docs-only pull request. Any failure,
   # cancellation, or other skip fails.
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [changes, gitleaks, install-build, test, e2e]
+    needs: [changes, gitleaks, install-build, test, e2e, lint, typecheck, test-guard, hooks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -226,7 +309,7 @@ jobs:
             r=$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')
             ok=no
             [ "$r" = "success" ] && ok=yes
-            case "$job" in install-build|test|e2e) [ "$r" = "skipped" ] && [ "$CODE" = "false" ] && ok=yes;; esac
+            case "$job" in install-build|test|e2e|lint|typecheck) [ "$r" = "skipped" ] && [ "$CODE" = "false" ] && ok=yes;; esac
             echo "$job: $r ($ok)"
             [ "$ok" = yes ] || fail=1
           done
