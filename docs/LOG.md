@@ -295,3 +295,18 @@ when the history of a past change matters.
   - On the database, the user chose to **stay on MongoDB** over Claude's recommendation of Postgres (Neon, Drizzle,
     PGlite). Claude's case had been the structural constraints for #39, #65 and #35, Neon's free tier never pausing,
     and PGlite for offline dev and tests. The ADRs follow spike A (#75).
+- 2026-12-03: Spike A (#75), run by a `general-purpose` agent on Sonnet in the throwaway worktree `C:/wo-spike-sync`,
+  never pushed.
+  - Per-record sync on a MongoDB replica set in memory, with Mongoose 9 and Zod 4: 512 lines. All 12 scenario tests
+    passed in 3 runs of about 8 s. The details are in ADR 0020.
+  - The variant without transactions lost records on every run (31, 34 and 29 of 40 reached the third device).
+  - Mongoose 9 breaks 7 API tests through removed delete calls (listed in ADR 0021).
+  - The 5-hour usage limit stopped the spike agent part-way. It resumed through SendMessage once the limit reset,
+    with its earlier installs kept. **Lesson:** a background agent stopped by the limit can be resumed rather than
+    restarted.
+- 2026-12-03: Round 2's ADRs 0020–0022 were written.
+- 2026-12-03: Round 3 (#76) was decided in chat, all as recommended:
+  - Express 5;
+  - a shared Zod API contract, with no RPC library;
+  - Better Auth with cookie sessions;
+  - password reset by email in v1, with the email provider account created by the user in M5 or M6.

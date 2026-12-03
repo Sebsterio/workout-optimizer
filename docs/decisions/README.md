@@ -25,3 +25,6 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0017](0017-vite.md) | Vite replaces Create React App | Accepted |
 | [0018](0018-react-19.md) | React 19 | Accepted |
 | [0019](0019-test-stack.md) | Test stack | Accepted |
+| [0020](0020-sync-per-record.md) | Sync: our own per-record sync | Accepted |
+| [0021](0021-database-mongodb.md) | Database: stay on MongoDB, with a structured data model | Accepted |
+| [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted |

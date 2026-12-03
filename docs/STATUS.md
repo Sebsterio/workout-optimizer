@@ -9,11 +9,14 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 - **Milestone:** M3 (stack decisions) started 2026-12-03.
   - Research is done.
   - Round 1 (#73): ADRs 0016–0019 are accepted, and spike B is done.
-  - Round 2 (#74) was decided in chat; its ADRs wait for spike A (#75). The decisions:
-    - our own per-record sync;
-    - **staying on MongoDB** (the user's call; Claude had recommended Postgres);
-    - Dexie (IndexedDB) as the client store;
-    - each program stored as one record.
+  - Round 2 (#74): ADRs 0020–0022 are accepted, and spike A (#75) is done. MongoDB stays (the user's call; Claude
+    had recommended Postgres).
+  - Round 3 (#76) was decided in chat; ADRs 0023–0024 are being written. The decisions:
+    - Express 5;
+    - a shared Zod API contract;
+    - Better Auth with cookie sessions;
+    - password reset by email in v1.
+  - Round 4 (#77) is next.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean.
@@ -40,8 +43,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
-M3 spike A (#75), then ADRs 0020–0022 (#74), following the plan in
-[ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together). Then rounds 3 (#76) and 4 (#77). The research briefs live
+M3 round 4 (#77): the router, PWA tooling and the styling-token contract. Then the consistency review and the M4
+split (#78), following [ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together). The research briefs live
 only in the session that ran them; the facts each ADR relies on are cited in the ADR itself.
 
 ## Open decisions (the user's)

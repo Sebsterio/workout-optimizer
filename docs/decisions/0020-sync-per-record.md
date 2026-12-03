@@ -1,0 +1,90 @@
+# 0020. Sync: our own per-record sync
+
+- Date: 2026-12-03
+- Status: Accepted
+
+## Context
+Multi-device sync with no silent data loss is a v1 requirement ([0002](0002-v1-scope.md)). Today's sync loses data by
+design (M2 survey, issues #40, #42 and #43):
+- Each sync replaces whole documents.
+- The client never pushes during sync (a TODO), and the server wins on pull.
+- There's no offline queue, so edits made offline or after a failed request are lost on the next pull.
+- `dateModified` comes from the client, and the date comparison is broken, so the server almost always answers
+  "changed".
+
+[ADR 0008](0008-evolve-in-place-typescript.md) named the sync layer as the most likely part to replace.
+
+Options considered, with research from 2026-12-03:
+- **A sync engine.** No engine fits $0 inside one scale-to-zero container:
+  - Electric, Zero and self-hosted PowerSync each need a second always-on service.
+  - PowerSync Cloud's free tier deactivates after 1–2 weeks idle, and its licence is the source-available FSL.
+  - Dexie Cloud's free tier covers about 3 production users.
+  - Replicache is in maintenance, and Triplit has stalled.
+- **Fixing whole-document sync.** Two devices editing different days of the log would still overwrite each other.
+- **Our own per-record sync.** Tested in spike A (#75), described below.
+
+**Spike A** (throwaway worktree, MongoDB 7.0 replica set in memory, Mongoose 9, Zod 4; never pushed): 512 lines in
+all, of which the client is 94, the server 124, the clock 35 and the schemas 42. All 12 tests passed in 3 runs of
+about 8 s. Two devices, sharing one account:
+1. Edits made offline on A reach B, and B's earlier entries survive on A.
+2. Edits to different fields on the same day are both kept.
+3. Two edits to the same field converge on the later one, in either sync order.
+   - 3b: two devices editing different fields of *one program* keep only the later program. This is expected under
+     whole-program last-write-wins, and the test asserts it.
+4. Delete against edit: the later one wins, in both directions.
+5. A push whose response is lost and which is then retried creates no duplicate and no new revision.
+6. Clock skew:
+   - A clock 10 minutes behind is handled by the hybrid logical clock.
+   - A clock 1 hour ahead would win every conflict for that hour. The server's clamp stops it, and the test shows
+     that without the clamp it wins.
+7. Two devices pushing concurrently while a third pulls: the third device received all 40 records.
+   - **Without transactions it lost records on every run (31, 34 and 29 of 40).** The cursor moved past revisions
+     whose writes hadn't landed yet.
+
+## Decision
+- **Records.** Each synced record carries:
+  - an id: a UUID, or for a log entry the natural key `date:fieldId`;
+  - a hybrid-logical-clock stamp (HLC), a string that sorts in time order;
+  - a `deleted` flag (a tombstone);
+  - a server-assigned `rev`.
+- **What counts as one record:**
+  - one log entry per date and field;
+  - one program (whole-program last-write-wins);
+  - one settings record per user (the saved programs and the current program).
+- **Client.**
+  - A local write stamps the record and puts it in an outbox, in the same IndexedDB transaction
+    ([0022](0022-state-dexie.md)).
+  - Sync first pushes the outbox. It then removes only the entries whose stamp was pushed, so an edit made during the
+    push stays queued.
+  - It then pulls everything after the client's cursor, merges each incoming stamp into its clock, and applies each
+    record unless a newer local change is waiting in the outbox.
+- **Server.** One endpoint, `POST /api/sync`: `{ changes, cursor }` in; `{ accepted, ignored, changes, cursor }` out.
+  - A push runs in a MongoDB transaction. It first increments the user's revision counter, which serializes
+    concurrent pushes for that user.
+  - It validates each change with the shared Zod schema.
+  - It clamps each stamp's wall time to at most 60 s past server time.
+  - It writes a change only if its stamp is strictly newer, so a duplicate or stale change is ignored.
+  - A pull reads the counter and the records with snapshot read concern.
+  - A new user's first push retries on a duplicate-key error from the counter upsert (seen in the spike).
+- **Last write wins per record, by stamp.** Programs are merged as whole programs in v1. Merging field by field waits
+  for evidence that users need it.
+- **When sync runs:**
+  - on app start;
+  - when the device comes back online;
+  - a moment after each local write (debounced);
+  - on an interval.
+- Sync is a module outside React behind one interface: the sync service boundary PRODUCT.md asks for, where gating
+  or metering can go later.
+- **Local mode** uses the same store and outbox, and never syncs. On sign-up, every local record is pushed as the
+  account's starting state (PRODUCT.md assumes local data is kept).
+- **Tombstones** are kept indefinitely in v1. Revisit if storage grows.
+
+## Consequences
+- Sync needs MongoDB transactions, so a replica set. Atlas is one; the API tests use `MongoMemoryReplSet`.
+- The old sync endpoints (`/api/log/sync`, `/api/programs/sync`, `/api/programs-list/sync`) and their write
+  endpoints are replaced by `/api/sync`. Their M2 tests are retired with them, and the sync scenarios above become the
+  new tests: unit tests for the clock and the merge, and API tests for push and pull.
+- Issues #40, #42 and #43 are superseded by this design.
+- M6's "sync correctness with conflict tests" starts from these scenarios, plus end-to-end tests across two browser
+  contexts.
+- Logout with a non-empty outbox warns the user before it clears local data.
