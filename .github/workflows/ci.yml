@@ -21,6 +21,7 @@ jobs:
   gitleaks:
     name: gitleaks (full history)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
       GITLEAKS_VERSION: 8.30.1
       # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, from the release's checksums.txt
@@ -43,6 +44,7 @@ jobs:
   install-build:
     name: install-build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -63,6 +65,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -97,6 +100,7 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -131,9 +135,13 @@ jobs:
         run: npm ci --prefix client
       - name: Build client
         run: npm run client-build
-      # Downloads the headless Chromium only when the cache missed; the system libraries are installed every run.
-      - name: Install the browser and its system dependencies
-        run: npx playwright install --with-deps --only-shell chromium
+      # Two steps, each with a time limit, so a stalled download or apt install fails fast and shows which one it was.
+      - name: Install the headless browser (skipped when cached)
+        timeout-minutes: 5
+        run: npx playwright install --only-shell chromium
+      - name: Install the browser's system libraries
+        timeout-minutes: 5
+        run: npx playwright install-deps chromium
       - name: Run end-to-end tests
         run: npm run test:e2e
       - name: Upload the Playwright report
@@ -152,6 +160,7 @@ jobs:
     if: always()
     needs: [gitleaks, install-build, test, e2e]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: All required jobs succeeded
         env:
