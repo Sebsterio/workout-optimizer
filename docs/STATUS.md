@@ -3,8 +3,9 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M0 in progress. Discovery PR #5 merged; housekeeping, repo settings and ruleset done; guardrails PR
-  #12 open.
+- **Milestone:** M0 nearly done. Remaining: [#13](https://github.com/Sebsterio/workout-optimizer/issues/13) (user:
+  rotate secrets, create dev DB), [#14](https://github.com/Sebsterio/workout-optimizer/issues/14) (verify agents and
+  hook in a new session), [#15](https://github.com/Sebsterio/workout-optimizer/issues/15) (close-out).
 - **Build:** dependencies aren't installed, and the build is expected to fail: Create React App 5, React 16 and
   Mongoose 5 on Node 26.14. There are no working tests.
 - **Repo:**
@@ -16,31 +17,13 @@ Last updated: 2026-12-03
   Values were not read. Whether the 2020 database still exists is unknown.
 
 ## Next step
-M0: the user merges the guardrails PR (#12); then milestones and issues (task 7). User: rotate `JWT_SECRET` and the old Atlas cluster, create the dev database (task 3)
-(see [ROADMAP.md](ROADMAP.md#m0-safety-net-and-guardrails)).
+M0: finish #13–#15 (see Current state). Then M1
+([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2), [ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)).
 
-## Known issues (move to GitHub issues in M0, then delete this section)
-Security (fix before any public deploy; M4/M6):
-- `POST /api/program/publish` requires no login, and the author name is free text (`server/routes/api/program.js:58`).
-- No input validation, so register and login are open to NoSQL injection (`server/routes/api/auth.js`).
-- Programs sync builds a regex from saved ids without escaping, and an empty list matches every program
-  (`server/routes/api/programs.js:52-57`).
-- Clients choose their own program `id`, so ids can collide across users. Program update writes whatever fields the
-  client sends.
-- Tokens never expire (no `expiresIn`). CORS is open to all origins. No rate limiting, no helmet.
-- Error responses include internal error messages, and login reveals whether an account exists.
-- Async route handlers have no try/catch, so an unhandled rejection crashes Node.
-- Deleting a user leaves their logs, programs and lists behind.
-
-Bugs:
-- `new Date().getTime(localDate)` ignores its argument, so sync always reports "changed"
-  (`server/routes/api/log.js:32`, `server/routes/api/programs-list.js:57`).
-- `PTs` is read in `server/routes/api/log.js:14`, but it isn't in the schema.
-- The create-on-404 fallback in `updateRemoteProgram` never runs, because axios throws on 404 first
-  (`client/src/state/programs/programs.operations.js:233`).
-- The `LOG_SYNCED` reducer drops the rest of the log state (`client/src/state/log/log.reducer.js:42-47`).
-- Some API calls use `api/...` without a leading slash, which breaks under nested routes.
-- The only test, `client/src/containers/app/app.test.js`, renders `<App />` without a store or router, so it probably fails.
+## Known issues
+Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
+[security](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) issues. Security issues
+must be fixed before any public deploy.
 
 ## Log
 - 2026-12-02: Discovery.
@@ -62,3 +45,6 @@ Bugs:
     no deletion, no force-push, linear history, no bypass.
   - Closed Dependabot PRs #6–#11 (node-forge, minimatch, express/path-to-regexp, ws, proxy-addr, compression); to be
     tracked in an M4 issue.
+  - Guardrails PR #12 merged through the new ruleset.
+  - Created labels (`security`, `chore`, `epic`), milestones M0–M7 and 34 issues (#13–#46): M0 3, M1 7, M2 5,
+    one epic each for M3–M7, 8 security, 6 bugs, 1 deferred-dependencies. Moved Known issues to GitHub.
