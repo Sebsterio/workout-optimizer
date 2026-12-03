@@ -95,6 +95,7 @@ npm run test:e2e:debug   # a visible browser that pauses before every step (Play
 - [docs/PRODUCT.md](docs/PRODUCT.md): what the product is for
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones
 - [docs/STATUS.md](docs/STATUS.md): current state
+- [docs/LOG.md](docs/LOG.md): project history
 - [docs/decisions/](docs/decisions/README.md): architecture decision records
 
 ## License
