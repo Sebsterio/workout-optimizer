@@ -1,47 +1,51 @@
 {
-  "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "permissions": {
-    "allow": [
-      "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git show:*)",
-      "Bash(git branch:*)",
-      "Bash(git ls-remote:*)",
-      "Bash(git rev-parse:*)",
-      "Bash(gh pr view:*)",
-      "Bash(gh pr checks:*)",
-      "Bash(gh pr list:*)",
-      "Bash(gh run view:*)",
-      "Bash(gh run list:*)",
-      "Bash(gh issue view:*)",
-      "Bash(gh issue list:*)",
-      "Bash(npm ci)",
-      "Bash(npm ci --prefix client)",
-      "Bash(npm run client-build)",
-      "Bash(npm run client-test:*)",
-      "Bash(npm run lint --prefix client:*)"
-    ],
-    "deny": [
-      "Bash(git push --force:*)",
-      "Bash(git push -f:*)",
-      "Bash(git push origin main:*)",
-      "Bash(git push origin master:*)",
-      "Read(./.env)",
-      "Read(./client/.env)"
-    ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.mjs\""
-          }
-        ]
-      }
-    ]
-  }
+	"$schema": "https://json.schemastore.org/claude-code-settings.json",
+	"permissions": {
+		"allow": [
+			"Bash(git status:*)",
+			"Bash(git diff:*)",
+			"Bash(git log:*)",
+			"Bash(git show:*)",
+			"Bash(git branch:*)",
+			"Bash(git ls-remote:*)",
+			"Bash(git rev-parse:*)",
+			"Bash(gh pr view:*)",
+			"Bash(gh pr checks:*)",
+			"Bash(gh pr list:*)",
+			"Bash(gh run view:*)",
+			"Bash(gh run list:*)",
+			"Bash(gh issue view:*)",
+			"Bash(gh issue list:*)",
+			"Bash(npm ci)",
+			"Bash(npm ci --prefix client)",
+			"Bash(npm run client-build)",
+			"Bash(npm run client-test:*)",
+			"Bash(npm run lint --prefix client:*)",
+			"Bash(npm test)",
+			"Bash(npm run test:api)",
+			"Bash(npm run test:e2e)",
+			"Bash(npx playwright install --only-shell chromium)"
+		],
+		"deny": [
+			"Bash(git push --force:*)",
+			"Bash(git push -f:*)",
+			"Bash(git push origin main:*)",
+			"Bash(git push origin master:*)",
+			"Read(./.env)",
+			"Read(./client/.env)"
+		]
+	},
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Bash|PowerShell",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.mjs\""
+					}
+				]
+			}
+		]
+	}
 }
