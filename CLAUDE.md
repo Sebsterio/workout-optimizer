@@ -60,16 +60,16 @@ that hold only what you need to act on (findings with `path:line`), not file con
   conflicting instructions.
 
 ## Repo layout
-- Server: `server.js` loads `server/app.js` (Express, Mongoose). Routes are in `server/routes/api/*`, models in
-  `server/models/*`, JWT middleware in `server/middleware/auth.js`.
+- Server: `server.js` loads `.env`, connects to MongoDB and listens; `server/app.js` builds the Express app (tests import
+  it). Routes are in `server/routes/api/*`, models in `server/models/*`, JWT middleware in `server/middleware/auth.js`.
 - Client: `client/` is a Create React App app.
   - `src/containers/*`: pages and features, each split into `*.container.jsx` and a presentational component.
   - `src/components/*`: shared UI.
   - `src/state/*`: Redux slices, each with actions, types, reducer, operations and selectors files.
   - `src/style/`: SCSS.
-- Docs: `docs/` holds product, roadmap, status and decisions.
+- Docs: `docs/` holds product, roadmap, status and decisions. Tests: `test/api`, `test/e2e`, `client/test/unit`.
 
-## Commands (verified in M1 on Node 26; see README "Getting started")
+## Commands (verified in M1 and M2 on Node 26; see README "Getting started" and "Testing")
 - Install: `npm ci; npm ci --prefix client`.
 - `npm run dev`: API on :5000 and the client dev server on :3000, which proxies to the API. nodemon also restarts on
   edits under `scripts/`. When stopped from a background task on Windows, the node children can keep :3000/:5000;
@@ -83,10 +83,15 @@ that hold only what you need to act on (findings with `path:line`), not file con
   against an in-memory MongoDB (pinned in `package.json` `config`; the first run downloads it, about 600 MB on Windows,
   to `~/.cache/mongodb-binaries`); `npm run client-test` runs the client unit tests in `client/test/unit/`. All three go
   through `scripts/vitest.mjs`, which avoids a Windows drive-letter case bug. Expected-fail tests use `it.fails("#<n>: …")`.
+- End-to-end: `npm run client-build`, then `npm run test:e2e` (Playwright, Chromium; first run `npx playwright install
+  --only-shell chromium`). It starts its own server on :5055 with an in-memory MongoDB, no `.env`. Selectors live only
+  in `test/e2e/pages/`; expected-fail tests use `test.fail()` with an `issue` annotation.
 - Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` is optional.
 
 ## Environment
 Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
+Worktrees: create them by hand at `C:/…` paths (the Agent tool's `isolation: "worktree"` fails on the drive-letter case),
+and push from one with `git push origin <branch>`: the push guard reads the main checkout's branch.
 
 ## Conventions
 - Branch prefixes: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, followed by a short kebab-case name. One concern per PR.
