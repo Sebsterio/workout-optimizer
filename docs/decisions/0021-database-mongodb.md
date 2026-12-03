@@ -1,0 +1,74 @@
+# 0021. Database: stay on MongoDB (Atlas free tier, Mongoose 9), with a structured data model
+
+- Date: 2026-12-03
+- Status: Accepted
+
+## Context
+Today the database is MongoDB on Atlas, used through Mongoose 6:
+- Program `fields` and log entry `content` are stored as JSON strings, which blocks validation and statistics.
+- Nothing enforces one log or one programs list per user (#65), and program ids can collide across users (#35).
+- Deleting a user leaves their data behind (#39).
+- The log keys entries by field *name*, so renaming a field orphans its history.
+
+[ADR 0008](0008-evolve-in-place-typescript.md) keeps the database unless the evidence shows a whole class of bugs
+goes away. Options compared on 2026-12-03:
+- **MongoDB: Atlas free tier and Mongoose 9.13.**
+  - The free cluster has 0.5 GB and runs MongoDB 8.0.
+  - It pauses after 30 days with no connections, with an email 7 days before, and is resumed by hand. It can't enable
+    backups; the docs point to `mongodump`
+    ([Atlas docs](https://www.mongodb.com/docs/atlas/pause-terminate-cluster/)).
+  - Prisma 7 dropped MongoDB, so Mongoose is the ORM.
+- **Postgres: Neon's free tier and Drizzle, with PGlite for tests and dev.** Claude recommended this.
+  - Constraints would make the bug classes structural: cascading deletes for #39, unique keys for #65 and #35.
+  - Neon's free tier never pauses, keeps 6 hours of restore history and has 10 branches for PR previews.
+  - PGlite runs in-process, with no 600 MB binary download.
+  - Neon runs only on AWS and Azure ([regions](https://neon.com/docs/introduction/regions)), so Cloud Run would sit
+    in the same city as the database.
+- **Postgres with Prisma 7.** Its PGlite support is partial: migrations aren't supported.
+
+The user chose to stay on MongoDB. Unique indexes and code fix the same bugs, the churn is lower, and the bar of
+ADR 0008 wasn't cleared. Spike A (see [0020](0020-sync-per-record.md)) showed that the new sync design works on
+MongoDB with transactions.
+
+## Decision
+- **MongoDB stays:** the Atlas free tier in production, and Mongoose 9 (from 6) in TypeScript.
+  - Schemas use `strict: "throw"`, so an unknown field is an error rather than silently dropped (the #41 class).
+  - Zod schemas from `shared/` validate every request at the API boundary.
+- **Data model.** Structured documents, with no JSON strings. Synced records carry `id`, `hlc`, `rev` and `deleted`
+  ([0020](0020-sync-per-record.md)).
+
+  | Collection | One document per | Unique index |
+  |---|---|---|
+  | users (owned by auth, [0024](0024-auth-better-auth.md)) | account | email |
+  | programs | program: name, description, and `fields` (each with an `id`, name, icon, `levels` and `params`) | `{ userId, id }` |
+  | logEntries | user, date and field: `{ date, fieldId, level, params }` | `{ userId, id }` (`id` = `date:fieldId`) |
+  | settings | user: saved program ids and the current program (replaces programs-list) | `userId` |
+  | syncCounters | user: the latest `rev` | `userId` |
+  | publicPrograms | published copy: author id, author name taken from the account, `fields`, `publishedAt` | `id` |
+
+  - Every synced collection also has an index on `{ userId, rev }`.
+  - Log entries refer to fields by id, so renaming a field keeps its history.
+  - The user document leaves room for a plan or entitlements field (PRODUCT.md), but none is built.
+- **Account deletion** removes the user's documents from every collection in one transaction. A test lists every
+  model and fails if any of them can still hold that user's data after deletion. This turns #39 into a check that
+  can't silently miss a new collection.
+- **Tests** use `MongoMemoryReplSet`, because sync and auth need transactions. The pinned server version moves from
+  7.0 to 8.0, to match Atlas, once Mongoose 9 is in.
+- **Development:** [ADR 0014](0014-local-dev-database.md) stands, with a free Atlas dev database. Tests and cloud
+  sessions need no secrets.
+
+## Consequences
+- M5 adds two scheduled jobs:
+  - a keep-alive that touches the database, so the free cluster never reaches 30 days without connections;
+  - a `mongodump` backup to storage the project controls. Not GitHub artifacts, because the data includes users'
+    emails.
+- **Cloud Run region.** M5 picks a Google Cloud region where the Atlas free tier is offered, close to the Cloud Run
+  region and to EU users ([0009](0009-hosting-cloud-run.md)).
+- **PR previews** ([0010](0010-cicd-previews-no-staging.md)) each use their own database on a shared free cluster.
+  That database is dropped when the PR closes.
+- **Mongoose 9 API changes.** It removes `findByIdAndRemove`, `findOneAndRemove` and `Model.remove`. Spike A showed 7
+  API tests failing on them, at `server/routes/api/auth.js:113`, `log.js:49`, `programs-list.js:75` and
+  `programs.js:85` and `:99`. Their replacements are `findByIdAndDelete`, `findOneAndDelete` and `deleteMany`.
+- **Size.** 0.5 GB holds on the order of a million log entries, which is more than v1 needs.
+- **Revisit** this ADR if statistics or integrity needs outgrow what MongoDB gives. The Postgres option above is the
+  recorded alternative.
