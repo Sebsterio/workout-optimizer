@@ -3,21 +3,20 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M0 in progress. Discovery docs are in the PR from `chore/discovery`, waiting for the user to merge.
+- **Milestone:** M0 in progress. Discovery PR #5 merged; housekeeping done; guardrails PR open.
 - **Build:** dependencies aren't installed, and the build is expected to fail: Create React App 5, React 16 and
   Mongoose 5 on Node 26.14. There are no working tests.
 - **Repo:**
-  - Public on GitHub, MIT license.
-  - Local `master` is 2 commits ahead of `origin/master`. Those commits reach GitHub through the discovery PR.
-  - Branches to clean up in M0: `setup-agents`, `refactor-design-system`, `temp/styles`, and 3 remote `dependabot/*`
-    branches.
+  - Public on GitHub, MIT license. Default branch is `main` (renamed from `master`).
+  - Tags on the remote: `archive/theme-js-2024` (520de02), `archive/glass-ui-2024` (b87cd1e), `legacy-2020` (98af34e).
 - **Secrets:** no live credentials in history. The old `config/default.json` in commit 951ac44 is treated as exposed
   and gets rotated ([ADR 0012](decisions/0012-repo-housekeeping-and-secrets.md)).
 - **Local environment:** the root `.env` holds `MONGO_URI` and `JWT_SECRET`; `client/.env` holds `ESLINT_USE_FLAT_CONFIG`.
   Values were not read. Whether the 2020 database still exists is unknown.
 
 ## Next step
-M0, task 2 (housekeeping) once the discovery PR is merged; then the rest of M0
+M0: merge the guardrails PR once CI is green, apply repo settings and the ruleset (task 5), then milestones and
+issues (task 7). User: rotate `JWT_SECRET` and the old Atlas cluster, create the dev database (task 3)
 (see [ROADMAP.md](ROADMAP.md#m0-safety-net-and-guardrails)).
 
 ## Known issues (move to GitHub issues in M0, then delete this section)
@@ -51,3 +50,9 @@ Bugs:
 - 2026-12-03: M0 started.
   - Upgraded gh 2.2.0 → 2.106.0 (`winget upgrade --id GitHub.cli`), moved up from task 8 with the user's approval.
   - Pushed `chore/discovery` and opened the discovery PR.
+  - Housekeeping: pushed the 2 archive tags and `legacy-2020`; deleted `refactor-design-system`, `temp/styles`,
+    `setup-agents` and the 3 `dependabot/*` branches; renamed `master` to `main`.
+  - `gh auth setup-git`: the stale HTTPS credential failed pushes; gh is now Git's credential helper.
+  - Local gitleaks 8.30.1 scan of all 232 commits: no leaks, so no `.gitleaksignore` is needed.
+  - Guardrails PR: CI (gitleaks + `ci-pass`), `.env.example` files, `.gitignore`, `.claude/` settings, push-guard hook
+    and 5 subagents, PR template. Hook tested with 21 sample commands.
