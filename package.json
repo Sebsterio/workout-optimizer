@@ -15,6 +15,7 @@
 		"client-test": "node scripts/vitest.mjs run --project unit",
 		"client-install": "npm install --prefix client",
 		"client-build": "npm run build --prefix client",
+		"lint": "npm run lint:script --prefix client -- --max-warnings 0 && npm run lint:styles --prefix client",
 		"start": "node server.js",
 		"server": "nodemon server.js",
 		"dev": "concurrently --kill-others-on-fail \"npm run server\" \"npm run client\"",
