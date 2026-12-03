@@ -70,11 +70,24 @@ npm run test:api         # API tests only
 npm run client-test      # client unit tests only
 npm run client-build     # then the end-to-end tests:
 npm run test:e2e         # Playwright, Chromium, against the production build on :5055
+npm run test:e2e:ui      # the same tests in Playwright's UI mode, to run and inspect them yourself
+npm run test:e2e:debug   # a visible browser that pauses before every step (Playwright Inspector)
 ```
 
 - The API and end-to-end tests run against an in-memory MongoDB (mongodb-memory-server, version pinned in
   `package.json`). The first run downloads it once to `~/.cache/mongodb-binaries` (about 600 MB on Windows).
 - Before the first end-to-end run, install the browser: `npx playwright install --only-shell chromium`.
+- To run the end-to-end tests at your own pace, install the full Chromium once (about 200 MB):
+  `npx playwright install chromium`. Like `test:e2e`, both scripts test the production build, so run
+  `npm run client-build` first after client changes.
+  - `npm run test:e2e:ui` opens UI mode. Pick a spec or a single test and run it. Then step through its actions on the
+    timeline, with a DOM snapshot, the network calls and the console for each one. Watch mode reruns a test when you
+    edit it.
+  - `npm run test:e2e:debug` opens a visible browser and the Playwright Inspector, paused before each action. Step
+    through with the Inspector's buttons. Pass a file to debug just that spec:
+    `npm run test:e2e:debug -- test/e2e/logout.spec.js`.
+  - `test/e2e/publish-browse.spec.js` runs its tests in order, each building on the one before. Run that file as a
+    whole, not one of its tests alone.
 - Tests named `#<issue>: …` and marked `it.fails` or `test.fail()` are **expected to fail**: they describe the fix for an
   open bug or security issue. When the fix lands they turn red, and the fix flips them.
 

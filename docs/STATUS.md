@@ -247,3 +247,9 @@ must be fixed before any public deploy.
       - the whole run took **1m26s** (`e2e` 1m11s, `test` 32s);
       - the `e2e` job logged `Cache hit for: mongodb-ubuntu26-X64-mms11.4.0-7.0.48` and
         `Cache hit for: playwright-ubuntu26-X64-1.65.2`; the first `main` run had seeded them.
+- 2026-12-03: Outside the roadmap, at the user's request.
+  - #70 (merged, self-merge authorized by the user): allow rules in `.claude/settings.json` for `npm test`,
+    `npm run test:api`, `npm run test:e2e` and the headless Chromium install.
+  - `npm run test:e2e:ui` (UI mode) and `npm run test:e2e:debug` (headed, Playwright Inspector), so the user can run
+    and step through the end-to-end tests. They need the full Chromium (`npx playwright install chromium`, installed
+    locally with the user's approval). README "Testing" explains them.
