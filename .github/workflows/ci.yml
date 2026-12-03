@@ -72,16 +72,20 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             client/package-lock.json
+      # The cache key names the runner image and the mongodb-memory-server version too: both decide which MongoDB build
+      # is downloaded, and a key that hits is never saved again.
       - name: Read the pinned MongoDB version
         id: mongo
         run: |
           echo "version=$(node -p "require('./package.json').config.mongodbMemoryServer.version")" >> "$GITHUB_OUTPUT"
+          echo "mms=$(node -p "require('./package-lock.json').packages['node_modules/mongodb-memory-server'].version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
           echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
       - name: Cache the MongoDB binary
         uses: actions/cache@v4
         with:
           path: ~/.cache/mongodb-binaries
-          key: mongodb-${{ runner.os }}-${{ runner.arch }}-${{ steps.mongo.outputs.version }}
+          key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
       - name: Install server
         run: npm ci
       - name: Install client
