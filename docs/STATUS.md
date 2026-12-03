@@ -3,7 +3,7 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M2 done (2026-12-03), pending the user's `/doctor prompt-audit`. M3 (stack decisions) is next.
+- **Milestone:** M2 closed (2026-12-03). M3 (stack decisions) is next.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean.
@@ -247,3 +247,13 @@ must be fixed before any public deploy.
       - the whole run took **1m26s** (`e2e` 1m11s, `test` 32s);
       - the `e2e` job logged `Cache hit for: mongodb-ubuntu26-X64-mms11.4.0-7.0.48` and
         `Cache hit for: playwright-ubuntu26-X64-1.65.2`; the first `main` run had seeded them.
+- 2026-12-03: M2 closed. The user ran `/doctor prompt-audit`.
+  - Same scope and targets as the M1 audit. All project lines date from 2026-12-02/03, so none patch an older model.
+    Findings: 1 to edit, 4 flags; every path, script, port and hook claim in `CLAUDE.md` checks out.
+  - Applied at the user's request: test-writer's description no longer says "Use for M2".
+  - Left for the user to decide (flags, no edit):
+    - `CLAUDE.md:17` "creating external accounts or resources" is still broader than ADR 0011 (open since M1).
+    - test-writer's "Test what the code does today, not what it should do" fits M4 but not test-first fixes or M6
+      features. Decide whether it stays characterization-only.
+    - Synced user-level skills (report only): deep-research forbids the coordinator from researching even single-fact
+      questions; skill-creator's example uses the all-caps "ALWAYS" its own advice warns against.
