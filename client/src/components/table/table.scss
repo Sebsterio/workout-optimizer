@@ -2,18 +2,15 @@
 	&__row {
 		display: grid;
 		grid-auto-flow: column;
-		justify-content: stretch;
-		justify-items: center;
-		align-content: stretch;
-		align-items: stretch;
+		place-content: stretch;
+		place-items: stretch center;
 	}
+
 	&__cell {
 		min-width: 40px;
 		max-width: 70px;
 		display: grid;
-		justify-content: stretch;
-		justify-items: stretch;
-		align-content: stretch;
-		align-items: stretch;
+		place-content: stretch;
+		place-items: stretch;
 	}
 }

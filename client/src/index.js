@@ -6,7 +6,6 @@ import { PersistGate } from "redux-persist/integration/react";
 
 import AppContainer from "containers/app";
 import { persistor, store } from "state";
-import { ThemeProvider } from "theme";
 
 // import * as serviceWorker from "./serviceWorker";
 import "style/global/index.scss";
@@ -15,11 +14,9 @@ ReactDOM.render(
 	<React.StrictMode>
 		<Provider store={store}>
 			<PersistGate persistor={persistor}>
-				<ThemeProvider>
-					<BrowserRouter>
-						<AppContainer />
-					</BrowserRouter>
-				</ThemeProvider>
+				<BrowserRouter>
+					<AppContainer />
+				</BrowserRouter>
 			</PersistGate>
 		</Provider>
 	</React.StrictMode>,

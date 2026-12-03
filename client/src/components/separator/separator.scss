@@ -5,10 +5,7 @@
 
 	&-line {
 		position: absolute;
-		top: 0;
-		bottom: 0.5em;
-		left: 0;
-		right: 0;
+		inset: 0 0 0.5em;
 		border-bottom: 1px solid grey;
 		z-index: -1;
 	}

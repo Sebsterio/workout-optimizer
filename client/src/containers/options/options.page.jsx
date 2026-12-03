@@ -1,11 +1,8 @@
 import React, { useState } from "react";
 
-import { Button, ColorPicker, Heading, Menu, Page, Stack } from "components";
-import { gradients, useThemeContext } from "theme";
+import { Button, Heading, Page, Stack } from "components";
 
 const OptionsPage = () => {
-	const { bgName, bgId, setBgId } = useThemeContext();
-
 	const [hasStorage, setHasStorage] = useState(!!localStorage.length);
 
 	const clearStorage = () => {
@@ -17,16 +14,6 @@ const OptionsPage = () => {
 		<Page>
 			<Stack>
 				<Heading text="Options" />
-
-				<Menu size="m" header={"Theme: " + bgName}>
-					<ColorPicker
-						items={gradients}
-						getIsSelected={(i) => bgId === String(i)}
-						selectBg={(e) => setBgId(e.target.value)}
-					/>
-				</Menu>
-
-				<hr />
 
 				<Button
 					text={hasStorage ? "Clear cache" : "Cache cleared"}

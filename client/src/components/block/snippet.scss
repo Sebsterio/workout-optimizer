@@ -18,15 +18,13 @@
 		margin-right: 1em;
 		flex: 0 1 100%;
 		display: grid;
-		justify-content: stretch;
-		justify-items: stretch;
-		align-content: stretch;
-		align-items: stretch;
+		place-content: stretch;
+		place-items: stretch;
 	}
 
 	&__aside {
 		flex: 1 0 0;
 		display: flex;
-		flex: row nowrap;
+		flex-flow: row nowrap;
 	}
 }

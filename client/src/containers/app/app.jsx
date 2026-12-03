@@ -7,13 +7,10 @@ import AccountPage from "containers/account";
 import Alert from "containers/alert";
 import Modal from "containers/modal";
 import routes from "routes";
-import { useThemeContext } from "theme";
 
 import "./app.scss";
 
 const App = ({ isAuthenticated, isIncognito, isLoading, loadUser }) => {
-	const { cssVars } = useThemeContext();
-
 	useEffect(loadUser, [loadUser]);
 
 	const userIsDefined = isAuthenticated || isIncognito;
@@ -24,7 +21,7 @@ const App = ({ isAuthenticated, isIncognito, isLoading, loadUser }) => {
 	});
 
 	return (
-		<div className="app" style={cssVars}>
+		<div className="app">
 			{userIsDefined && <Header routes={routes} />}
 			<Alert />
 			<main>

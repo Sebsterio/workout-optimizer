@@ -3,9 +3,8 @@
 	box-sizing: border-box;
 	display: flex;
 	flex-flow: row wrap;
-	justify-content: stretch;
+	place-content: stretch;
 	align-items: stretch;
-	align-content: stretch;
 
 	&--column {
 		display: grid;
@@ -15,10 +14,6 @@
 	// &--column &__label {
 	// 	text-align: center;
 	// }
-
-	&--narrow &__input {
-		max-width: 50px;
-	}
 
 	&__label {
 		font-size: 0.7em;
@@ -36,5 +31,9 @@
 		&:not(textarea) {
 			height: 30px;
 		}
+	}
+
+	&--narrow &__input {
+		max-width: 50px;
 	}
 }

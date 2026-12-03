@@ -2,13 +2,13 @@
 @use "src/style/library" as *;
 
 // exercise
-$active: rgb(110, 221, 175);
-$neutral: rgb(212, 220, 250);
+$active: rgb(110 221 175);
+$neutral: rgb(212 220 250);
 $neutral-1: color.adjust($neutral, $lightness: 1.5);
 
 // exercise text
-$done: rgb(36, 36, 36);
-$partial: rgb(102, 102, 102);
+$done: rgb(36 36 36);
+$partial: rgb(102 102 102);
 $planned: $partial;
 
 .entry {
@@ -28,14 +28,14 @@ $planned: $partial;
 
 	border-radius: $entry-radius;
 	background: linear-gradient(to right, $neutral, $neutral-1);
-	box-shadow: 1px 1px 3px 0 rgba(0, 0, 0, 0.2);
+	box-shadow: 1px 1px 3px 0 rgb(0 0 0 / 20%);
 	transition:
 		transform $duration-short,
 		box-shadow $duration-short;
 
 	&:hover {
 		transform: scale(1.2);
-		box-shadow: 2px 2px 6px 0 rgba(0, 0, 0, 0.4);
+		box-shadow: 2px 2px 6px 0 rgb(0 0 0 / 40%);
 	}
 
 	&--recovery {
@@ -69,8 +69,8 @@ $planned: $partial;
 		--o: 0; // opacity (black only)
 		// prettier-ignore
 		box-shadow: 
-			inset calc(var(--r) * -1) calc(var(--r) * -1) var(--r) 0 rgba(0, 0, 0, var(--o)),
-			inset var(--r) var(--r) var(--r) 0 rgba(255, 255, 255, .8);
+			inset calc(var(--r) * -1) calc(var(--r) * -1) var(--r) 0 rgb(0 0 0 / var(--o)),
+			inset var(--r) var(--r) var(--r) 0 rgb(255 255 255 / 80%);
 
 		&--intensity-0 {
 			--r: 1px;
@@ -86,6 +86,7 @@ $planned: $partial;
 			--r: 3px;
 			--o: 0.4;
 		}
+
 		&--intensity-3 {
 			--r: 4px;
 			--o: 0.5;
@@ -109,14 +110,16 @@ $planned: $partial;
 			// font-style: italic;
 			font-weight: 300;
 		}
+
 		&--partial {
 			color: $partial;
 		}
+
 		&--done {
 			color: $done;
 			text-shadow:
-				-1px -1px 1px rgba(0, 0, 0, 0.2),
-				1px 1px 1px rgba(255, 255, 255, 0.4);
+				-1px -1px 1px rgb(0 0 0 / 20%),
+				1px 1px 1px rgb(255 255 255 / 40%);
 		}
 	}
 }

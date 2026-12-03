@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+Each file is one decision: its context, the decision itself, and its consequences. A record is never edited to
+reverse a decision. Instead, add a new record and mark the old one `Superseded by NNNN`. Name new files
+`NNNN-short-title.md`, and keep each one short.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-showcase-first.md) | Showcase first; revenue is a bonus | Accepted |
+| [0002](0002-v1-scope.md) | v1 scope | Accepted |
+| [0003](0003-theming-tokens-first.md) | Theming: design tokens first, editor after v1 | Accepted |
+| [0004](0004-monetization-deferred.md) | Monetization deferred; v1 is free | Accepted |
+| [0005](0005-license-mit.md) | Keep the MIT license | Accepted |
+| [0006](0006-budget-free-tiers.md) | Budget: free tiers only | Accepted |
+| [0007](0007-claude-capacity.md) | Agent capacity: Claude Max 5x | Accepted |
+| [0008](0008-evolve-in-place-typescript.md) | Evolve in place, TypeScript first | Accepted (principle) |
+| [0009](0009-hosting-cloud-run.md) | Hosting direction: a container on Cloud Run | Accepted (direction) |
+| [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, auto-deploy, no staging | Accepted |
+| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted |
+| [0012](0012-repo-housekeeping-and-secrets.md) | Repo housekeeping; rotate secrets, no history rewrite | Accepted |
+| [0013](0013-start-fresh-data.md) | Start fresh: no data migration | Accepted |
+| [0014](0014-local-dev-database.md) | Local dev database | Accepted |
+| [0015](0015-knowledge-in-repo.md) | Project knowledge lives in the repo | Accepted |

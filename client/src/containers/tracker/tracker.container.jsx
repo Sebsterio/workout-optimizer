@@ -3,7 +3,7 @@ import { connect } from "react-redux";
 
 import TrackerPage from "./tracker.page";
 
-const mapStateToProps = (state) => ({
+const mapStateToProps = (_state) => ({
 	cellSize: 90,
 });
 

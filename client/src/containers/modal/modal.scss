@@ -29,13 +29,13 @@
 		box-shadow: $box-shadow-container;
 		border-radius: $radius-1;
 
-		@include minWidth("xs") {
+		@include min-width("xs") {
 			width: 100vw;
 			max-width: 20rem;
 			padding: $spacing-l $spacing-m;
 		}
 
-		@include minWidth("s") {
+		@include min-width("s") {
 			width: auto;
 			max-width: unset;
 			padding: $spacing-l;
