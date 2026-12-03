@@ -6,21 +6,22 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M3 (stack decisions) started 2026-12-03.
-  - Research is done.
-  - Round 1 (#73): ADRs 0016–0019 are accepted, and spike B is done.
-  - Round 2 (#74): ADRs 0020–0022 are accepted, and spike A (#75) is done. MongoDB stays (the user's call; Claude
-    had recommended Postgres).
-  - Round 3 (#76): ADRs 0023–0024 are accepted. Password reset by email is in v1, with the email provider account
-    created by the user in M5 or M6.
-  - Round 4 (#77): ADRs 0025–0027 are accepted.
-    - Design tokens move out of M4 into a new milestone, M4b (UI and design tokens), which is planned when M4 closes.
-    - ADR 0003's timing is amended.
-  - Step 7 (#78) is done.
-    - The reviewer agent found 15 issues across the ADRs, and they are fixed.
-    - M4 is split into 12 ordered issues, #87–#98, with the checklist in epic #28.
-    - #39 moved to M4.
-  - Next: the close-out (#79).
+- **Milestone:** M3 (stack decisions) is done, except the prompt audit, which only the user can run (#79). M4 is next.
+- **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
+  - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
+  - Vite 8, React 19 and React Router 8.
+  - Dexie (IndexedDB) as the client store, with TanStack Query for server-only data. Redux goes.
+  - Our own per-record sync, on MongoDB (Atlas free tier, Mongoose 9).
+  - Express 5 with a shared Zod contract, and Better Auth with cookie sessions.
+  - Vitest and Playwright, plus Testing Library, MSW and axe.
+  - vite-plugin-pwa for the PWA (built in M6).
+  - Plain CSS tokens in M4b.
+- **Roadmap changes from M3:**
+  - A new milestone, M4b (UI and design tokens, #85), sits between M4 and M5.
+  - Account deletion (#39) moved to M4.
+  - Password reset by email is in v1 and built in M6.
+- **M4 plan:** 12 ordered issues, #87–#98, listed in epic #28. Every open bug and security issue is mapped to the step
+  that closes it.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean.
@@ -47,13 +48,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
-M3 close-out (#79):
-- PRODUCT.md updates;
-- the user runs `/doctor prompt-audit`, and Claude audits the instructions;
-- STATUS is rewritten, and M3 is archived.
-
-Then M4 starts with step 1 (#87). The research briefs live
-only in the session that ran them; the facts each ADR relies on are cited in the ADR itself.
+- The user runs `/doctor prompt-audit` to finish M3 (#79). Claude's own audit found two follow-ups for M4 steps 1 and 2,
+  noted on #87 and #88.
+- Then M4 starts with step 1 (#87): detail M4 in the ROADMAP when it starts, then work through the steps in order.
+- Waiting on the user:
+  - PR #82 (test-writer's two modes, ADR 0019);
+  - deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)
 Flags from the M1 and M2 prompt audits, left unedited:

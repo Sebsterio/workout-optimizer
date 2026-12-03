@@ -32,12 +32,14 @@ Must have:
 - A tracker grid of fields × days with recovery shading. Users can add, edit and delete entries.
 - A program editor covering fields, levels, params and icons, with multiple saved programs.
 - Accounts with cloud sync that stays correct across multiple devices, with no silent data loss.
-- Local mode: the whole app works without an account. Assumption to confirm: signing up later keeps the local data.
+- Local mode: the whole app works without an account. Signing up, or signing in to an existing account, keeps the
+  local data by merging it into the account ([ADR 0020](decisions/0020-sync-per-record.md)).
 - A public program library: publishing requires sign-in; anyone can browse and download.
 - Basic statistics, such as per-field history and streaks, replacing the "Coming soon" page.
 - An installable PWA that works offline.
 - 2–3 preset themes built on design tokens (see Theming).
 - Account deletion that removes all of the user's data.
+- Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M6).
 
 Out of scope for v1:
 - Trainer (PT) connection. A stub exists: "Connect with PT" on the account page and `mentors` on the User model.
@@ -48,9 +50,12 @@ Out of scope for v1:
 ## Non-functional requirements
 - **Security baseline before any public deploy:**
   - Validate input on every endpoint, and check authorization on every write.
-  - Tokens expire. Login and registration are rate-limited.
-  - CORS is restricted, and security headers are set.
-  - Responses never include internal error details or reveal which accounts exist.
+  - Sessions expire. Login and registration are rate-limited.
+  - Cross-origin requests are refused: the app and the API share one origin, so there's no CORS. Security headers
+    are set ([ADR 0023](decisions/0023-express-5-zod-contract.md)).
+  - Responses never include internal error details or reveal which accounts exist. The one exception is sign-up:
+    without email verification, it shows that an email is taken. Rate limits soften this
+    ([ADR 0024](decisions/0024-auth-better-auth.md)).
   - No regex is ever built from user input.
   - Secrets live only in environment variables or a secret manager.
 - **Privacy:** collect minimal personal data (email and name). Publish a privacy policy before launch, and expect EU
@@ -103,7 +108,8 @@ Salvage pointers (inspect at the theme milestone; reuse ideas, don't copy design
 - On `main` today: `client/src/components/picker/*`, a generic swatch picker.
 
 ## Lessons from the prototype
-- The Redux structure was reorganised about five times. Settle the structure in M3, before migrating.
+- The Redux structure was reorganised about five times. Settle the structure in M3, before migrating. (Settled in
+  M3: Dexie replaces Redux, [ADR 0022](decisions/0022-state-dexie.md).)
 - Sync bugs kept coming back. Each sync replaces the whole other copy (last write wins), with no conflict handling, so
   sync correctness is a v1 requirement with its own tests.
 - Deployment was fragile: about 10 fix commits on Heroku. Deploy a container built in CI and verify it on PR previews.
@@ -115,6 +121,5 @@ rotated in M0.
 
 ## Open questions
 - Which statistics count as "basic" for v1? Decide in M6.
-- When a local-mode user signs up, should their local data be merged into the account? Assumed yes.
 - The domain name, decided in M7 (needs budget approval).
 - The monetization model, decided after v1 from usage data.
