@@ -136,6 +136,9 @@ Follow the M3 ADRs, in small PRs, keeping M2's tests green at every step. Scope:
 
 Design tokens moved to M4b ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)).
 
+The ordered steps are issues #87–#98, listed in epic #28. They were agreed with the user in M3. Every open M4 issue is
+mapped to the step that closes it.
+
 **Done when:** the ported tests are green, strict type checking passes, and the security issues are closed.
 
 **Mode:** `/batch` or worktrees with the migrator agent; the reviewer agent on each PR; `/loop` for CI.
@@ -172,7 +175,8 @@ is $0.
 - A hardened public library. Decide what saving your own public program should do: today it adds a second private
   row with the same name (found in M2).
 - An offline, installable PWA.
-- Account deletion that removes the user's data.
+- Password reset by email, with a free email provider that the user sets up
+  ([ADR 0024](decisions/0024-auth-better-auth.md)). Account deletion moved to M4.
 - A privacy policy.
 - Accessibility and performance budgets, enforced with Lighthouse CI.
 - Monetization seams ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)).

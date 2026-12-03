@@ -326,3 +326,24 @@ when the history of a past change matters.
     - ADR 0027 amends ADR 0003's timing, with a dated note in 0003.
     - The ROADMAP moves design tokens from M4 to M4b.
     - A GitHub milestone and an epic were created for M4b.
+- 2026-12-03: Step 7 (#78), the consistency review and the M4 split.
+  - The `reviewer` agent (Opus) read ADRs 0016–0027 with PRODUCT.md and ROADMAP M4–M6, and found 15 issues: 2
+    conflicts, 8 gaps, 3 references and 3 nits.
+  - The one that mattered most: whole-record last-write-wins on a settings record that held the saved-program list
+    would have hidden programs that two devices created offline. That is silent data loss. **Fix:** the saved programs
+    are derived from the program records, and settings keeps only the current program.
+  - Claude fixed the gaps within the accepted decisions:
+    - ids and dates in the data model;
+    - CSRF origin checks in `route()`, and the rule that queries are scoped to the session's user;
+    - Better Auth's IP handling behind Cloud Run;
+    - `BETTER_AUTH_SECRET` and `APP_URL`;
+    - Better Auth's client for the auth flows;
+    - a deletion test that scans every collection;
+    - a lint rule against building a regex from input;
+    - dated notes on ADRs 0008 and 0009.
+  - User decisions:
+    - Signing in to an existing account merges the local data.
+    - Password reset and its email provider are built in M6. Account deletion is built in M4, so #39 moves to M4.
+    - The M4 order is accepted as proposed.
+  - M4 split: 12 ordered issues, #87–#98, with the checklist in epic #28. Each of the 17 open M4 issues got a comment
+    naming its step. PRODUCT.md's updates wait for the close-out (#79).

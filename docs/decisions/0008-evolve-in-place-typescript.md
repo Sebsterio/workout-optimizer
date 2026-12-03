@@ -23,3 +23,10 @@ Evolve in place, TypeScript first.
   not tests of component internals.
 - Types and tests give agents fast feedback on their work.
 - In M3, every replacement must be justified with evidence from M2 or from a spike.
+
+Note, 2026-12-03: M3 applied this principle in ADRs 0016–0027.
+- The database and the server framework stayed: MongoDB ([0021](0021-database-mongodb.md)) and Express
+  ([0023](0023-express-5-zod-contract.md)).
+- The sync layer was replaced ([0020](0020-sync-per-record.md)).
+- The global Redux store was replaced by Dexie (IndexedDB) as the client store ([0022](0022-state-dexie.md)), with
+  the evidence given there.

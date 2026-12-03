@@ -39,19 +39,31 @@ MongoDB with transactions.
 
   | Collection | One document per | Unique index |
   |---|---|---|
-  | users (owned by auth, [0024](0024-auth-better-auth.md)) | account | email |
+  | user, session, account, verification, rateLimit (Better Auth's own names, [0024](0024-auth-better-auth.md)) | account, session and so on | email (on user) |
   | programs | program: name, description, and `fields` (each with an `id`, name, icon, `levels` and `params`) | `{ userId, id }` |
   | logEntries | user, date and field: `{ date, fieldId, level, params }` | `{ userId, id }` (`id` = `date:fieldId`) |
-  | settings | user: saved program ids and the current program (replaces programs-list) | `userId` |
+  | settings | user: the current program only (replaces programs-list); `id` is always `settings` | `userId` |
   | syncCounters | user: the latest `rev` | `userId` |
   | publicPrograms | published copy: author id, author name taken from the account, `fields`, `publishedAt` | `id` |
 
   - Every synced collection also has an index on `{ userId, rev }`.
-  - Log entries refer to fields by id, so renaming a field keeps its history.
+  - **Saved programs** are the user's program records that aren't deleted. They're never stored as a list
+    ([0020](0020-sync-per-record.md)).
+  - **Ids** are UUIDs created on the client, except where a fixed id is noted:
+    - **Field ids** are created with the field, and kept when a program is copied, downloaded or published. Log
+      entries refer to fields by id, so renaming a field keeps its history, and the same exercise keeps one history
+      across programs, as today's keying by name does.
+    - **The starter program** has the fixed program id `standard` and fixed field ids.
+    - **A published copy** gets a new `id`, so two users who publish their copy of the same program don't collide.
+  - **Log entry dates** are the user's local calendar date, `YYYY-MM-DD`.
   - The user document leaves room for a plan or entitlements field (PRODUCT.md), but none is built.
-- **Account deletion** removes the user's documents from every collection in one transaction. A test lists every
-  model and fails if any of them can still hold that user's data after deletion. This turns #39 into a check that
-  can't silently miss a new collection.
+- **Account deletion** (#39, built in M4):
+  - Our collections are cleared of the user's documents in one transaction, inside Better Auth's `beforeDelete`
+    hook.
+  - Better Auth then deletes its own user, session and account documents, outside that transaction. If that second
+    part fails, the account remains with no data, and deleting again finishes the job.
+  - A test deletes a user, then scans **every collection in the database**, Better Auth's included, and fails if any
+    document still refers to that user. This turns #39 into a check that can't silently miss a new collection.
 - **Tests** use `MongoMemoryReplSet`, because sync and auth need transactions. The pinned server version moves from
   7.0 to 8.0, to match Atlas, once Mongoose 9 is in.
 - **Development:** [ADR 0014](0014-local-dev-database.md) stands, with a free Atlas dev database. Tests and cloud

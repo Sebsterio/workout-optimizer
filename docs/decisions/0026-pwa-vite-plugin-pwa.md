@@ -29,7 +29,8 @@ Facts checked on 2026-12-03:
 - **Updates use `registerType: "prompt"`.** A "new version available" prompt reloads only when the user accepts, so
   an edit in progress is never lost.
 - **A full manifest:** name, short name, `start_url` and `scope` of `/`, `display: standalone`, theme and background
-  colours, and 192 px, 512 px and maskable icons. The icons are drawn from the existing favicon until M4b's UI work.
+  colours, and 192 px, 512 px and maskable icons. The icons come from M4b's UI work, which lands before the PWA is
+  built in M6.
 - **Isolation.** The plugin's config and one registration module are the only files that know about it, so a move to
   its successor or to Serwist stays small.
 - **Dev:** the service worker is off in dev, so it never caches dev builds.
