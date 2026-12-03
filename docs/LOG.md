@@ -269,3 +269,29 @@ when the history of a past change matters.
     - Prisma 7 dropped MongoDB.
     - redux-persist is unmaintained.
     - vite-plugin-pwa's maintenance status is uncertain.
+  - The scout's npm table (Haiku) settled several of these:
+    - typescript-eslint 8.74 needs TypeScript below 6.1.
+    - vite-plugin-pwa 2.0 (2026-10-03) supports Vite 8.
+    - ts-rest's last release was in 2025-03, and it supports only Zod 3.
+- 2026-12-03: Round 1 (#73). The user accepted ADRs 0016–0019 as recommended.
+  - The user chose to settle the test-writer flag with two test modes in ADR 0019, characterization and test-first.
+    The agent's instructions change in a separate PR, which the user merges.
+  - Spike B (`migrator` agent, Sonnet, throwaway worktree `C:/wo-spike-toolchain`, never pushed). Everything passed
+    except client lint:
+    - npm workspaces with a shared `.ts` package worked on Windows. Node 26 imported it with no flags, also from
+      CommonJS, and Vite bundled it.
+    - The client built on Vite 8 with React 19.3, still on React Router 5 and Redux 4.
+    - `npm test`, the unit project and all 12 e2e tests passed.
+    - Client lint failed because ESLint 10 found no flat config.
+    - Friction: JSX in `.js` files (ADR 0017 renames them to `.jsx`), and Sass `loadPaths`.
+  - Flake seen in spike B: the first `npm test` run failed with "MongoMemoryServer Instance failed to start within
+    10000ms", and a rerun passed. If it recurs in CI, raise the launch timeout.
+  - A transient "unable to write symref for HEAD: Permission denied" on `git switch -c`, while the spike ran in
+    another worktree. The branch was created; a second `git switch` worked.
+- 2026-12-03: Round 2 (#74) was decided in chat:
+  - sync: our own per-record sync;
+  - client store: Dexie;
+  - each program stored as one record.
+  - On the database, the user chose to **stay on MongoDB** over Claude's recommendation of Postgres (Neon, Drizzle,
+    PGlite). Claude's case had been the structural constraints for #39, #65 and #35, Neon's free tier never pausing,
+    and PGlite for offline dev and tests. The ADRs follow spike A (#75).
