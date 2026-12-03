@@ -415,3 +415,12 @@ when the history of a past change matters.
   `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` sets how often it checks (docs: errors, "Tune retry behavior").
   A doc summary had first given only the `MAX_USAGE_LIMIT_WAIT_MS` name, so the plan omitted the watchdog switch that
   variable depends on.
+- 2026-12-03: M4 setup finished. `m4` was created from `main` (4bb3825) and its ruleset applied by the user
+  (`.github/rulesets/m4.json`: no deletion or force push, PR with squash only, `ci-pass` required, no bypass). The
+  user-level guard hooks are installed. Live checks:
+  - a push to `m4` is blocked by `guard-push.mjs`;
+  - a write to `.github/` is blocked by the user-level `guard-edit.mjs`;
+  - an app-code PR into `main` is refused by `guard-merge.mjs` (PR #107, closed unmerged);
+  - this docs-only PR is the check that a green, guardrail-free squash into `m4` merges.
+  - Not checked live: the guardrail-path refusal on a real PR. Claude can't create a PR that touches `.claude/`,
+    because the edit guard blocks it, so that branch is covered by the hook tests and a fixture only.
