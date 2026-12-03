@@ -3,8 +3,8 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M1 in progress (started 2026-12-03). PR 1 (install and build) and PR 2 (run locally) are open, plus
-  a separate fix PR for #51 (publish crash).
+- **Milestone:** M1 in progress (started 2026-12-03). PR 1 (#50) is merged; PR 2 (#52) and the #51 fix (#53) are
+  open.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass. `npm run dev` and
   production mode run, and `node scripts/smoke.mjs` passes against both. There are no automated tests yet.
 - **Repo:**
@@ -20,10 +20,10 @@ Last updated: 2026-12-03
 ## Next step
 M1 in 3 PRs ([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2),
 [ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)):
-- PR 1 (#50): Node pin, install, client build, `install-build` CI job (#16, #17, #21).
-- PR 2: make `npm run dev` and production mode work (Mongoose bump, jwa), add `scripts/smoke.mjs`, and do the
+- PR 1 (#50, merged): Node pin, install, client build, `install-build` CI job (#16, #17, #21).
+- PR 2 (#52): make `npm run dev` and production mode work (Mongoose bump, jwa), add `scripts/smoke.mjs`, and do the
   manual browser check (#18, #19).
-- Fix PR for #51: publishing a program crashed the client, which blocked the publish/browse check.
+- #53 (fixes #51): publishing a program crashed the client, which blocked the publish/browse check.
 - PR 3, next: README Getting started, `npm audit` / `npm outdated` counts, M1 close-out (#20).
 
 ## Known issues
@@ -103,7 +103,7 @@ must be fixed before any public deploy.
     cleans up its user and log, and accepts 200 or 404 from `/api/programs/public`. It passes against `npm run dev`
     (also through the :3000 proxy) and against production mode, and exits 1 when the server is down.
   - Manual check in Chrome: local mode (an entry saved and survived a reload) and program editing (duplicate,
-    rename, save) work. Publish crashed the client (#51, a code bug, not Node). The user chose a separate fix PR,
+    rename, save) work. Publish crashed the client (#51, a code bug, not Node). The user chose a separate fix PR (#53),
     because the bug blocks the publish/browse check. With the fix, the program published, showed under Public, and
     `/api/programs/public` returned 200. One public program, "M1 check program" by Guest, stays in the dev DB.
   - Production mode (`$env:NODE_ENV='production'; npm start` in PowerShell): `/` and the SPA route `/programs/public`
