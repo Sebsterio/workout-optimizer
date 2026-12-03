@@ -198,7 +198,7 @@ describe("getModifiedFields", () => {
 	});
 
 	it("quirk: duplicate uses the original fields, so it discards a same-payload add/delete", () => {
-		const { a, b, c, fields } = make();
+		const { a, c, fields } = make();
 		const result = getModifiedFields(fields, { fieldToDelete: a, fieldToDuplicate: c });
 		expect(result.map((f) => f.name)).toEqual(["a", "b", "c (copy)", "c"]);
 	});
