@@ -347,3 +347,22 @@ when the history of a past change matters.
     - The M4 order is accepted as proposed.
   - M4 split: 12 ordered issues, #87–#98, with the checklist in epic #28. Each of the 17 open M4 issues got a comment
     naming its step. PRODUCT.md's updates wait for the close-out (#79).
+- 2026-12-03: Close-out (#79), all but the prompt audit, which only the user can run.
+  - PRODUCT.md:
+    - local data is merged on sign-up and sign-in;
+    - password reset is in the v1 scope (built in M6);
+    - sessions expire;
+    - same origin, so no CORS;
+    - sign-up is the one exception to "never reveal which accounts exist";
+    - the Redux lesson is marked as settled;
+    - the open question on merging local data is removed.
+  - The M3 plan moved to ROADMAP-ARCHIVE. ROADMAP's execution modes gained three M3 lessons:
+    - resuming an agent stopped by the usage limit;
+    - checking research from search snippets against primary sources;
+    - worktree folders under `C:/` left for the user to delete.
+  - Claude's audit of the instructions found nothing stale yet, and two items that go stale during M4, noted on their
+    issues:
+    - the `client/build/` mentions in CLAUDE.md and the five agents, for Vite's `client/dist` (#88);
+    - `npm ci --prefix client` in `.claude/settings.json` and CLAUDE.md, after the workspace switch (#87).
+  - Token use: 3 research briefs and 2 spikes on Sonnet, the version table on Haiku, 2 surveys on Sonnet, and 1 review
+    on Opus. That's about 450k subagent tokens in all, by the agents' own reports.
