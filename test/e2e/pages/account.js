@@ -36,7 +36,7 @@ export class AccountPage {
 	// Registers a unique user and waits until the app has moved on to the tracker. Returns the user.
 	async signUp(prefix) {
 		const stamp = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-		const user = { name: `${prefix} ${stamp}`, email: `${prefix.toLowerCase().replace(/W+/g, "-")}-${stamp}@example.com`, password: "secret-pass-1" };
+		const user = { name: `${prefix} ${stamp}`, email: `${prefix.toLowerCase().replace(/\W+/g, "-")}-${stamp}@example.com`, password: "secret-pass-1" };
 		await this.goto();
 		await this.register(user);
 		await expect(this.page.locator(".tracker-field").first()).toBeVisible();

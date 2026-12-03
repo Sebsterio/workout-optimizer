@@ -3,6 +3,7 @@
 //
 // No .env or secrets: every variable the server reads is set here, and dotenv never overrides a variable that is
 // already set. Run `npm run client-build` first.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -17,11 +18,19 @@ if (!existsSync(`${root}client/build/index.html`)) {
 	process.exit(1);
 }
 
-// One fixed database folder, emptied at every start. On Windows, Playwright force-kills this process when the tests
-// end, so stop() never runs; with mongodb-memory-server's default random temp folder, every run would leave about
-// 260 MB behind.
-const dbPath = path.join(tmpdir(), "workout-optimizer-e2e-mongo");
-rmSync(dbPath, { recursive: true, force: true });
+const port = process.env.E2E_PORT || "5055";
+
+// One database folder per checkout and port, emptied at every start. On Windows, Playwright force-kills this process
+// when the tests end, so stop() never runs; with mongodb-memory-server's default random temp folder, every run would
+// leave about 260 MB behind.
+const checkout = createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 8);
+const dbPath = path.join(tmpdir(), `workout-optimizer-e2e-${port}-${checkout}`);
+try {
+	rmSync(dbPath, { recursive: true, force: true });
+} catch (err) {
+	console.error(`e2e server: can't empty ${dbPath} (${err.code}). Is an earlier e2e mongod still running?`);
+	process.exit(1);
+}
 mkdirSync(dbPath, { recursive: true });
 
 const mongod = await MongoMemoryServer.create({ instance: { dbPath } });
@@ -29,7 +38,7 @@ const mongod = await MongoMemoryServer.create({ instance: { dbPath } });
 process.env.MONGO_URI = mongod.getUri("e2e");
 process.env.JWT_SECRET = "e2e-jwt-secret"; // a dummy, not a secret
 process.env.NODE_ENV = "production";
-process.env.PORT = process.env.E2E_PORT || "5055";
+process.env.PORT = port;
 
 async function stop() {
 	await mongod.stop();

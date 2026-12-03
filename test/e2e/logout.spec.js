@@ -17,13 +17,13 @@ test("log out clears the session and local data; going offline afterwards starts
 	expect(await account.storedKeyCount()).toBeGreaterThan(0);
 
 	await app.goTo("Account");
-	const requestsBefore = api.entries.length;
+	const requestsBefore = api.requests.length;
 	await account.logOut();
 
 	// Back to the three choices, no header, and no request was made for it
 	await account.expectChoices();
 	await app.expectHeaderGone();
-	expect(api.entries.length).toBe(requestsBefore);
+	expect(api.requests.length).toBe(requestsBefore);
 
 	// Reload: still logged out
 	await page.reload();

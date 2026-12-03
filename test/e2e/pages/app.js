@@ -25,8 +25,14 @@ export class App {
 		await expect(this.header).toHaveCount(0);
 	}
 
-	// The red bar with an error message (empty when there is none)
+	// The red bar's error message. The element doesn't exist when there is no error, so check absence with
+	// toHaveCount(0).
 	alertText() {
 		return this.page.locator(".alert__message");
+	}
+
+	// After an uncaught render error React unmounts the whole tree, so nothing is left inside <main> (or no <main>).
+	async expectMainEmpty() {
+		await expect(this.page.locator("main *")).toHaveCount(0);
 	}
 }

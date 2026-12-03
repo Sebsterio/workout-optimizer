@@ -25,7 +25,9 @@ export default defineConfig({
 		command: "node test/e2e/server.mjs",
 		url: `http://localhost:${port}/`,
 		env: { E2E_PORT: String(port) },
-		reuseExistingServer: !process.env.CI,
+		// Never reuse a running server: it could belong to another worktree (another build and database). A busy port
+		// fails the run instead; the server starts in seconds.
+		reuseExistingServer: false,
 		timeout: 180_000,
 		stdout: "pipe",
 	},

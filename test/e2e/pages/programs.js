@@ -29,6 +29,10 @@ export class ProgramsPage {
 			.filter({ has: this.page.getByText(name, { exact: true }) });
 	}
 
+	async expectNoRows() {
+		await expect(this.page.locator(".snippet")).toHaveCount(0);
+	}
+
 	async expectListed(name, times = 1) {
 		await expect(this.row(name)).toHaveCount(times);
 	}

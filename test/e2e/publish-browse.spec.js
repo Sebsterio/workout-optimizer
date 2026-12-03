@@ -6,8 +6,8 @@ import { ProgramEditor } from "./pages/program-editor.js";
 import { ProgramsPage } from "./pages/programs.js";
 
 // These two tests share the server's database and the first one needs it to hold no public program yet, so they run
-// in this order and nothing else in the suite publishes. Re-running against a reused server (a leftover :5055
-// process) breaks the first test, because the earlier run's program is still published.
+// in this order and nothing else in the suite publishes. Every run starts a fresh server with an empty database
+// (playwright.config.mjs doesn't reuse one).
 test.describe.configure({ mode: "serial" });
 
 test("the public list before anything is published: the API answers 404 and an alert says No programs found", async ({ page }) => {
@@ -24,7 +24,7 @@ test("the public list before anything is published: the API answers 404 and an a
 
 	expect((await api.waitFor("GET", "/api/programs/public")).status).toBe(404);
 	await expect(programs.moreButton()).toBeVisible();
-	await expect(page.locator(".snippet")).toHaveCount(0);
+	await programs.expectNoRows();
 	// The 404 is shown to the user as an error alert
 	await expect(app.alertText()).toHaveText("No programs found");
 });

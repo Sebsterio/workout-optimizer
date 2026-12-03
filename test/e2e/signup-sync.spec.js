@@ -38,16 +38,17 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	expect((await api.waitFor("POST", "/api/log/entry")).status).toBe(200);
 
 	// Reload: the session is restored from the stored token and both collections sync
+	const beforeReload = api.mark();
 	await page.reload();
 	await tracker.expectVisible();
 	await tracker.expectEntry("arms");
-	expect((await api.waitFor("POST", "/api/log/sync")).status).toBeLessThan(300);
-	expect((await api.waitFor("POST", "/api/programs/sync")).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/log/sync", { after: beforeReload })).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/programs/sync", { after: beforeReload })).status).toBeLessThan(300);
 	await tracker.expectSync("synced");
 	expect(api.entries.filter((e) => e.method === "GET" && e.path === "/api/auth").map((e) => e.status)).toEqual([401, 200]);
 
 	// The standard program is a public template, so registering uploads no program (see the #42 test below)
-	expect(api.count("POST", "/api/program/update")).toBe(0);
+	expect(api.requested("POST", "/api/program/update")).toBe(0);
 
 	// A second, fresh browser context logs in with the same account
 	const second = await browser.newContext();
@@ -90,7 +91,7 @@ test("registering after editing offline: the program upload hits a 404 and is ne
 	await programs.expectOpen();
 	await programs.duplicate("Standard program");
 	await programs.expectListed("Standard program (copy)");
-	expect(api.paths("/api/program")).toEqual([]);
+	expect(api.requestedPaths("/api/program")).toEqual([]);
 
 	await app.goTo("Account");
 	await account.register(user);
@@ -99,5 +100,5 @@ test("registering after editing offline: the program upload hits a 404 and is ne
 	// The failure is silent: the 404 body has no message, so no alert is shown
 	await account.expectWelcome(user.name);
 	await expect(app.alertText()).toHaveCount(0);
-	expect(api.count("POST", "/api/program/create")).toBe(0);
+	expect(api.requested("POST", "/api/program/create")).toBe(0);
 });

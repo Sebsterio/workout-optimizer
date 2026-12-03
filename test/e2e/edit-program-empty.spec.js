@@ -8,15 +8,15 @@ import { ProgramsPage } from "./pages/programs.js";
 // the page instead of rendering something usable.
 const ISSUE = "https://github.com/Sebsterio/workout-optimizer/issues/54";
 
+// Returns the uncaught page errors raised by the /edit-program load only.
 async function openEditProgramDirectly(page) {
-	const errors = [];
-	page.on("pageerror", (err) => errors.push(err.message));
-
 	const account = new AccountPage(page);
 	await account.goto();
 	await account.useOffline();
 	await new App(page).expectHeaderVisible();
 
+	const errors = [];
+	page.on("pageerror", (err) => errors.push(err.message));
 	// A full page load, so nothing has selected a program to edit
 	await page.goto("/edit-program");
 	return errors;
@@ -25,9 +25,10 @@ async function openEditProgramDirectly(page) {
 test("#54: /edit-program with no program selected crashes today (the page renders nothing and throws)", async ({ page }) => {
 	const errors = await openEditProgramDirectly(page);
 
-	await expect.poll(() => errors.length).toBeGreaterThan(0);
+	// ProgramMenu destructures the edited program, which is undefined
+	await expect.poll(() => errors.join("\n")).toMatch(/destructure/);
 	await new ProgramEditor(page).expectNotRendered();
-	await expect(page.locator("main *")).toHaveCount(0);
+	await new App(page).expectMainEmpty();
 });
 
 test("#54: /edit-program with no program selected should render something usable", async ({ page }) => {

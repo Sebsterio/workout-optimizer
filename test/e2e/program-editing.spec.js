@@ -37,20 +37,23 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await editor.rename(copyName);
 	await editor.describe(description);
 	await expect(editor.saveButton).toBeEnabled();
+	const beforeSave = api.mark();
 	await editor.save();
 	// The client posts the update to "api/program/update" without a leading slash (#44,
 	// https://github.com/Sebsterio/workout-optimizer/issues/44); from /edit-program that still resolves to /api.
-	expect((await api.waitFor("POST", "/api/program/update")).status).toBe(200);
+	expect((await api.waitFor("POST", "/api/program/update", { after: beforeSave })).status).toBe(200);
 	await expect(editor.saveButton).toBeDisabled();
 
 	// Edit one field's description through the "Edit Field" modal
 	await editor.editField("arms");
 	await editor.fieldDescription().fill(armsNote);
+	const beforeFieldSave = api.mark();
 	await editor.saveField();
-	await expect.poll(() => api.count("POST", "/api/program/update")).toBe(2);
-	expect(api.find("POST", "/api/program/update").status).toBe(200);
+	expect((await api.waitFor("POST", "/api/program/update", { after: beforeFieldSave })).status).toBe(200);
+	expect(api.count("POST", "/api/program/update")).toBe(2);
 
 	// Reload: local state and the server agree
+	const beforeReload = api.mark();
 	await page.reload();
 	await editor.expectOpen();
 	await expect(editor.nameInput).toHaveValue(copyName);
@@ -58,7 +61,7 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await editor.editField("arms");
 	await expect(editor.fieldDescription()).toHaveValue(armsNote);
 	await editor.cancelField();
-	expect((await api.waitFor("POST", "/api/programs/sync")).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/programs/sync", { after: beforeReload })).status).toBeLessThan(300);
 
 	await editor.done();
 	await programs.expectOpen();

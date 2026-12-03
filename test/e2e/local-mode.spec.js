@@ -23,5 +23,5 @@ test("offline: an entry survives a reload and no log request is made", async ({ 
 	await tracker.expectEntry("arms");
 	await tracker.expectSync("disabled");
 
-	expect(api.paths("/api/log")).toEqual([]);
+	expect(api.requestedPaths("/api/log")).toEqual([]);
 });
