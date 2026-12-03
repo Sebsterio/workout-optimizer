@@ -1,7 +1,7 @@
 # 0003. Theming: design tokens first, editor after v1
 
 - Date: 2026-12-02
-- Status: Accepted
+- Status: Accepted. Timing amended by [0027](0027-styling-plain-css-tokens-after-m4.md).
 
 ## Context
 The minimal UI is intentional: the app is meant to work with any theme, and users will later create their own themes
@@ -20,3 +20,7 @@ the SCSS that used it, and that JS was reverted.
 - The archived work is evaluated in M8, not reused earlier. It lives in two tags: `archive/theme-js-2024` and
   `archive/glass-ui-2024` (see [PRODUCT.md](../PRODUCT.md#theming-adr-0003)).
 - Theme sharing is a candidate paid feature (see [0004](0004-monetization-deferred.md)).
+
+Note, 2026-12-03: [ADR 0027](0027-styling-plain-css-tokens-after-m4.md) moves the token contract, the colour
+migration and the stylelint rule from M4 to a new milestone, M4b (UI and design tokens), right after M4. Tokens are
+plain CSS custom properties. The principles above stand.

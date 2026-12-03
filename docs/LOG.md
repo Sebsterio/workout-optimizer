@@ -316,3 +316,13 @@ when the history of a past change matters.
     PRODUCT.md.
   - Two Better Auth claims rest on the research brief only, and M4 checks them: collection creation on MongoDB without
     `migrate`, and rate-limit database storage on MongoDB.
+- 2026-12-03: Round 4 (#77):
+  - Accepted as recommended: React Router 8 in declarative mode, and vite-plugin-pwa 2.
+    - The plugin is frozen to critical fixes while its successor is prepared
+      ([vite-pwa#933](https://github.com/vite-pwa/vite-plugin-pwa/issues/933)), so it's isolated for a later swap.
+  - Tokens: the user chose plain CSS custom properties, and moved the UI planning and migration until after M4. Claude
+    checked whether M4 forced any of it sooner, and found nothing: colours sit in `.scss` files that M4 doesn't need to
+    touch. The user then placed the work in a new milestone, **M4b: UI and design tokens**, between M4 and M5.
+    - ADR 0027 amends ADR 0003's timing, with a dated note in 0003.
+    - The ROADMAP moves design tokens from M4 to M4b.
+    - A GitHub milestone and an epic were created for M4b.
