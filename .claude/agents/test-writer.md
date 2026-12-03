@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Write characterization, API, unit or end-to-end tests for existing behaviour. Use for M2 and whenever a change needs tests.
+description: Write characterization, API, unit or end-to-end tests for existing behaviour. Use whenever a change needs tests.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 effort: medium
