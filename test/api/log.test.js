@@ -31,6 +31,15 @@ describe("POST /api/log/create", () => {
 		expect(await Log.countDocuments({ userId: user.id })).toBe(2);
 	});
 
+	// https://github.com/Sebsterio/workout-optimizer/issues/65
+	it.fails("#65: a second create for the same user is rejected and leaves one log", async () => {
+		const user = await registerUser();
+		await authed("post", "/api/log/create", user.token).send({});
+		const second = await authed("post", "/api/log/create", user.token).send({});
+		expect(second.status).toBeGreaterThanOrEqual(400);
+		expect(await Log.countDocuments({ userId: user.id })).toBe(1);
+	});
+
 	it("PTs is not in the schema and is dropped", async () => {
 		const user = await registerUser();
 		await authed("post", "/api/log/create", user.token).send({ PTs: ["pt-1"] });
