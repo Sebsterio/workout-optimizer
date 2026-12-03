@@ -11,9 +11,9 @@ const mapStateToProps = (state) => ({
 	program: getEditedProgram(state),
 });
 
-const mapDispatchToProps = (dispatch, props) => ({
+const mapDispatchToProps = (dispatch) => ({
 	modify: (data) => dispatch(modifyProgram(data)),
-	publish: () => dispatch(publishProgram(props.program)),
+	publish: (program) => dispatch(publishProgram(program)),
 	openModal: (data) => dispatch(openModal(data)),
 });
 
