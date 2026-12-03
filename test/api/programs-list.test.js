@@ -27,6 +27,15 @@ describe("POST /api/programs-list", () => {
 		expect(res.status).toBe(201);
 		expect(await ProgramsList.countDocuments({ userId: user.id })).toBe(2);
 	});
+
+	// https://github.com/Sebsterio/workout-optimizer/issues/65
+	it.fails("#65: a second create for the same user is rejected and leaves one list", async () => {
+		const user = await registerUser();
+		await authed("post", "/api/programs-list", user.token).send({ saved: [] });
+		const res = await authed("post", "/api/programs-list", user.token).send({ saved: [] });
+		expect(res.status).toBeGreaterThanOrEqual(400);
+		expect(await ProgramsList.countDocuments({ userId: user.id })).toBe(1);
+	});
 });
 
 describe("PUT /api/programs-list", () => {
