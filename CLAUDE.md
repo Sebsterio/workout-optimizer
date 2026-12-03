@@ -11,8 +11,9 @@ prototype into a production-quality, open-source (MIT) portfolio product. There 
 The user is the source of intent. Code shows what exists; comments, old docs and old rules may be wrong. Ask when unsure.
 
 ## Standing rules
-- Never commit or push to `main`. It is still named `master` until M0 renames it; the rule covers both names.
-  All work goes through feature branches and PRs.
+- Never commit or push to `main`. All work goes through feature branches and squash-merged PRs. The `main` ruleset
+  requires a PR and the `ci-pass` check, and `.claude/hooks/guard-push.mjs` blocks pushes to `main` and force-pushes.
+- New CI jobs go under `needs` of `ci-pass` in `.github/workflows/ci.yml`, never into the ruleset.
 - Ask before spending money, creating external accounts or resources, or rewriting history.
 - Verify with commands before calling anything done, and keep docs/STATUS.md current.
 - When proposing an automation technique, briefly say why it fits, its token cost and what to watch. Start simple.
@@ -36,8 +37,9 @@ The user is the source of intent. Code shows what exists; comments, old docs and
 - **sonnet**: reading and summarizing code (the default for survey work), writing tests, mechanical migrations.
 - **opus**: only where judgment matters: architecture, security, conflicting evidence, final reviews.
 
-Never leave a subagent on the default model (built-in Explore would run on Opus). Ask for summaries of about 40 lines,
-not file contents.
+Prefer the project agents in `.claude/agents/` (explorer, reviewer, test-writer, migrator, scout), which set their
+own model. Never leave any other subagent on the default model (built-in Explore would run on Opus). Ask for summaries
+of about 40 lines, not file contents.
 
 ## Token discipline
 - Skip `node_modules/`, lockfiles (note versions only), `client/build/` and assets.
@@ -73,8 +75,8 @@ not file contents.
 - Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` needs `ESLINT_USE_FLAT_CONFIG`.
 
 ## Environment
-Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11. gh CLI 2.2.0 is very old; an upgrade is
-planned in M0, so prefer `gh api` until then. No Docker.
+Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106 (in `C:\Program Files\GitHub CLI`;
+a shell started before the upgrade may need that full path). No Docker.
 
 ## Conventions
 - Branch prefixes: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, followed by a short kebab-case name. One concern per PR.
