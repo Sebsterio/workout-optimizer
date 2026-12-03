@@ -37,8 +37,8 @@ Options compared on 2026-12-03:
   Components use only this layer.
 - **The sync service** ([0020](0020-sync-per-record.md)) is a module outside React that reads the outbox and applies
   pulled records through the same layer.
-- **Server-only data** goes through TanStack Query 5: the public library, and the auth session
-  ([0024](0024-auth-better-auth.md)).
+- **Server-only data** goes through TanStack Query 5, which covers the public library. The auth session comes from
+  Better Auth's client ([0024](0024-auth-better-auth.md)).
 - **UI state stays in React state and context**: modals, alerts, the program being edited before it's saved.
   There's no global UI store.
 - **Removed:** `redux`, `react-redux`, `redux-thunk`, `redux-persist`, `redux-logger`, `reselect` and `re-reselect`.

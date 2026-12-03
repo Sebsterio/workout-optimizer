@@ -50,7 +50,11 @@ about 8 s. Two devices, sharing one account:
 - **What counts as one record:**
   - one log entry per date and field;
   - one program (whole-program last-write-wins);
-  - one settings record per user (the saved programs and the current program).
+  - one settings record per user, with the fixed id `settings`, holding only the current program.
+
+  The list of saved programs is derived from the program records that aren't deleted, never stored as a list. If it
+  were one last-write-wins list, two devices that each created a program offline would each overwrite the other's
+  list, and one program would vanish from view (found in the consistency review).
 - **Client.**
   - A local write stamps the record and puts it in an outbox, in the same IndexedDB transaction
     ([0022](0022-state-dexie.md)).
@@ -75,8 +79,13 @@ about 8 s. Two devices, sharing one account:
   - on an interval.
 - Sync is a module outside React behind one interface: the sync service boundary PRODUCT.md asks for, where gating
   or metering can go later.
-- **Local mode** uses the same store and outbox, and never syncs. On sign-up, every local record is pushed as the
-  account's starting state (PRODUCT.md assumes local data is kept).
+- **Local mode** uses the same store and outbox, and never syncs.
+  - **Sign-up:** every local record is pushed as the account's starting state.
+  - **Signing in to an existing account:** local data is merged in the same way. Every local record is pushed, and
+    last-write-wins per record settles any overlap (user decision, 2026-12-03).
+  - Either way, local data is kept, as PRODUCT.md assumes.
+  - The starter program has the fixed id `standard` ([0021](0021-database-mongodb.md)), so two devices merge their
+    copies of it instead of duplicating it.
 - **Tombstones** are kept indefinitely in v1. Revisit if storage grows.
 
 ## Consequences
@@ -84,7 +93,8 @@ about 8 s. Two devices, sharing one account:
 - The old sync endpoints (`/api/log/sync`, `/api/programs/sync`, `/api/programs-list/sync`) and their write
   endpoints are replaced by `/api/sync`. Their M2 tests are retired with them, and the sync scenarios above become the
   new tests: unit tests for the clock and the merge, and API tests for push and pull.
-- Issues #40, #42 and #43 are superseded by this design.
+- **Superseded by this design:** #40, #42 and #43 in the client, and #34 (the unescaped regex built in the old
+  programs sync). Each closes when M4 removes the code it lives in.
 - M6's "sync correctness with conflict tests" starts from these scenarios, plus end-to-end tests across two browser
   contexts.
 - Logout with a non-empty outbox warns the user before it clears local data.

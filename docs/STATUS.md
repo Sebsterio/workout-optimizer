@@ -16,7 +16,11 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   - Round 4 (#77): ADRs 0025–0027 are accepted.
     - Design tokens move out of M4 into a new milestone, M4b (UI and design tokens), which is planned when M4 closes.
     - ADR 0003's timing is amended.
-  - Next: the consistency review and the M4 split (#78).
+  - Step 7 (#78) is done.
+    - The reviewer agent found 15 issues across the ADRs, and they are fixed.
+    - M4 is split into 12 ordered issues, #87–#98, with the checklist in epic #28.
+    - #39 moved to M4.
+  - Next: the close-out (#79).
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
   lint (ESLint and stylelint) is clean.
@@ -43,9 +47,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
 ## Next step
-M3 step 7 (#78): the reviewer agent checks ADRs 0016–0027 for conflicts, and then the user and Claude agree on the
-order of the M4 steps and file them as issues, following
-[ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together). Then the close-out (#79). The research briefs live
+M3 close-out (#79):
+- PRODUCT.md updates;
+- the user runs `/doctor prompt-audit`, and Claude audits the instructions;
+- STATUS is rewritten, and M3 is archived.
+
+Then M4 starts with step 1 (#87). The research briefs live
 only in the session that ran them; the facts each ADR relies on are cited in the ADR itself.
 
 ## Open decisions (the user's)

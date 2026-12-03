@@ -27,7 +27,8 @@ fixes in M4 or the features in M6.
 ## Decision
 - **Vitest 5**, with three projects:
   - `api`: API tests through supertest, run on the in-memory engine of the database chosen in the database ADR;
-  - `unit`: pure logic, such as utilities, reducers and the sync logic;
+  - `unit`: pure logic, such as utilities, the data layer and the sync logic (Redux's reducers go,
+    [0022](0022-state-dexie.md));
   - `component` (new): React components in jsdom, with Testing Library, user-event and jest-dom.
 - **Playwright** end-to-end tests, plus `@axe-core/playwright` scans of each core page against the WCAG 2.2 AA rules.
 - **MSW 3** mocks the network in component and sync tests, in place of hand-mocked axios.

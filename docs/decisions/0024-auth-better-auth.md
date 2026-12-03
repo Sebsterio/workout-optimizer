@@ -46,22 +46,34 @@ Options considered:
   - Better Auth's origin check allows only the app's origin.
 - **Passwords:** Better Auth's default, scrypt.
 - **Rate limits:** Better Auth's built-in limiter, with **database storage**, so the limits hold across Cloud Run
-  instances and restarts. Client IPs come from `X-Forwarded-For` (`trust proxy`, [0023](0023-express-5-zod-contract.md)).
-- **Password reset by email in v1**, through Better Auth's reset flow and a free email provider. There's no email
-  verification at sign-up.
-- **Account deletion** is turned on and asks for the password. `beforeDelete` removes the user's data from every
-  collection in one transaction ([0021](0021-database-mongodb.md)).
+  instances and restarts.
+  - Better Auth reads the client IP itself and doesn't use Express's `trust proxy`. Its IP-header settings are
+    configured to match the proxy chain in front of Cloud Run ([0023](0023-express-5-zod-contract.md)), so a spoofed
+    `X-Forwarded-For` can't dodge the limits.
+  - A test sends a spoofed header and checks that it can't.
+- **Configuration:** `BETTER_AUTH_SECRET` replaces `JWT_SECRET`, and `APP_URL` is the app's public origin. That
+  origin is Better Auth's base URL, its trusted origin, and the origin `route()` checks. It differs per environment:
+  - :3000 in dev, behind the Vite proxy;
+  - :5055 in the e2e tests;
+  - each preview's tagged URL in M5.
+- **Password reset by email is in v1**, through Better Auth's reset flow and a free email provider. It's built in
+  **M6**, together with the email provider (user decision, 2026-12-03). So M5's first deploys have no password
+  reset. There's no email verification at sign-up.
+- **Account deletion is built in M4** and asks for the password. `beforeDelete` clears our collections in one
+  transaction, and Better Auth then deletes its own documents ([0021](0021-database-mongodb.md)). #39 moves from M6
+  to M4.
 - **The user record** is Better Auth's (name and email), with one additional field reserved for a plan or
   entitlements. It isn't built.
 - **Gating.** The feature check `can(user, feature)` (PRODUCT.md) sits beside the session middleware on the server.
   M6 builds it.
-- **On the client,** the session comes from Better Auth's session endpoint through TanStack Query. Local mode works
-  without one.
+- **On the client,** Better Auth's own client handles sign-in, sign-up and deletion, and reads the session. Those
+  endpoints sit outside the `shared/` contract of [0023](0023-express-5-zod-contract.md). Local mode works without a
+  session.
 
 ## Consequences
 - **Removed:** `jsonwebtoken`, `bcryptjs`, the `x-auth-token` header, the custom auth middleware and routes, and the
   token in client storage.
-- **Fixed:** #36's token and rate-limit parts, #37 for sign-in and password reset, and #39.
+- **Fixed in M4:** #36's token and rate-limit parts, #37 for sign-in, and #39. Password reset meets #37 in M6.
 - **Account enumeration.** Sign-up with an email that's already taken can only be answered without revealing that
   through email verification, which v1 doesn't have. So sign-up is the one exception to PRODUCT.md's "never reveal
   which accounts exist", softened by the rate limits. The close-out updates PRODUCT.md to match.
@@ -69,7 +81,7 @@ Options considered:
 - **To verify in M4:**
   - that Better Auth creates its MongoDB collections without `migrate`;
   - that rate-limit database storage works on MongoDB.
-- **An external account.** The email provider needs one, which the user creates and approves in M5 or M6
-  ([0006](0006-budget-free-tiers.md)). Until then, the reset email is logged in dev and in tests.
+- **An external account.** The email provider needs one, which the user creates and approves in M6
+  ([0006](0006-budget-free-tiers.md)). Its tests use a sender that logs the email instead of sending it.
 - **Version risk.** Better Auth is young and fast-moving: the lockfile pins it, and the auth setup lives in one
   server module, so swapping it later stays local.

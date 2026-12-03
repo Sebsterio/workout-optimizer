@@ -36,7 +36,16 @@ Facts checked on 2026-12-03:
 - **Contract.** `shared/` declares each endpoint as `{ method, path, auth, request, response }` with Zod schemas.
   - On the server, a small `route()` helper enforces `auth`, validates params, query and body, and types the
     handler. A route can't skip validation or forget its auth check.
-  - On the client, a typed `call()` over `fetch` replaces axios. TanStack Query and the sync service use it.
+  - **CSRF.** For unsafe methods (POST, PUT, PATCH and DELETE), `route()` also rejects a request whose `Origin` isn't
+    the app's own origin (`APP_URL`, [0024](0024-auth-better-auth.md)). SameSite cookies are the first defence, and
+    this is the second.
+  - **Ownership.** A handler reads the user only from the session, never from the request. Every query on user data
+    is scoped to that user, and only a program's author can change its published copy.
+  - **No regex from input** (PRODUCT.md). An ESLint `no-restricted-syntax` rule flags `new RegExp()` with an argument
+    that isn't a literal, and Zod schemas restrict ids to a strict format.
+  - On the client, a typed `call()` over `fetch` replaces axios. TanStack Query and the sync service use it. The auth
+    endpoints aren't in this contract: the client reaches them through Better Auth's client
+    ([0024](0024-auth-better-auth.md)).
   - OpenAPI can be generated from the schemas later if it's ever needed.
 - **Errors.**
   - One error handler logs the error and returns `{ error: { code, message } }`. It never includes stack traces or
@@ -46,7 +55,9 @@ Facts checked on 2026-12-03:
 - **Hardening:**
   - helmet 8, with a Content Security Policy that fits the SPA;
   - `express.json` with a body size limit;
-  - `trust proxy` for Cloud Run.
+  - `trust proxy` set to the number of proxies in front of the app on Cloud Run, not `true`. With `true`, a
+    client-supplied `X-Forwarded-For` would decide the IP that rate limits use. M5 confirms the count, and a test
+    sends a spoofed header.
   - No CORS middleware: the app and the API share one origin, in production and in dev through the Vite proxy.
     The `cors` package goes.
 - **Logs:** pino-http writes JSON lines, which Cloud Logging parses, and replaces morgan. Passwords and session

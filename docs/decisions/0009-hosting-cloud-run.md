@@ -22,3 +22,6 @@ confirmed in M5; the database is chosen in M3.
 - The container can move to any of the alternatives.
 - PR previews can run as tagged revisions at no extra cost.
 - There's no Docker on the local machine, so images are built in CI.
+
+Note, 2026-12-03: [ADR 0021](0021-database-mongodb.md) keeps MongoDB on the Atlas free tier. M5 picks a Google Cloud
+region where Atlas offers its free tier, close to the Cloud Run region and to EU users.
