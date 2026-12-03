@@ -35,11 +35,30 @@ jobs:
       - name: Scan
         run: ./gitleaks git --redact --no-banner --verbose .
 
+  install-build:
+    name: install-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - name: Install server
+        run: npm ci
+      - name: Install client
+        run: npm ci --prefix client
+      - name: Build client
+        run: npm run client-build
+
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset.
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [gitleaks]
+    needs: [gitleaks, install-build]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded

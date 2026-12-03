@@ -3,9 +3,10 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M0 done (2026-12-03). M1 not started; it waits for the user's go-ahead.
-- **Build:** dependencies aren't installed, and the build is expected to fail: Create React App 5, React 16 and
-  Mongoose 5 on Node 26.14. There are no working tests.
+- **Milestone:** M1 in progress (started 2026-12-03). PR 1 (install and build) is open; PR 2 (run locally) is next.
+- **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass. The server can't
+  reach the database yet: Mongoose 5 fails on Node 26 (see the log), and the fix comes in PR 2. There are no working
+  tests.
 - **Repo:**
   - Public on GitHub, MIT license. Default branch is `main` (renamed from `master`).
   - Tags on the remote: `archive/theme-js-2024` (520de02), `archive/glass-ui-2024` (b87cd1e), `legacy-2020` (98af34e).
@@ -13,12 +14,12 @@ Last updated: 2026-12-03
   `JWT_SECRET` is rotated and the old database deleted or re-passworded
   ([ADR 0012](decisions/0012-repo-housekeeping-and-secrets.md)).
 - **Local environment:** the root `.env` holds `MONGO_URI` and `JWT_SECRET`; `client/.env` holds `ESLINT_USE_FLAT_CONFIG`.
-  Values were not read. The user created a new dev database in #13; M1 step 1 confirms that `MONGO_URI` connects to it.
+  Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
+  the default `test` database.
 
 ## Next step
-M1: install, build and run locally
+M1 PR 2: make `npm run dev` and production mode work (Mongoose bump), and add `scripts/smoke.mjs`
 ([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2), [ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)).
-Start only when the user says so.
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
@@ -59,3 +60,23 @@ must be fixed before any public deploy.
     secret scanning and push protection enabled); ruleset 28653608 active on the default branch (PR required,
     `ci-pass` required, deletion and force-push blocked, linear history, no bypass); remote heads are `main` only,
     with both archive tags and `legacy-2020`; CI green on #12 (gitleaks full history, `ci-pass`); hook verified (#14).
+- 2026-12-03: M1 started (PR 1: install and build).
+  - User decision: a minimal version bump of a dependency the roadmap doesn't name is pre-approved when it clears a
+    confirmed blocker, and each one is logged here with its error. New packages still need approval.
+  - `npm ci` (root) and `npm ci --prefix client` passed unchanged on Node 26.14 / npm 11.21. npm 11 skipped the
+    `core-js` and `core-js-pure` postinstall scripts (funding notices only).
+  - #16: the dev database connects and pings `{"ok":1}`. The check used Mongoose 6.13.13 in a scratchpad folder,
+    read-only, and printed no values.
+  - Blocker, confirmed, fixed in PR 2: Mongoose 5.13.22 (mongodb driver 3.7.4) fails to connect with
+    `MongoParseError: URI malformed, cannot be parsed`. Node 26's legacy `url.parse()` throws `ERR_INVALID_ARG_VALUE`
+    on multi-host URIs, which every Atlas SRV URI resolves to. Not the `util.is*` removal predicted in the roadmap.
+  - Forced change: `npm run client-build` failed with `SassError: Undefined variable` for `$color--base--ink` in
+    `client/src/components/header/header.scss`. Commit 84adddb (2024) referenced a variable that is never defined on
+    `main`, so the build had been broken since then, independent of Node. Restored the previous `color: $color-text`.
+    The build now compiles with no warnings.
+  - Pinned Node: `.nvmrc` = `26`, `engines` `node: 26.x`, `npm: >=11` (root `package.json` and its lockfile root
+    entry).
+  - `ESLINT_USE_FLAT_CONFIG` didn't block anything: the client uses `.eslintrc.js`, and ESLint 8 uses flat config
+    only when the variable is `true`.
+  - CI: added the `install-build` job (`npm ci` twice and the client build, Node from `.nvmrc`) under `needs` of
+    `ci-pass`.
