@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// PreToolUse hook (Bash and PowerShell): blocks pushes to main/master and force-pushes before they reach the network.
-// Exit 2 blocks the call and shows stderr to Claude. Any parse failure allows the call (the ruleset is the backstop).
+// PreToolUse hook (Bash and PowerShell): blocks pushes to main/master/m4 and force-pushes before they reach the network.
+// `m4` is the M4 integration branch (ADR 0028): it changes only through merged PRs.
+// Exit 2 blocks the call and shows stderr to Claude. Any parse failure allows the call (the rulesets are the backstop).
 import { execFileSync } from "node:child_process";
+import { inScope } from "./lib.mjs";
 
-const PROTECTED = new Set(["main", "master"]);
+const PROTECTED = new Set(["main", "master", "m4"]);
 const OPTS_WITH_VALUE = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 
 function readStdin() {
@@ -81,7 +83,7 @@ async function main() {
 		process.exit(0);
 	}
 	const command = input?.tool_input?.command;
-	if (typeof command !== "string" || !/\bpush\b/.test(command)) process.exit(0);
+	if (typeof command !== "string" || !/\bpush\b/.test(command) || !inScope(input.cwd || process.cwd())) process.exit(0);
 
 	const branch = currentBranch(input.cwd || process.cwd());
 	for (const tokens of segments(command)) {

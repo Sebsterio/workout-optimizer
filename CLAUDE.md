@@ -20,7 +20,7 @@ The user is the source of intent. Code shows what exists; comments, old docs and
 - Suggest tools and platforms with reasons and cost. Install nothing without approval. An approved milestone plan that
   names a dependency counts as approval; anything it doesn't name needs a separate approval.
 
-## Autonomy ([ADR 0011](docs/decisions/0011-agent-autonomy.md))
+## Autonomy ([ADR 0011](docs/decisions/0011-agent-autonomy.md); M4 run: [ADR 0028](docs/decisions/0028-m4-integration-branch.md))
 - Allowed without asking:
   - Create branches and worktrees, commit, push feature branches and open PRs.
   - Run project installs (`npm ci`), builds and tests.

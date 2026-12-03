@@ -48,9 +48,27 @@ Design tokens moved to M4b ([ADR 0027](decisions/0027-styling-plain-css-tokens-a
 The ordered steps are issues #87–#98, listed in epic #28. They were agreed with the user in M3. Every open M4 issue is
 mapped to the step that closes it.
 
-**Done when:** the ported tests are green, strict type checking passes, and the security issues are closed.
+**Done when:**
+1. #87–#98 are merged into `m4`, the epic is ticked, and the user has merged `m4` → `main` with CI green on `main`.
+2. On `main`, one root `npm ci`, then `npm run typecheck` (strict, `allowJs` off, every workspace), `npm run lint`,
+   `npm test`, `npm run client-build` and `npm run test:e2e` pass, locally and in CI.
+3. Every M4 bug and security issue (#32–#44, #46, #54, #65, #66) is closed with a pinning test or a retirement note.
+   No expected-fail test remains except the axe colour-contrast ones labelled for M4b.
+4. `node scripts/smoke.mjs` passes against `npm run dev` on the new auth and sync.
+5. No `.js`/`.jsx` in `client/src`; the route inventory lists only the new endpoints; lint forbids a non-literal
+   `RegExp`.
+6. `npm audit --omit=dev --audit-level=high` reports nothing, or each remaining finding has an issue saying why.
 
-**Mode:** `/batch` or worktrees with the migrator agent; the reviewer agent on each PR; `/loop` for CI.
+**Mode** ([ADR 0028](decisions/0028-m4-integration-branch.md)):
+- An unattended run in auto mode. Step PRs go into the integration branch `m4`, and Claude merges each one when
+  `ci-pass` is green, the reviewer agent approves, and no guardrail file changed.
+- The user merges `m4` → `main` once, at the end.
+- Steps run sequentially, in two sessions: steps 1–6, then 7–12. Between them sits one planned stop, where the user
+  approves the step 7 contract shape and the sync wire format.
+- Runbook: the `m4-run` skill. Subagents:
+  - migrator (Sonnet) for upgrades;
+  - test-writer (Sonnet) for tests;
+  - reviewer (Opus) on every step PR.
 
 ## M4b: UI and design tokens (outline)
 Planned when M4 closes ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
