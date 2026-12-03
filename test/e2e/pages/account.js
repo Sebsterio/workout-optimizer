@@ -25,6 +25,21 @@ export class AccountPage {
 	}
 
 	// Fills and submits the register form; the caller waits for whatever responses it cares about
+	async openRegisterForm() {
+		await this.createAccount.click();
+		await expect(this.page.getByRole("button", { name: "Register", exact: true })).toBeVisible();
+	}
+
+	// The register form's field, found the way a screen reader would: by its label. See #66.
+	fieldByAccessibleLabel(label) {
+		return this.page.getByLabel(label, { exact: true });
+	}
+
+	// The same field, found through the wrapper that holds the label and the control.
+	field(label) {
+		return labelledInput(this.page, label);
+	}
+
 	async register({ name, email, password }) {
 		await this.createAccount.click();
 		await labelledInput(this.page, "Name").fill(name);
