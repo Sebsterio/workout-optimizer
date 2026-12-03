@@ -78,8 +78,11 @@ that hold only what you need to act on (findings with `path:line`), not file con
 - `node scripts/smoke.mjs`: API smoke test against a running server (`BASE_URL`, default :5000). It writes to the dev
   DB and cleans up after itself.
 - Client lint: `npm run lint --prefix client` runs ESLint, then stylelint (both clean after M1). Its exit code reflects
-  only stylelint (the script joins them with `&`), so read the ESLint output too. `npm run client-test` fails to run
-  until M2 (#45).
+  only stylelint (the script joins them with `&`), so read the ESLint output too.
+- Tests (Vitest, no `.env` needed): `npm test` runs both projects; `npm run test:api` runs the API tests in `test/api/`
+  against an in-memory MongoDB (pinned in `package.json` `config`; the first run downloads it, about 600 MB on Windows,
+  to `~/.cache/mongodb-binaries`); `npm run client-test` runs the client unit tests in `client/test/unit/`. All three go
+  through `scripts/vitest.mjs`, which avoids a Windows drive-letter case bug. Expected-fail tests use `it.fails("#<n>: …")`.
 - Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` is optional.
 
 ## Environment
