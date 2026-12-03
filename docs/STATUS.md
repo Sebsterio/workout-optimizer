@@ -3,28 +3,29 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M1 in progress (started 2026-12-03). PR 1 (#50) is merged; PR 2 (#52) and the #51 fix (#53) are
-  open.
-- **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass. `npm run dev` and
-  production mode run, and `node scripts/smoke.mjs` passes against both. There are no automated tests yet.
+- **Milestone:** M1's done checks all pass (2026-12-03; see the log). What's left: the user runs
+  `/doctor prompt-audit`, and this close-out PR merges. M2 is next after that.
+- **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
+  (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
+  lint (ESLint and stylelint) is clean. `npm run client-test` fails to run: Jest 27 can't parse axios 1.x's ESM entry
+  (#45, M2). There are no working automated tests.
+- **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
+  1 critical) and 79 in the client (14 low, 18 moderate, 42 high, 5 critical). `npm outdated` lists 12 root packages
+  (7 a major version behind) and 25 client packages (18 a major behind).
 - **Repo:**
   - Public on GitHub, MIT license. Default branch is `main` (renamed from `master`).
   - Tags on the remote: `archive/theme-js-2024` (520de02), `archive/glass-ui-2024` (b87cd1e), `legacy-2020` (98af34e).
 - **Secrets:** no live credentials in history. The old `config/default.json` in commit 951ac44 was treated as exposed;
   `JWT_SECRET` is rotated and the old database deleted or re-passworded
   ([ADR 0012](decisions/0012-repo-housekeeping-and-secrets.md)).
-- **Local environment:** the root `.env` holds `MONGO_URI` and `JWT_SECRET`; `client/.env` holds `ESLINT_USE_FLAT_CONFIG`.
-  Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
+- **Local environment:** the root `.env` holds `MONGO_URI` and `JWT_SECRET`; `client/.env` holds `ESLINT_USE_FLAT_CONFIG`,
+  which nothing needs. Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
   the default `test` database.
 
 ## Next step
-M1 in 3 PRs ([milestone](https://github.com/Sebsterio/workout-optimizer/milestone/2),
-[ROADMAP.md](ROADMAP.md#m1-install-build-and-run-locally-no-optional-upgrades)):
-- PR 1 (#50, merged): Node pin, install, client build, `install-build` CI job (#16, #17, #21).
-- PR 2 (#52): make `npm run dev` and production mode work (Mongoose bump, jwa), add `scripts/smoke.mjs`, and do the
-  manual browser check (#18, #19).
-- #53 (fixes #51): publishing a program crashed the client, which blocked the publish/browse check.
-- PR 3, next: README Getting started, `npm audit` / `npm outdated` counts, M1 close-out (#20).
+1. The user runs `/doctor prompt-audit` (a built-in only the user can run) to finish M1.
+2. M2: characterization tests ([ROADMAP.md](ROADMAP.md#m2-characterization-tests-outline)). Detail the milestone
+   when it starts. Start only when the user says so.
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
@@ -108,3 +109,29 @@ must be fixed before any public deploy.
     `/api/programs/public` returned 200. One public program, "M1 check program" by Guest, stays in the dev DB.
   - Production mode (`$env:NODE_ENV='production'; npm start` in PowerShell): `/` and the SPA route `/programs/public`
     serve the built `index.html`, and `/api/programs/public` returns 200.
+- 2026-12-03: M1 close-out (PR 3). The user merged #50, #52 and #53.
+  - Reviewer agent (Opus) on #52 and #53: approved both. Follow-ups:
+    - Mongoose 6 behaviour change: updates now drop `undefined` keys instead of setting them to `null`. So
+      `/api/program/update` and `PUT /api/programs-list` without a field leave it unchanged instead of clearing it.
+      Recorded for M2's characterization tests.
+    - The Mongoose 6 lockfile also brings in mongodb 4's optional `@aws-sdk/credential-providers` (about 23
+      `@aws-sdk`/`@smithy` packages) and moves `@types/node` from 20 to 26. Harmless; left as is.
+    - `scripts/smoke.mjs` left its test user behind if register passed and login then failed. Cleanup now falls back
+      to the register token and always tries to delete the log. Checked with a forced wrong-password login: the user
+      was deleted, exit 1.
+    - New bug #54 (M4): `/edit-program` crashes when no program is selected. The other findings were already tracked
+      (#32–#34, #38, #40).
+  - #45 moved to M2, with a comment: Jest 27 can't parse axios 1.x's ESM entry.
+  - README: Windows-first Getting started (#20).
+  - Prompt audit: the CLAUDE.md Commands section is verified, no longer "expected broken". It adds the smoke script
+    and nodemon/Windows notes, and makes `client/.env` optional. ADR 0008 gets a dated note on Mongoose 6. No stale
+    instructions in `.claude/`. `/doctor prompt-audit` is pending (the user runs it).
+  - M1 done checks, all pass:
+    - Clean clone of `main` (6002723) from GitHub on Node 26.14: `npm ci; npm ci --prefix client;
+      npm run client-build` → 0 / 0 / 0.
+    - `npm run dev`: `GET /api/programs/public` → 200, and the tracker renders at :3000.
+    - `node scripts/smoke.mjs` → exit 0.
+    - Production mode serves the built client at :5000.
+    - `install-build` is green in CI on #50, #52, #53 and `main`.
+    - Every forced change is in this log: the Sass variable, Mongoose 6 with its connect options, jwa, and the #51
+      fix.

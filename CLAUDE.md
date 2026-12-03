@@ -69,11 +69,16 @@ of about 40 lines, not file contents.
   - `src/style/`: SCSS.
 - Docs: `docs/` holds product, roadmap, status and decisions.
 
-## Commands (expected broken until M1; verify before relying on them)
-- `npm run dev`: API on :5000 and the client dev server on :3000, which proxies to the API.
+## Commands (verified in M1 on Node 26; see README "Getting started")
+- Install: `npm ci; npm ci --prefix client`.
+- `npm run dev`: API on :5000 and the client dev server on :3000, which proxies to the API. nodemon also restarts on
+  edits under `scripts/`. When stopped from a background task on Windows, the node children can keep :3000/:5000;
+  end them by PID.
 - `npm run client-build`, then production mode in PowerShell: `$env:NODE_ENV='production'; npm start`.
-- `npm run client-test`; client lint: `npm run lint --prefix client`.
-- Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` needs `ESLINT_USE_FLAT_CONFIG`.
+- `node scripts/smoke.mjs`: API smoke test against a running server (`BASE_URL`, default :5000). It writes to the dev
+  DB and cleans up after itself.
+- Client lint: `npm run lint --prefix client` (clean). `npm run client-test` fails to run until M2 (#45).
+- Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` is optional.
 
 ## Environment
 Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
