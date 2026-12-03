@@ -41,8 +41,7 @@
 .nav-link {
 	flex: 1 1 100%;
 	text-decoration: none;
-	// color: $color-text;
-	color: $color--base--ink;
+	color: $color-text;
 	@include flex-bar;
 	padding: $spacing-xs $spacing-xxs;
 
