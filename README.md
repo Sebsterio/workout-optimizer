@@ -60,6 +60,24 @@ The API then serves the built client from `client/build` at http://localhost:500
 `Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
 mode.
 
+## Testing
+The tests pin today's behaviour, known bugs included, so later migrations can be checked against it (M2). None of them
+needs `.env` or the dev database.
+
+```powershell
+npm test                 # API tests (test/api) and client unit tests (client/test/unit), with Vitest
+npm run test:api         # API tests only
+npm run client-test      # client unit tests only
+npm run client-build     # then the end-to-end tests:
+npm run test:e2e         # Playwright, Chromium, against the production build on :5055
+```
+
+- The API and end-to-end tests run against an in-memory MongoDB (mongodb-memory-server, version pinned in
+  `package.json`). The first run downloads it once to `~/.cache/mongodb-binaries` (about 600 MB on Windows).
+- Before the first end-to-end run, install the browser: `npx playwright install --only-shell chromium`.
+- Tests named `#<issue>: …` and marked `it.fails` or `test.fail()` are **expected to fail**: they describe the fix for an
+  open bug or security issue. When the fix lands they turn red, and the fix flips them.
+
 ## Project docs
 - [docs/PRODUCT.md](docs/PRODUCT.md): what the product is for
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones

@@ -83,6 +83,9 @@ that hold only what you need to act on (findings with `path:line`), not file con
   against an in-memory MongoDB (pinned in `package.json` `config`; the first run downloads it, about 600 MB on Windows,
   to `~/.cache/mongodb-binaries`); `npm run client-test` runs the client unit tests in `client/test/unit/`. All three go
   through `scripts/vitest.mjs`, which avoids a Windows drive-letter case bug. Expected-fail tests use `it.fails("#<n>: …")`.
+- End-to-end: `npm run client-build`, then `npm run test:e2e` (Playwright, Chromium; first run `npx playwright install
+  --only-shell chromium`). It starts its own server on :5055 with an in-memory MongoDB, no `.env`. Selectors live only
+  in `test/e2e/pages/`; expected-fail tests use `test.fail()` with an `issue` annotation.
 - Root `.env` needs `MONGO_URI` and `JWT_SECRET` (optional: `PORT`, `NODE_ENV`). `client/.env` is optional.
 
 ## Environment
