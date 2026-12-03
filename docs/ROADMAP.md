@@ -35,26 +35,98 @@ The detailed plans are in [ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md), and what hap
   ([plan](ROADMAP-ARCHIVE.md#m1-install-build-and-run-locally-no-optional-upgrades)).
 - **M2: Characterization tests**, closed 2026-12-03 ([plan](ROADMAP-ARCHIVE.md#m2-characterization-tests)).
 
-## M3: Stack decisions, made together (outline)
-One ADR for each of these:
-- TypeScript and the monorepo layout, with schemas shared between client and server
-- Vite
-- React 19
-- the router
-- state and data fetching
-- the sync strategy
-- the database and its free host
-- the server framework
-- auth
-- the styling-token contract
-- the test stack
-- PWA tooling
+## M3: Stack decisions, made together
+Choose the stack for the migration: one ADR for each of 12 choices, decided with the user, then split M4 into ordered
+issues. Governed by [ADR 0008](decisions/0008-evolve-in-place-typescript.md): a replacement must cite evidence from M2
+or a spike. Epic: #27.
 
-Governed by [ADR 0008](decisions/0008-evolve-in-place-typescript.md).
+**Mode:** a single attended Opus session, deciding in 4 rounds.
+- Research runs in the background: three `general-purpose` agents on Sonnet write briefs, and the scout (Haiku)
+  looks up versions.
+- Spike A (sync) is certain. Spike B (toolchain) runs only if the research flags a risk. Each runs in a throwaway
+  worktree.
+- The reviewer agent (Opus) checks the 12 ADRs for consistency before the M4 split.
 
-**Done when:** the user has accepted the ADRs and M4 is split into ordered issues.
+**Rules:**
+- Claude brings the research and one recommendation per ADR, and the user decides in chat.
+  - The ADRs are written as Accepted, in one docs PR per round.
+  - Claude merges each PR once it is green ([ADR 0011](decisions/0011-agent-autonomy.md)).
+- When the evidence is close, lean to mainstream, widely known tools on current versions (user decision, 2026-12-03).
+- Every replacement cites evidence: an M2 test or issue, a dated source, or a spike result. Keeping the current tool
+  needs only "nothing clears the bar".
+- ADRs follow the 0001–0015 format, are numbered 0016–0027 in round order, and stay short. Research evidence goes in
+  the ADRs, not in separate files.
+- These are folded into other ADRs, with no ADR of their own:
+  - the package manager, the validation library, and lint and format: the TypeScript ADR;
+  - the data model (entities that replace the JSON strings, ids, sync metadata, room for an entitlements field): the
+    database ADR;
+  - the API contract: the server framework ADR.
+- No app code changes in M3.
+  - Spikes run in worktrees at `C:/…` paths and are never pushed.
+  - Each spike's packages are listed for the user's approval before it starts.
+- If the database ADR changes the test or dev database, ADR 0014 is marked superseded. ADR 0009 gets a dated note if
+  the database host constrains the region.
+- After each round, STATUS records the current round.
 
-**Mode:** one Opus session for the judgment calls, with Sonnet research subagents and 1–2 spikes in throwaway worktrees.
+1. Detail this milestone and mirror it as GitHub issues (#73–#79).
+2. Research (in the background during round 1). Each brief is at most 700 words, with options tables, risks and
+   dated sources:
+   - R1: sync, client storage, the database and its host, the test database, data access.
+   - R2: the server framework, validation and the API contract, auth, the TypeScript toolchain.
+   - R3: Vite, React 19 compatibility, the router, state, PWA, design tokens.
+   - The scout lists the npm version, date, licence and peer dependencies of every candidate.
+3. Round 1, foundations (#73), covering four ADRs:
+   - TypeScript and the monorepo layout with shared schemas;
+   - Vite;
+   - React 19;
+   - the test stack. It records that M2 chose Vitest for the client unit tests (#45). The user may also settle
+     STATUS's open test-writer flag here.
+4. Round 2, data (#74), informed by spike A (#75), covering three ADRs:
+   - the sync strategy;
+   - the database, its free host and the data model;
+   - state and data fetching.
+5. Round 3, server (#76), covering two ADRs:
+   - the server framework, with the API contract;
+   - auth.
+6. Round 4, client shape (#77), covering three ADRs:
+   - the router;
+   - PWA tooling;
+   - the styling-token contract.
+7. Split M4 (#78):
+   - The reviewer agent reads ADRs 0016–0027 and PRODUCT.md and reports conflicts, which Claude fixes.
+   - The user and Claude agree on the order. Each step gets one issue under the M4 milestone, with:
+     - its ADR, scope, "blocked by" and done condition;
+     - a suggested mode;
+     - the issues it closes and the expected-fail tests it flips.
+   - Every open M4 issue (#32–#38, #40–#44, #46, #54, #65, #66) is mapped to a step, or marked superseded by one.
+   - Epic #28 gets the ordered checklist, and the M4 outline below links to it.
+8. Close-out (#79):
+   - Update the ADR index, PRODUCT.md (if intent changed), STATUS and LOG.
+   - Move this section to the archive.
+   - The user runs the prompt audit.
+
+**Spike A, sync (#75):** Claude writes the spec, and a Sonnet subagent builds it in `C:/wo-spike-sync` against the
+leading database's in-memory engine. It runs Vitest scenarios with two headless clients:
+1. edits made offline on A, then a pull on B;
+2. A and B edit different fields on the same day;
+3. both edit the same field: one deterministic winner;
+4. a delete against an edit;
+5. a retried push is idempotent;
+6. clock skew between devices.
+
+It reports pass or fail for each scenario, the lines of code and the packages it added. If R1 finds a viable free sync
+engine, the same scenarios run against it, timeboxed.
+
+**Spike B, toolchain (only if R2 or R3 flags a risk):** in `C:/wo-spike-toolchain`:
+- the current client on Vite and React 19, run against the existing unit and e2e suites;
+- npm workspaces with one shared TS package, imported by both the client and the server.
+
+**Done when:**
+- ADRs 0016–0027 are Accepted and listed in the ADR index, and each replacement cites its evidence.
+- `ci-pass` is green on every M3 PR.
+- The M4 milestone holds the ordered step issues, every open M4 bug and security issue is mapped to one, and epic
+  #28 has the checklist.
+- No spike worktree or branch is left, locally or on the remote.
 
 ## M4: Migration (outline)
 Follow the M3 ADRs, in small PRs, keeping M2's tests green at every step. Scope:
