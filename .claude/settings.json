@@ -8,31 +8,69 @@
 			"Bash(git show:*)",
 			"Bash(git branch:*)",
 			"Bash(git ls-remote:*)",
+			"Bash(git ls-files:*)",
 			"Bash(git rev-parse:*)",
+			"Bash(git add:*)",
+			"Bash(git commit:*)",
+			"Bash(git push:*)",
+			"Bash(git switch:*)",
+			"Bash(git checkout:*)",
+			"Bash(git merge:*)",
+			"Bash(git fetch:*)",
+			"Bash(git pull:*)",
+			"Bash(git stash:*)",
+			"Bash(git mv:*)",
+			"Bash(git rm:*)",
+			"Bash(git restore:*)",
+			"Bash(git worktree:*)",
 			"Bash(gh pr view:*)",
 			"Bash(gh pr checks:*)",
 			"Bash(gh pr list:*)",
+			"Bash(gh pr diff:*)",
+			"Bash(gh pr create:*)",
+			"Bash(gh pr edit:*)",
+			"Bash(gh pr comment:*)",
+			"Bash(gh pr merge:*)",
 			"Bash(gh run view:*)",
 			"Bash(gh run list:*)",
+			"Bash(gh run watch:*)",
+			"Bash(gh run rerun:*)",
 			"Bash(gh issue view:*)",
 			"Bash(gh issue list:*)",
-			"Bash(npm ci)",
-			"Bash(npm ci --prefix client)",
-			"Bash(npm run client-build)",
-			"Bash(npm run client-test:*)",
-			"Bash(npm run lint --prefix client:*)",
-			"Bash(npm test)",
-			"Bash(npm run test:api)",
-			"Bash(npm run test:e2e)",
-			"Bash(npx playwright install --only-shell chromium)"
+			"Bash(gh issue create:*)",
+			"Bash(gh issue comment:*)",
+			"Bash(gh issue edit:*)",
+			"Bash(gh issue close:*)",
+			"Bash(gh label list:*)",
+			"Bash(gh label create:*)",
+			"Bash(gh api:*)",
+			"Bash(npm ci:*)",
+			"Bash(npm install:*)",
+			"Bash(npm run:*)",
+			"Bash(npm test:*)",
+			"Bash(npm ls:*)",
+			"Bash(npm view:*)",
+			"Bash(npm outdated:*)",
+			"Bash(npm audit:*)",
+			"Bash(npx playwright:*)",
+			"Bash(npx tsc:*)",
+			"Bash(npx eslint:*)",
+			"Bash(node scripts/:*)",
+			"Bash(node --test:*)"
 		],
 		"deny": [
 			"Bash(git push --force:*)",
 			"Bash(git push -f:*)",
 			"Bash(git push origin main:*)",
 			"Bash(git push origin master:*)",
+			"Bash(git push origin m4:*)",
 			"Read(./.env)",
-			"Read(./client/.env)"
+			"Read(./client/.env)",
+			"Read(./**/.env)",
+			"Read(./**/.env.local)",
+			"Read(./**/.env.development)",
+			"Read(./**/.env.production)",
+			"Read(./**/.env.test)"
 		]
 	},
 	"hooks": {
@@ -43,6 +81,21 @@
 					{
 						"type": "command",
 						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.mjs\""
+					},
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-merge.mjs\""
+					}
+				]
+			}
+		],
+		"SessionStart": [
+			{
+				"matcher": "compact|resume",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-pointer.mjs\""
 					}
 				]
 			}

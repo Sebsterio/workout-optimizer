@@ -6,7 +6,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M3 (stack decisions) is done, prompt audit included (#79). M4 is next.
+- **Milestone:** M3 (stack decisions) is done, prompt audit included (#79). M4 is next; its unattended-run setup is in review.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -47,9 +47,15 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   which nothing needs. Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
+- **M4 run setup** ([ADR 0028](decisions/0028-m4-integration-branch.md)), in review:
+  - guard hooks for merges, pushes and guardrail edits, with tests;
+  - the `m4-run` runbook skill;
+  - CI: lint, typecheck, test-guard and hooks jobs;
+  - "Plan review additions" on #87–#98, from a fresh-context review of the plan.
+
 ## Next step
-- M4 starts with step 1 (#87): detail M4 in the ROADMAP when it starts, then work through the steps in order. The M3
-  audits left two follow-ups for M4 steps 1 and 2, noted on #87 and #88.
+- The user merges the setup PRs and creates the `m4` ruleset. Claude then creates `m4`, installs the user-level hooks
+  and checks them live. After that, the user launches session A (steps 1–6) with the command from the setup PR.
 - Waiting on the user: deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)

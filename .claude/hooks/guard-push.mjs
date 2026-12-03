@@ -1,32 +1,13 @@
 #!/usr/bin/env node
-// PreToolUse hook (Bash and PowerShell): blocks pushes to main/master and force-pushes before they reach the network.
-// Exit 2 blocks the call and shows stderr to Claude. Any parse failure allows the call (the ruleset is the backstop).
+// PreToolUse hook (Bash and PowerShell): blocks pushes to main/master/m4 and force-pushes before they reach the network.
+// `m4` is the M4 integration branch (ADR 0028): it changes only through merged PRs.
+// Commands nested in another shell (bash -c, cmd /c, Start-Process) are checked too (lib.mjs segments).
+// Exit 2 blocks the call and shows stderr to Claude. Any parse failure allows the call (the rulesets are the backstop).
 import { execFileSync } from "node:child_process";
+import { inScope, readStdin, segments } from "./lib.mjs";
 
-const PROTECTED = new Set(["main", "master"]);
+const PROTECTED = new Set(["main", "master", "m4"]);
 const OPTS_WITH_VALUE = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
-
-function readStdin() {
-	return new Promise((resolve) => {
-		let data = "";
-		process.stdin.setEncoding("utf8");
-		process.stdin.on("data", (c) => (data += c));
-		process.stdin.on("end", () => resolve(data));
-	});
-}
-
-// Split on shell separators, then tokenize with simple quote handling.
-function segments(command) {
-	return command.split(/&&|\|\||[;|\n]/).map(tokenize).filter((t) => t.length);
-}
-
-function tokenize(s) {
-	const out = [];
-	const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
-	let m;
-	while ((m = re.exec(s))) out.push(m[1] ?? m[2] ?? m[3]);
-	return out;
-}
 
 function currentBranch(cwd) {
 	try {
@@ -81,7 +62,7 @@ async function main() {
 		process.exit(0);
 	}
 	const command = input?.tool_input?.command;
-	if (typeof command !== "string" || !/\bpush\b/.test(command)) process.exit(0);
+	if (typeof command !== "string" || !/\bpush\b/.test(command) || !inScope(input.cwd || process.cwd(), command)) process.exit(0);
 
 	const branch = currentBranch(input.cwd || process.cwd());
 	for (const tokens of segments(command)) {

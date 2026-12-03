@@ -386,3 +386,32 @@ when the history of a past change matters.
     `/etc/os-release` instead.
   - Docs-only PRs (`*.md`, `docs/**`) skip install-build, test and e2e, using a `git diff` step rather than a new
     action. `ci-pass` accepts a skip only for those three jobs and only when `changes` said docs-only.
+
+## M4 run setup
+- 2026-12-03: Set up M4 to run unattended ([ADR 0028](decisions/0028-m4-integration-branch.md)). Decided with the user:
+  - an integration branch `m4`, into which Claude merges step PRs;
+  - small design calls settled now, with one planned stop at step 7;
+  - steps run sequentially;
+  - the guard hooks also run from user-level settings.
+- A fresh-context review of the M4 plan (reviewer agent, Opus) found 14 gaps. Among them:
+  - step 1 breaks CI's installs;
+  - steps 6–8 rewrite M2 assertions with no rule for it;
+  - e2e has no replica set for transactions;
+  - nothing owns `scripts/smoke.mjs` after the auth change;
+  - `/client/dist/` isn't in `.gitignore`.
+
+  Each finding is now a "Plan review additions" section on #87–#98, and CI gained lint, typecheck, test-guard and
+  hooks jobs.
+- Facts checked in the Claude Code docs, which shaped the setup:
+  - Auto mode works on Max and on native Windows, but it pauses for a human after 3 blocks in a row or 20 in all, so
+    the allowlist was widened.
+  - Auto mode reads `autoMode` only from user settings, and `defaultMode` can't be set in project settings.
+  - Native Windows has no Bash sandbox.
+  - Claude Approvals needs a Team or Enterprise plan.
+  - Fable can bill to usage credits.
+- **Surprise:** `autoContinueAtUsageLimit` (on by default) stops after 3 continuations and doesn't wait for a weekly
+  reset. What lets a run wait through any limit is `CLAUDE_CODE_RETRY_WATCHDOG=1`: with it, a request waits for the
+  session or weekly limit to reset (`CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS` has no cap by default), and
+  `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` sets how often it checks (docs: errors, "Tune retry behavior").
+  A doc summary had first given only the `MAX_USAGE_LIMIT_WAIT_MS` name, so the plan omitted the watchdog switch that
+  variable depends on.
