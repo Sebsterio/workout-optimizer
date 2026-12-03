@@ -24,7 +24,7 @@
 		"config": "^3.0.1",
 		"cors": "^2.8.5",
 		"dotenv": "^8.2.0",
-		"express": "^4.16.3",
+		"express": "^4.22.3",
 		"jsonwebtoken": "^9.0.2",
 		"mongoose": "^5.9.19"
 	},
