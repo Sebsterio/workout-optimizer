@@ -3,12 +3,19 @@
 Last updated: 2026-12-03
 
 ## Current state
-- **Milestone:** M1 done (2026-12-03). M2 started (2026-12-03); its plan is in
-  [ROADMAP.md](ROADMAP.md#m2-characterization-tests).
+- **Milestone:** M2 done (2026-12-03), pending the user's `/doctor prompt-audit`. M3 (stack decisions) is next.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
-  lint (ESLint and stylelint) is clean. `npm run client-test` fails to run: Jest 27 can't parse axios 1.x's ESM entry
-  (#45, M2). There are no working automated tests.
+  lint (ESLint and stylelint) is clean.
+- **Tests** (characterization, M2; commands in the README "Testing" section):
+  - Vitest, `npm test`:
+    - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 7.0.48;
+    - client unit tests, `client/test/unit`.
+  - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks.
+  - Expected-fail tests (Vitest `it.fails`, Playwright `test.fail()`) name and link every open bug and security
+    issue: #32–#44, #54, #65, #66.
+  - CI runs `test` and `e2e` under `ci-pass`, about 1.5–2 minutes in all, with the MongoDB and browser binaries
+    cached.
 - **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
   1 critical) and 79 in the client (14 low, 18 moderate, 42 high, 5 critical). `npm outdated` lists 12 root packages
   (7 a major version behind) and 25 client packages (18 a major behind).
@@ -23,7 +30,9 @@ Last updated: 2026-12-03
   the default `test` database.
 
 ## Next step
-M2 step 2 (#26): split building the app from connecting and listening, then the test harness and API tests (#22).
+M3: stack decisions ([ROADMAP.md](ROADMAP.md#m3-stack-decisions-made-together-outline)). Detail the milestone when it
+starts, and start only when the user says so. The test-stack ADR should record that M2 already chose Vitest for the
+client unit tests (#45).
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
@@ -165,3 +174,57 @@ must be fixed before any public deploy.
   - Package versions: `vitest` 5.1.2, `supertest` 7.3.2, `mongodb-memory-server` 11.4.0, `@playwright/test` 1.65.2.
     CI took 38 s on `main` before M2.
   - Issues: rewrote #22–#26 and #45 with each step's details and "Done when"; created #57 (close-out).
+- 2026-12-03: M2 work, all in one session.
+  - **PRs merged by the user:**
+    - #59 split building the app from connecting and listening (#26, the only production change).
+    - #60 Vitest harness and API tests (#22, #45).
+    - #62 review fixes that landed after #60 merged.
+    - #63 Playwright end-to-end tests (#23).
+    - #64 CI time limits.
+  - **PRs merged by Claude** (docs or tests only, green, ADR 0011): #58 plan, #61 client unit tests (#24), #67
+    expected-fail tests for #65 and #66.
+  - **Reviews:**
+    - The reviewer agent (Opus) checked #59, #60 and #63. It approved #59 and #60, and asked for changes on #63; all
+      findings were applied.
+    - Notable fixes:
+      - the route listing moved into the one helper that knows Express (#62);
+      - the cache keys name the runner image (`ubuntu-latest` is now ubuntu-26.04);
+      - one e2e assertion re-checked the first response instead of the second;
+      - the end-to-end server is no longer reused across worktrees.
+  - **Forced changes and surprises** (none in app source beyond #59):
+    - **Windows drive-letter case.** With a lowercase cwd (`c:\…`, as in VS Code's terminal), Vitest loaded its runner
+      from `c:\` while Vite resolved the tests' `vitest` import to `C:\`. Every API test then failed with
+      `TypeError: Cannot read properties of undefined (reading 'config')`. Fixed with `scripts/vitest.mjs`, which starts
+      Vitest from the realpath. Claude Code's automatic worktree isolation failed on the same mismatch, so worktrees
+      were created by hand at `C:/…`.
+    - **mongodb-memory-server defaults.** It defaults to MongoDB 8.2.6, so 7.0.48 is pinned in `package.json`
+      `config`, and the postinstall download is off. The Windows binary is 607 MB, the Linux one 83 MB.
+    - **Disk full.** The end-to-end launcher leaked about 260 MB per run: on Windows, Playwright force-kills its web
+      server, so `stop()` never ran. 28 temp databases (6.9 GB) filled drive C:. With the user's approval Claude
+      deleted them; the launcher now reuses one folder per checkout and port and empties it at start.
+    - **CI stall.** The first `e2e` run on `main` (47162271047) stalled for more than 10 minutes in
+      `playwright install --with-deps`. The same step took under a minute on the PRs. #64 adds time limits to every
+      job and splits the download from the apt install.
+    - **Denied actions:** an edit to `.claude/settings.json` (allow rules for the test commands) and `gh run cancel`.
+      Neither was worked around; the allow rules are left for the user.
+    - **The push guard** blocked a bare `git push` run from a worktree, because the main checkout was on `main`.
+      Pushing with an explicit branch name works.
+  - **Findings pinned in tests:**
+    - #35's "update writes any client field" doesn't reproduce; the id-collision half does. Comment on #35.
+    - #41's expected-fail assumes the fix stores `PTs`; delete it if the fix removes the read instead. Comment on #41.
+    - #42 happens only for programs made offline. The standard program is a public template and is never uploaded.
+    - After registering, the app lands on the tracker; "Welcome" is on the Account page.
+    - "Use offline" chosen on `/account` leaves you on the Account page.
+    - Saving your own public program adds a second private row with the same name. Its intended behaviour is
+      undecided (M6, public library).
+  - **New bugs:** #65 (log and programs-list create accept duplicates per user) and #66 (input labels not linked to
+    their controls). Both are M4, with expected-fail tests from #67.
+  - **Execution mode:**
+    - Single session.
+    - Subagents:
+      - Sonnet: explorer 73k; test-writers 50k (API), 41k (unit) and 93k (e2e).
+      - Opus reviewer: 22k, 77k and 61k.
+    - Two subagents at most ran in parallel, in hand-made worktrees.
+    - `/loop` watched #63's CI for 4 ticks with no fix iterations. A background `gh pr checks --watch` would have done
+      as well; `/loop` only pays off when CI needs several fix-and-push rounds.
+  - **M2 done checks:** _filled in after #64's run on `main` (see the close-out PR)._
