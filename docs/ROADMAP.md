@@ -4,7 +4,8 @@ Every milestone has a verifiable done condition and a suggested execution mode. 
 milestones are outlines, to be detailed when each one starts. Track progress in [STATUS.md](STATUS.md).
 
 **Every milestone's done condition also includes:**
-- `/doctor prompt-audit` has been run.
+- `/doctor prompt-audit` has been run (by the user; Claude can't invoke built-in commands) and Claude has audited the
+  instructions.
 - Stale or conflicting instructions are pruned from CLAUDE.md files, `.claude/rules`, skills and agents.
 - docs/STATUS.md is updated.
 
@@ -36,7 +37,8 @@ and use Opus only for judgment.
    - The user rotates `JWT_SECRET` by hand.
    - The old Atlas cluster is deleted, or its password rotated, and a new free dev database is created (needed for M1).
    - Enable GitHub secret scanning and push protection.
-   - Add a gitleaks CI job that scans the full history. Allowlist the known hit in 951ac44, with a note.
+   - Add a gitleaks CI job that scans the full history. (The 2020 file in 951ac44 matched no gitleaks rule, so no
+     allowlist was needed.)
    - Add `.env.example` files listing variable names only, tighten `.gitignore`, and remove the email address from
      `client/package.json`.
 4. CI skeleton: add `.github/workflows/ci.yml` with a gitleaks job and an aggregate `ci-pass` job. `ci-pass` is the
@@ -74,8 +76,8 @@ Low to medium token cost.
 **Rule:** change only what blocks install, build or run. Each forced change gets a line in the STATUS log with the
 error that forced it. No refactors, no security fixes (those are M4 and M6), and no Heroku cleanup.
 
-1. Check whether the old `MONGO_URI` still connects, without writing anything. If it doesn't, use the new dev database
-   from M0 ([ADR 0014](decisions/0014-local-dev-database.md)).
+1. Check that `MONGO_URI` points at the dev database created in M0 (#13) and connects, without writing anything
+   ([ADR 0014](decisions/0014-local-dev-database.md)). The old 2020 cluster was deleted or re-passworded.
 2. Pin Node 26 (`.nvmrc` and `engines`), then run `npm ci` and `npm ci --prefix client`. Likely blockers, to confirm
    rather than fix in advance:
    - Mongoose 5 and the mongodb 3.x driver on Node 23 or later, which removed the `util.is*` APIs. The fix would be

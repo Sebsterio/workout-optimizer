@@ -100,8 +100,7 @@ Salvage pointers (inspect at the theme milestone; reuse ideas, don't copy design
   - `client/src/theme/theme-context.jsx` and `client/src/static/schemes.js`;
   - the token SCSS: `client/src/style/root.scss`, `client/src/style/library/_vars.scss` and `_utils.scss`.
 - `archive/glass-ui-2024` (commit b87cd1e): `client/src/style/theme/ui-glass.scss`.
-- On master today: `client/src/components/picker/*`, a generic swatch picker.
-- Until M0 creates the tags, these commits live on the branches `refactor-design-system` and `temp/styles`.
+- On `main` today: `client/src/components/picker/*`, a generic swatch picker.
 
 ## Lessons from the prototype
 - The Redux structure was reorganised about five times. Settle the structure in M3, before migrating.
