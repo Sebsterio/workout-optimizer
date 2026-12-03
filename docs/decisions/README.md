@@ -28,3 +28,5 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0020](0020-sync-per-record.md) | Sync: our own per-record sync | Accepted |
 | [0021](0021-database-mongodb.md) | Database: stay on MongoDB, with a structured data model | Accepted |
 | [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted |
+| [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted |
+| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted |

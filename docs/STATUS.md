@@ -11,11 +11,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   - Round 1 (#73): ADRs 0016–0019 are accepted, and spike B is done.
   - Round 2 (#74): ADRs 0020–0022 are accepted, and spike A (#75) is done. MongoDB stays (the user's call; Claude
     had recommended Postgres).
-  - Round 3 (#76) was decided in chat; ADRs 0023–0024 are being written. The decisions:
-    - Express 5;
-    - a shared Zod API contract;
-    - Better Auth with cookie sessions;
-    - password reset by email in v1.
+  - Round 3 (#76): ADRs 0023–0024 are accepted. Password reset by email is in v1, with the email provider account
+    created by the user in M5 or M6.
   - Round 4 (#77) is next.
 - **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
   (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client

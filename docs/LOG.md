@@ -310,3 +310,9 @@ when the history of a past change matters.
   - a shared Zod API contract, with no RPC library;
   - Better Auth with cookie sessions;
   - password reset by email in v1, with the email provider account created by the user in M5 or M6.
+- 2026-12-03: Round 3's ADRs 0023–0024 were written. Found while writing:
+  - Without email verification, sign-up can't hide that an email is already taken. ADR 0024 records sign-up as the
+    exception to PRODUCT.md's "never reveal which accounts exist", softened by rate limits. The close-out updates
+    PRODUCT.md.
+  - Two Better Auth claims rest on the research brief only, and M4 checks them: collection creation on MongoDB without
+    `migrate`, and rate-limit database storage on MongoDB.
