@@ -166,6 +166,30 @@ describe("Log out", () => {
 	});
 });
 
+describe("Log out, rejected changes", () => {
+	it("counts the changes the server refused among the unsent ones in the warning", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		// Settle the first sync (it clears the refused marks at the start), then mark one row as refused
+		await waitFor(async () => expect(await db.outbox.count()).toBe(0));
+		await db.outbox.put({
+			key: `program:${P1}`,
+			type: "program",
+			id: P1,
+			hlc: "0".repeat(15) + ":00001:" + "a".repeat(16),
+			rejected: true,
+		});
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+
+		await logOut();
+
+		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0][0]).toMatch(/^1 change hasn't been sent and will be lost/);
+		expect(await db.programs.get(P1)).toBeDefined();
+	});
+});
+
 describe("Delete account", () => {
 	const openDeleteForm = async () => {
 		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));

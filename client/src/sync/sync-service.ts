@@ -7,7 +7,15 @@
 // queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
 import { db, outboxKey } from "@/data/db.ts";
-import { getCursor, getMeta, getMode, nodeIn, setMeta, usePendingCount } from "@/data/meta.ts";
+import {
+	getCursor,
+	getMeta,
+	getMode,
+	nodeIn,
+	setMeta,
+	usePendingCount,
+	useRejectedCount,
+} from "@/data/meta.ts";
 import { SYNC_LIMITS, isNewer, mergeHlc, sync } from "@workout-optimizer/shared";
 import type { Change, ChangeRef, PulledChange, SyncResponse } from "@workout-optimizer/shared";
 import { useSyncExternalStore } from "react";
@@ -28,23 +36,15 @@ export interface SyncOptions {
 
 // --- Status for the UI ---------------------------------------------------------------------------------------------
 
-interface Snapshot {
-	status: SyncStatus;
-	/** Records set aside because the server refused them; they stay on the device (see `setAside`). */
-	rejected: number;
-}
-let snapshot: Snapshot = { status: "idle", rejected: 0 };
-const rejectedKeys = new Set<string>();
+let status: SyncStatus = "idle";
 const listeners = new Set<() => void>();
-function publish(next: Partial<Snapshot>) {
-	const merged = { ...snapshot, ...next };
-	if (merged.status === snapshot.status && merged.rejected === snapshot.rejected) return;
-	snapshot = merged; // a new object only on a change, as useSyncExternalStore needs
+function setStatus(next: SyncStatus) {
+	if (next === status) return;
+	status = next;
 	listeners.forEach((listener) => listener());
 }
-const setStatus = (status: SyncStatus) => publish({ status });
 
-export const getSyncStatus = (): SyncStatus => snapshot.status;
+export const getSyncStatus = (): SyncStatus => status;
 
 /** The status of the last run, the number of unsent changes and the number of records the server refused. */
 export function useSyncStatus() {
@@ -53,9 +53,14 @@ export function useSyncStatus() {
 			listeners.add(listener);
 			return () => void listeners.delete(listener);
 		},
-		() => snapshot
+		() => status
 	);
-	return { status: current.status, rejected: current.rejected, pending: usePendingCount() ?? 0 };
+	return {
+		status: current,
+		pending: usePendingCount() ?? 0,
+		/** Changes the server refused: kept on the device, counted in `pending`, not sent. */
+		rejected: useRejectedCount() ?? 0,
+	};
 }
 
 // --- Triggers ------------------------------------------------------------------------------------------------------
@@ -66,6 +71,8 @@ type Config = Required<Omit<SyncOptions, "onUnauthorized">> & Pick<SyncOptions, 
 class AccountChanged extends Error {}
 
 let config: Config | null = null;
+/** Resolves when the refused marks of the latest start are cleared; every run waits for it. */
+let ready: Promise<void> = Promise.resolve();
 /** Set by a 401: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
 let unauthorized = false;
 /** Set while the device's data is being cleared: no run starts (see `pauseSync`). */
@@ -83,6 +90,9 @@ export function startSync(options: SyncOptions): () => void {
 		...options,
 	};
 	config = started;
+	// Once per start every refused change gets another try (a fixed client or server); the server marks it again if it
+	// still refuses it.
+	ready = clearRejectedMarks().catch(() => undefined);
 	unauthorized = false;
 	const automatic = () => {
 		if (config === started && !unauthorized) void request();
@@ -122,8 +132,6 @@ export function syncNow(): Promise<void> {
 export async function pauseSync(): Promise<void> {
 	paused = true;
 	clearTimeout(debounceTimer);
-	rejectedKeys.clear();
-	publish({ rejected: 0 });
 	while (running || queued) await (queued ?? running)?.catch(() => undefined);
 }
 
@@ -151,6 +159,7 @@ function request(): Promise<void> {
 }
 
 async function runOnce() {
+	await ready;
 	const current = config;
 	const userId = current?.userId();
 	if (!current || !userId || (await getMode()) === "local") return;
@@ -159,6 +168,7 @@ async function runOnce() {
 	setStatus("syncing");
 	const run: Run = {
 		accountId: userId,
+		userId: current.userId,
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
 	};
 	try {
@@ -190,6 +200,7 @@ const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(v
 async function pendingChanges(): Promise<Change[]> {
 	const changes: Change[] = [];
 	for (const entry of await db.outbox.orderBy("key").toArray()) {
+		if (entry.rejected) continue; // refused by the server; tried again at the next start
 		const record = await db.recordTables[entry.type].get(entry.id);
 		if (!record) {
 			await db.outbox.delete(entry.key);
@@ -230,6 +241,8 @@ function batch(changes: Change[], cursor: number): Change[][] {
 /** What one run knows: the account it syncs for, and a fresh timeout for each request. */
 interface Run {
 	accountId: string;
+	/** Asked before every request: the session may have changed during the run. */
+	userId: () => string | null;
 	signal: () => AbortSignal;
 }
 
@@ -239,24 +252,36 @@ async function push(run: Run) {
 		await send(run, changesOfRequest);
 }
 
-/** The indexes of the changes a 400 names (`changes.3.data.name`), ignoring any outside this batch. */
+/**
+ * The indexes of the changes a validation failure names (`changes.3.data.name`), ignoring any outside this batch. Only
+ * a 400 with code `bad_request` counts; any other 400 (a proxy's, a different error) names nothing.
+ */
 function namedChanges(error: unknown, count: number): Set<number> {
 	const found = new Set<number>();
-	if (!isApiError(error)) return found;
-	for (const path of error.body?.error?.fields ?? []) {
-		const index = /(?:^|.)changes.(d+)(?:.|$)/.exec(path)?.[1];
+	if (!isApiError(error) || error.status !== 400 || error.body?.error?.code !== "bad_request")
+		return found;
+	for (const path of error.body.error.fields ?? []) {
+		const index = /(?:^|\.)changes\.(\d+)(?:\.|$)/.exec(path)?.[1];
 		if (index !== undefined && Number(index) < count) found.add(Number(index));
 	}
 	return found;
 }
 
+/** Stops the run when the account changed since it started (here, or in another tab). */
+async function assertAccount(run: Run) {
+	if (run.userId() !== run.accountId || (await getMeta("accountId")) !== run.accountId)
+		throw new AccountChanged();
+}
+
 /**
- * One push request. A 400 means the server refused something in it; one invalid record must not stop the others, so
- * the refused changes are set aside and the rest is sent again. Without a named change, the batch is sent one change
- * at a time to find the culprit.
+ * One push request. A 400 that names changes means the server refused those records: they are marked `rejected` (they
+ * stay on the device and unsent) and the rest of the batch is sent again, so one invalid record can't stop the others.
+ * Any other failure, including a 400 that names nothing, is treated like a network error: everything stays queued and
+ * the next trigger tries again.
  */
 async function send(run: Run, changes: Change[]): Promise<void> {
 	if (changes.length === 0) return;
+	await assertAccount(run);
 	try {
 		const response = await call(sync, {
 			body: { cursor: await getCursor(), changes },
@@ -265,39 +290,38 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 		// Accepted and ignored changes are both done. The response also carries the pull for this cursor.
 		await applyResponse(run, response, [...response.accepted, ...response.ignored]);
 	} catch (error) {
-		if (!(isApiError(error) && error.status === 400)) throw error;
 		const named = namedChanges(error, changes.length);
-		if (named.size > 0) {
-			await setAside(changes.filter((_, i) => named.has(i)));
-			return send(
-				run,
-				changes.filter((_, i) => !named.has(i))
-			);
-		}
-		if (changes.length === 1) return setAside(changes);
-		for (const change of changes) await send(run, [change]);
+		if (named.size === 0) throw error;
+		await markRejected(changes.filter((_, i) => named.has(i)));
+		return send(
+			run,
+			changes.filter((_, i) => !named.has(i))
+		);
 	}
 }
 
-/**
- * Takes refused changes out of the outbox (only while the entry still holds the refused stamp) and counts them. The
- * local records stay as they are; a later valid edit queues the record again and it is tried again.
- */
-async function setAside(changes: Change[]) {
+/** Marks refused changes in the outbox (only while the entry still holds the refused stamp). */
+async function markRejected(changes: Change[]) {
 	await db.transaction("rw", db.outbox, async () => {
 		for (const change of changes) {
 			const key = outboxKey(change.type, change.id);
-			if ((await db.outbox.get(key))?.hlc === change.hlc) await db.outbox.delete(key);
-			rejectedKeys.add(key);
+			const entry = await db.outbox.get(key);
+			if (entry?.hlc === change.hlc) await db.outbox.put({ ...entry, rejected: true });
 		}
 	});
-	publish({ rejected: rejectedKeys.size });
+}
+
+async function clearRejectedMarks() {
+	await db.outbox.toCollection().modify((entry) => {
+		if (entry.rejected) delete entry.rejected;
+	});
 }
 
 // --- Pull ----------------------------------------------------------------------------------------------------------
 
 async function pull(run: Run) {
 	for (;;) {
+		await assertAccount(run);
 		const response = await call(sync, {
 			body: { cursor: await getCursor(), changes: [] },
 			signal: run.signal(),
@@ -321,8 +345,6 @@ async function applyResponse(run: Run, response: SyncResponse, pushed: ChangeRef
 			// with a newer stamp, and that change hasn't been sent.
 			const key = outboxKey(type, id);
 			if ((await db.outbox.get(key))?.hlc === hlc) await db.outbox.delete(key);
-			// A record the server accepts again is no longer set aside
-			if (rejectedKeys.delete(key)) publish({ rejected: rejectedKeys.size });
 		}
 
 		const node = await nodeIn(db);

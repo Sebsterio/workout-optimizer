@@ -1,4 +1,5 @@
 // The Tracker page (route "/", the app's home once signed in or offline; main container: containers/tracker).
+import { db } from "@/data/db.ts";
 import { getLogEntry } from "@/data/log.ts";
 import { saveLogEntry } from "@/data/log.ts";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -162,6 +163,17 @@ describe("Tracker page", () => {
 		await waitFor(async () =>
 			expect((await getLogEntry(dayOffset(-1), "standard-arms"))?.params["arms-sets"]).toBe(5)
 		);
+	});
+});
+
+describe("Tracker sync indicator", () => {
+	it("says how many changes the server refused", async () => {
+		await startLocal();
+		await db.outbox.update("program:standard", { rejected: true });
+		await db.meta.delete("mode"); // an account device: the indicator isn't "Sync disabled"
+		await db.meta.put({ key: "mode", value: "account" });
+		await renderAt(Tracker, { url: "/" });
+		expect(await screen.findByAltText("1 change couldn't be sent")).toBeVisible();
 	});
 });
 

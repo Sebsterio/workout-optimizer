@@ -1,10 +1,11 @@
 // Routing: the route table (client/src/routes), the not-found view, the error boundary and the two guards.
+import { useAuth } from "@/contexts/auth";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Guarded, RequireAccount, RouteErrorBoundary } from "@/containers/guards";
+import { Guarded, RequireAccount, RequireStart, RouteErrorBoundary } from "@/containers/guards";
 
 import { getPath, renderApp, renderAt } from "./render.jsx";
 import { field, startAccount, startLocal, user, withProgram } from "./seed.js";
@@ -87,6 +88,36 @@ describe("Start guard", () => {
 	it("opens the app for a session, without a chosen mode (the session is enough)", async () => {
 		await renderApp("/programs/private", { user });
 		expect(await screen.findByRole("heading", { name: "Programs Page" })).toBeVisible();
+	});
+});
+
+describe("Start guard, signed-in start", () => {
+	it("never reports 'loaded, nobody signed in' while a signed-in start is going on (no flash of the signed-out screens)", async () => {
+		await startAccount();
+		const states = [];
+		const Probe = () => {
+			const { user, isLoading } = useAuth();
+			states.push({ user: user?.id ?? null, isLoading });
+			return null;
+		};
+		await renderAt(
+			() => (
+				<>
+					<Probe />
+					<Routes>
+						<Route element={<RequireStart />}>
+							<Route element={<RequireAccount />}>
+								<Route path="*" element={<p>Members only</p>} />
+							</Route>
+						</Route>
+					</Routes>
+				</>
+			),
+			{ url: "/secret", path: "*", user }
+		);
+		expect(await screen.findByText("Members only")).toBeVisible();
+		expect(states.some((state) => !state.isLoading && state.user === null)).toBe(false);
+		expect(screen.queryByText("Account required")).toBeNull();
 	});
 });
 

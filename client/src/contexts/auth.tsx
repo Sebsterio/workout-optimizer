@@ -112,16 +112,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			try {
 				const session = await authApi.getSession();
 				if (cancelled) return;
-				setIsLoading(false);
 				const mode = await getMode();
+				// Loading ends only once the session user is set (or there is none), so a signed-in start never shows the
+				// signed-out screens
 				if (!session) {
+					setIsLoading(false);
 					if (mode === "account") showAlert(SESSION_EXPIRED);
 				} else if (mode === "account" && (await getMeta("accountId")) === session.id) {
 					setSessionUser(session);
+					setIsLoading(false);
 					await syncNow();
-				} else if (!(await joinAccount(session, () => setSessionUser(session)))) {
+				} else if (
+					!(await joinAccount(session, () => {
+						setSessionUser(session);
+						setIsLoading(false);
+					}))
+				) {
 					// The session is someone else's and the device keeps the previous account's data
 					await abandon();
+					setIsLoading(false);
 				}
 			} catch {
 				if (!cancelled) setIsLoading(false);

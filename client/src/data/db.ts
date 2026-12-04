@@ -38,6 +38,11 @@ export interface OutboxEntry {
 	type: RecordType;
 	id: string;
 	hlc: Hlc;
+	/**
+	 * Set when the server refused this change (a 400 naming it). Push skips it, it still counts as unsent, and a new
+	 * write to the record replaces the row, which clears the mark. Cleared on every app start for one more try.
+	 */
+	rejected?: boolean;
 }
 
 /** What `meta` holds: the device's node id, the last stamp, the sync cursor, the mode and a one-time flag. */

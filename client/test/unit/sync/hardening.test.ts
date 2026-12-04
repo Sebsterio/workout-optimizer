@@ -65,64 +65,117 @@ async function insertBadEntry() {
 	return hlc;
 }
 
+/** A server that answers a validation failure (400 bad_request naming the changes) for entries with long notes. */
+function refuseLongNotes() {
+	const calls: number[] = [];
+	msw.use(
+		http.post("*/api/sync", async ({ request }) => {
+			const body = (await request.clone().json()) as { changes: { data?: { notes?: string } }[] };
+			calls.push(body.changes.length);
+			const bad = body.changes.flatMap((c, i) => ((c.data?.notes?.length ?? 0) > 1000 ? [i] : []));
+			if (bad.length > 0)
+				return HttpResponse.json(
+					{
+						error: {
+							code: "bad_request",
+							message: "Invalid",
+							fields: bad.map((i) => `body.changes.${i}.data.notes`),
+						},
+					},
+					{ status: 400 }
+				);
+			return fake.handle({ request });
+		})
+	);
+	return calls;
+}
+
+const bareBadRequest = () =>
+	HttpResponse.json({ error: { code: "bad_request", message: "Invalid" } }, { status: 400 });
+
 describe("one refused record doesn't stop the sync", () => {
-	it("a 400 that names no change: the valid program is pushed, the remote change arrives, the bad record is set aside and kept", async () => {
+	it("a 400 that names the change: only that change is marked, the rest is resent, the remote change arrives", async () => {
 		await saveProgram(ID_A, programData("Valid"));
 		await insertBadEntry();
 		fake.seed(programChange(ID_B, "Remote", remoteStamp(0, 1)));
+		const calls = refuseLongNotes();
 		const { result } = renderHook(() => useSyncStatus());
 		harness.start();
 		await syncNow();
 
-		expect(fake.records.has(`program:${ID_A}`)).toBe(true);
+		// First request with both changes (refused), then one with the valid program alone, then the pull
+		expect(calls.slice(0, 2)).toEqual([2, 1]);
+		expect(fake.pushes()).toHaveLength(1);
+		expect(fake.pushes()[0]!.changes.map((c) => c.id)).toEqual([ID_A]);
 		expect(fake.records.has(`logEntry:${DATE}:${FIELD_X}`)).toBe(false);
 		expect((await getProgram(ID_B))?.name).toBe("Remote");
-		expect(await db.outbox.count()).toBe(0);
-		expect(await db.logEntries.get(`${DATE}:${FIELD_X}`)).toBeDefined(); // kept locally
+		// The refused row stays in the outbox, marked, and the record stays
+		expect(await db.outbox.get(`logEntry:${DATE}:${FIELD_X}`)).toMatchObject({ rejected: true });
+		expect(await db.outbox.get(`program:${ID_A}`)).toBeUndefined();
+		expect(await countPending()).toBe(1); // still counted as unsent
+		expect(await db.logEntries.get(`${DATE}:${FIELD_X}`)).toBeDefined();
 		expect(getSyncStatus()).toBe("idle");
-		await waitFor(() => expect(result.current.rejected).toBe(1));
+		await waitFor(() => expect(result.current).toMatchObject({ pending: 1, rejected: 1 }));
 	});
 
-	it("a 400 that names the change (changes.<n>.data.notes): only that change is set aside, the rest of the batch is resent", async () => {
+	it("a bare 400 (no fields, or another code, a proxy's) keeps the whole outbox: status error, nothing marked", async () => {
 		await saveProgram(ID_A, programData("Valid"));
 		await insertBadEntry();
-		msw.use(
-			http.post("*/api/sync", async ({ request }) => {
-				const body = (await request.clone().json()) as { changes: { data?: { notes?: string } }[] };
-				const bad = body.changes.flatMap((c, i) =>
-					(c.data?.notes?.length ?? 0) > 1000 ? [i] : []
-				);
-				if (bad.length > 0)
-					return HttpResponse.json(
-						{
-							error: {
-								code: "bad_request",
-								message: "Invalid",
-								fields: bad.map((i) => `body.changes.${i}.data.notes`),
-							},
-						},
-						{ status: 400 }
-					);
-				return fake.handle({ request });
-			})
-		);
+		msw.use(http.post("*/api/sync", bareBadRequest));
 		harness.start();
 		await syncNow();
+		expect(getSyncStatus()).toBe("error");
+		expect(await countPending()).toBe(2);
+		expect(await db.outbox.filter((e) => e.rejected === true).count()).toBe(0);
 
-		expect(fake.pushes()).toHaveLength(1); // one request with the valid program (the bad one never reached the fake)
-		expect(fake.pushes()[0]!.changes.map((c) => c.id)).toEqual([ID_A]);
-		expect(await db.outbox.count()).toBe(0);
-		expect(getSyncStatus()).toBe("idle");
+		msw.use(http.post("*/api/sync", () => HttpResponse.text("Bad Request", { status: 400 })));
+		await syncNow();
+		expect(getSyncStatus()).toBe("error");
+		expect(await db.outbox.filter((e) => e.rejected === true).count()).toBe(0);
 	});
 
-	it("a later valid edit of the set-aside record queues it again", async () => {
+	it("the mark is stored: a later run skips the row, and a new service instance tries it once more", async () => {
 		await insertBadEntry();
+		const calls = refuseLongNotes();
+		const pushes = () => calls.filter((count) => count > 0);
 		harness.start();
 		await syncNow();
+		expect(pushes()).toEqual([1]);
+		expect((await db.outbox.get(`logEntry:${DATE}:${FIELD_X}`))?.rejected).toBe(true);
+		await syncNow();
+		expect(pushes()).toEqual([1]); // skipped: only the pull ran, not another push
+
+		// A restart (a new service instance) clears the mark and tries again; refused again, marked again
+		harness.start();
+		await syncNow();
+		expect(pushes()).toEqual([1, 1]);
+		expect((await db.outbox.get(`logEntry:${DATE}:${FIELD_X}`))?.rejected).toBe(true);
+	});
+
+	it("after a restart a row the server now accepts is sent", async () => {
+		await insertBadEntry();
+		refuseLongNotes();
+		harness.start();
+		await syncNow();
+		expect((await db.outbox.get(`logEntry:${DATE}:${FIELD_X}`))?.rejected).toBe(true);
+
+		// A fixed client: the record is valid now, and the server accepts it
+		await db.logEntries.update(`${DATE}:${FIELD_X}`, { data: logData(DATE, FIELD_X) });
+		msw.use(http.post("*/api/sync", fake.handle));
+		harness.start();
+		await syncNow();
+		expect(fake.records.has(`logEntry:${DATE}:${FIELD_X}`)).toBe(true);
 		expect(await countPending()).toBe(0);
+	});
+
+	it("a later valid edit of the marked record replaces the row with a normal one and is sent", async () => {
+		await insertBadEntry();
+		refuseLongNotes();
+		harness.start();
+		await syncNow();
 		const { saveLogEntry } = await import("@/data/log.ts");
 		await saveLogEntry(DATE, FIELD_X, logData(DATE, FIELD_X));
-		expect(await countPending()).toBe(1);
+		expect((await db.outbox.get(`logEntry:${DATE}:${FIELD_X}`))?.rejected).toBeUndefined();
 		await syncNow();
 		expect(fake.records.has(`logEntry:${DATE}:${FIELD_X}`)).toBe(true);
 	});
@@ -156,6 +209,22 @@ describe("only the account the device holds is synced", () => {
 		expect(await getCursor()).toBe(0);
 		expect(await getProgram(ID_B)).toBeUndefined();
 		expect(await db.outbox.get(`program:${ID_A}`)).toBeDefined();
+	});
+});
+
+describe("the account is checked before every request", () => {
+	it("the user changing between two pulled pages stops the run: the second page is never requested", async () => {
+		for (const [i, id] of [ID_A, ID_B].entries())
+			fake.seed(programChange(id, `P${i}`, remoteStamp(0, i)));
+		fake.pageSize = 1;
+		let user = USER;
+		fake.beforeRespond = () => {
+			user = "someone-else"; // the session changes while the first page is out
+		};
+		harness.start({ userId: () => user });
+		await syncNow();
+		expect(fake.requests).toHaveLength(1);
+		expect(getSyncStatus()).toBe("idle");
 	});
 });
 
@@ -302,4 +371,3 @@ describe("defaults never overwrite the account's own records", () => {
 		expect((await getProgram("standard"))?.name).toBe("Edited starter");
 	});
 });
-void USER;

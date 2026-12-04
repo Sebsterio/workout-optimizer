@@ -46,8 +46,12 @@ export const setCursor = (cursor: number, database: AppDatabase = db) =>
 export const getMode = (database: AppDatabase = db) => getMeta("mode", database);
 export const setMode = (mode: MetaValues["mode"], database: AppDatabase = db) =>
 	setMeta("mode", mode, database);
+/** Everything unsent, including the changes the server refused (they are not sent, but they are not saved either). */
 export const countPending = (database: AppDatabase = db) => database.outbox.count();
+export const countRejected = (database: AppDatabase = db) =>
+	database.outbox.filter((entry) => entry.rejected === true).count();
 
 /** `undefined` while loading, `null` before a mode was chosen. */
 export const useMode = () => useLiveQuery(async () => (await getMode()) ?? null);
+export const useRejectedCount = () => useLiveQuery(() => countRejected());
 export const usePendingCount = () => useLiveQuery(() => countPending());
