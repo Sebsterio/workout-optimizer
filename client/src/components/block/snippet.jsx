@@ -1,6 +1,6 @@
 import React from "react";
 
-import { getClassNamesFromProps } from "utils/component";
+import { getClassNamesFromProps } from "@/utils/component";
 
 import "./snippet.scss";
 

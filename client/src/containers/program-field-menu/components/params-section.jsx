@@ -1,7 +1,6 @@
-import React from "react";
 import shortid from "shortid";
 
-import { Button, Input, Row, Stack, Table } from "components";
+import { Button, Input, Row, Stack, Table } from "@/components";
 
 import {
 	getInjectedArray,

@@ -447,3 +447,19 @@ when the history of a past change matters.
   - **The edit guard's shell heuristic blocks some reads.** A read-only `grep` whose arguments held both
     `server.js"` and a `.claude/` path was blocked by `guard-edit.mjs`. `.claude/settings.json` was read with the Read
     tool instead (reported on #104).
+- 2026-12-04, step 2 (#88), Vite and ESLint 10. Forced or surprising:
+  - **redux-persist's CommonJS storage broke the Vite production build.** `import storage from
+    "redux-persist/lib/storage"` gave a blank page with "r.getItem is not a function": the production bundler doesn't
+    unwrap that module's default export. `redux-persist/es/storage` (the same code as ESM) fixed it, and e2e found it.
+  - **stylelint 18's standard config adds `property-no-deprecated` and
+    `declaration-property-value-keyword-no-deprecated`.** They flag `grid-gap`, `clip` and `appearance: button`. Both
+    are off: styles change in M4b (ADR 0027), not in a tooling step.
+  - **Only rules-of-hooks and exhaustive-deps from eslint-plugin-react-hooks 7.** Its React Compiler rules are left
+    off until React 19 (step 3); the two on are what CRA's preset had.
+  - **No eslint-plugin-react needed.** ESLint 10 counts JSX references, so components used only in JSX aren't reported
+    as unused. With the automatic JSX runtime, 66 `import React from "react"` lines became unused and were removed.
+  - **Vite 8 keeps a dev-server lock** in `client/node_modules/.vite/lock`, holding the server's process ID. A
+    force-killed dev server leaves it behind, and when Windows reuses that ID for another process, the next
+    `npm run dev` stops with "Found another Vite dev process for this project". Delete the lock folder (README).
+  - **Leftovers, not removed (not named in #88):** `stylelint-config-prettier-scss` and `stylelint-prettier` still
+    pull in a nested stylelint 16; no rule of theirs is on. Step 12's dependency pass can drop them.

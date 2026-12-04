@@ -11,6 +11,9 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 - **M4 progress:** step 1 (#87, workspaces and TypeScript scaffolding) is done: npm workspaces `client`, `server`,
   `shared` with one root lockfile; ESM in the root, `server` and `shared` (the client follows with Vite in step 2);
   TypeScript 6.0.3 configs and `npm run typecheck`; the server runs `server/server.js` with `node --watch` in dev.
+  Step 2 (#88) is done: Vite 8 replaces Create React App (dev on :3000 proxying `/api`, output `client/dist`, the
+  `@/` alias for `client/src`); the root `eslint.config.js` (ESLint 10, typescript-eslint) lints every workspace, and
+  stylelint 18 lints the client's styles; the client is ESM.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -26,8 +29,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   - Password reset by email is in v1 and built in M6.
 - **M4 plan:** 12 ordered issues, #87–#98, listed in epic #28. Every open bug and security issue is mapped to the step
   that closes it.
-- **Build:** on Node 26.14, one root `npm ci`, `npm run typecheck`, `npm run lint` and `npm run client-build` pass,
-  locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`.
+- **Build:** on Node 26.14, one root `npm ci`, `npm run typecheck`, `npm run lint` and `npm run client-build` (Vite)
+  pass, locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`, also through the :3000 proxy.
 - **Tests** (characterization, M2; commands in the README "Testing" section):
   - Vitest, `npm test`:
     - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 7.0.48;
@@ -61,9 +64,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Session A continues with step 2 (#88): Vite, ESLint 10 flat config and stylelint (CRA out).
+- Session A continues with step 3 (#89): React 19, component tests, MSW and axe scans.
 - Waiting on the user:
-  - the CLAUDE.md "Commands" update for one root `npm ci`, posted as a diff on #104;
+  - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
+    `client/dist`, the lint command);
   - deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)

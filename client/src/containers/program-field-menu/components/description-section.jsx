@@ -1,6 +1,4 @@
-import React from "react";
-
-import { Stack, TextArea, TextInput } from "components";
+import { Stack, TextArea, TextInput } from "@/components";
 
 export const DescriptionSection = ({ name, description, handleEditName, setDescription }) => (
 	<Stack compact>

@@ -1,6 +1,4 @@
-import React from "react";
-
-import { Heading, Page } from "components";
+import { Heading, Page } from "@/components";
 
 const StatisticsPage = () => {
 	return (

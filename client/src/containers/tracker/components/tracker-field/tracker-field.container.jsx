@@ -1,8 +1,7 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { openModal } from "state/modal/modal.actions";
-import { getCurrentProgram } from "state/programs/programs.selectors";
+import { openModal } from "@/state/modal/modal.actions";
+import { getCurrentProgram } from "@/state/programs/programs.selectors";
 
 import TrackerField from "./tracker-field";
 

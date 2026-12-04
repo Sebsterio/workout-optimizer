@@ -12,7 +12,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-if (!existsSync(`${root}client/build/index.html`)) {
+if (!existsSync(`${root}client/dist/index.html`)) {
 	console.error("e2e server: no client build. Run `npm run client-build` first.");
 	process.exit(1);
 }

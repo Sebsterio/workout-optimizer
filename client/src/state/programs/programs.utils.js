@@ -1,5 +1,10 @@
-import { standardProgramTemplate } from "state/programs/standardProgram";
-import { duplicateArrayItem, moveArrayItem, removeArrayItem, replaceArrayItem } from "utils/array";
+import { standardProgramTemplate } from "@/state/programs/standardProgram";
+import {
+	duplicateArrayItem,
+	moveArrayItem,
+	removeArrayItem,
+	replaceArrayItem,
+} from "@/utils/array";
 
 // --------------------------- Reducer -----------------------------
 

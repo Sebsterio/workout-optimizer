@@ -1,6 +1,4 @@
-import React from "react";
-
-import { Button, Heading, Menu, Row, Separator, Stack, Text } from "components";
+import { Button, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
 
 import { FieldPreview } from "./components";
 

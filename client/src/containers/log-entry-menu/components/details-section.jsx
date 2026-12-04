@@ -1,6 +1,4 @@
-import React from "react";
-
-import { Button, Input, Row, Table } from "components";
+import { Button, Input, Row, Table } from "@/components";
 
 // ---------------------- Component ------------------------
 

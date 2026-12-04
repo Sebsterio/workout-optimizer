@@ -1,7 +1,6 @@
-import React from "react";
 import { withRouter } from "react-router";
 
-import { getAttributesFromProps, getClassNamesFromProps } from "utils/component";
+import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 
 import "./button.scss";
 

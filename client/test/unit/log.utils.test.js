@@ -6,7 +6,7 @@ import {
 	convertRemoteEntries,
 	convertRemoteLog,
 	getUpdatedEntries,
-} from "state/log/log.utils";
+} from "@/state/log/log.utils";
 
 const payload = (stats, dateStr = "2020 Jan 5", name = "Arms") => ({
 	dateStr,

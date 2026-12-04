@@ -12,11 +12,10 @@ The commands below are for PowerShell. Git Bash, macOS and Linux work the same w
 - **A MongoDB database.** A free MongoDB Atlas cluster works. Your IP must be on the cluster's network access list.
 
 ### Configure
-Copy the example env files and fill in the values:
+Copy the example env file and fill in the values:
 
 ```powershell
 Copy-Item .env.example .env
-Copy-Item client/.env.example client/.env
 ```
 
 | File | Variable | Required | Meaning |
@@ -25,7 +24,6 @@ Copy-Item client/.env.example client/.env
 | `.env` | `JWT_SECRET` | yes | Secret for signing auth tokens; any long random string |
 | `.env` | `PORT` | no | API port, default `5000` |
 | `.env` | `NODE_ENV` | no | Set to `production` to serve the built client (see below) |
-| `client/.env` | `ESLINT_USE_FLAT_CONFIG` | no | Leave empty; the client uses `.eslintrc.js` |
 
 ### Install and run
 
@@ -37,8 +35,12 @@ npm run dev
 The repo is one npm workspace project: `client/` (the React app), `server/` (the Express API) and `shared/` (code both
 use). One `npm ci` at the root installs all three, from the one root `package-lock.json`.
 
-`npm run dev` starts the API on http://localhost:5000 (restarted by `node --watch` on changes) and the client dev server on
-http://localhost:3000, which proxies `/api` to the API. Open http://localhost:3000.
+`npm run dev` starts the API on http://localhost:5000 (restarted by `node --watch` on changes) and the Vite dev server
+on http://localhost:3000, which proxies `/api` to the API. Open http://localhost:3000.
+
+If Vite stops with "Found another Vite dev process for this project" although none is running (it happens on Windows
+after a dev server is force-killed and its process ID is reused), delete `client/node_modules/.vite/lock` and start
+again.
 
 ### Smoke test
 With the API running, in a second terminal:
@@ -58,14 +60,14 @@ npm run client-build
 $env:NODE_ENV='production'; npm start
 ```
 
-The API then serves the built client from `client/build` at http://localhost:5000. Run
+The API then serves the built client from `client/dist` at http://localhost:5000. Run
 `Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
 mode.
 
 ### Checks
 
 ```powershell
-npm run lint        # ESLint and stylelint on the client; fails on any warning
+npm run lint        # ESLint (every workspace, eslint.config.js) and stylelint (client styles); fails on any warning
 npm run typecheck   # TypeScript (tsc --noEmit) in every workspace
 ```
 
