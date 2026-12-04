@@ -16,7 +16,7 @@ import { pinoHttp } from "pino-http";
 
 import { toNodeHandler } from "better-auth/node";
 
-import { CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
+import { AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
 import { createLogger, serializeRequest } from "./logger.ts";
 import { apiNotFound, errorHandler } from "./middleware/errors.ts";
@@ -100,11 +100,22 @@ export function createApp({
 	app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES } }));
 	// No CORS middleware: the client is served from the same origin (the Vite dev server proxies /api).
 
-	// Better Auth: sign-up, sign-in, sign-out, the session and account deletion (ADR 0024). Before express.json().
+	// Better Auth: sign-up, sign-in, sign-out, the session and account deletion (ADR 0024), on the paths the app uses
+	// only. Its bodies are JSON within the same size limit as ours: it reads an already-parsed req.body, and without
+	// this it would read any body of any size and type.
+	const authPaths = AUTH_PATHS.map((p) => `/api/auth${p}`);
+	const authJson = express.json({ limit: JSON_BODY_LIMIT });
 	let authHandler: ReturnType<typeof toNodeHandler> | undefined;
-	app.all("/api/auth/{*any}", (req, res, next) => {
-		authHandler ??= toNodeHandler(getAuth());
-		authHandler(req, res).catch(next);
+	app.all(authPaths, (req, res, next) => {
+		const hasBody = Number(req.headers["content-length"] ?? 0) > 0 || req.headers["transfer-encoding"] !== undefined;
+		if (hasBody && !req.is("application/json")) {
+			return next(Object.assign(new Error("Unsupported media type"), { status: 415 }));
+		}
+		authJson(req, res, (err?: unknown) => {
+			if (err) return next(err);
+			authHandler ??= toNodeHandler(getAuth());
+			authHandler(req, res).catch(next);
+		});
 	});
 
 	app.use(express.json({ limit: JSON_BODY_LIMIT }));

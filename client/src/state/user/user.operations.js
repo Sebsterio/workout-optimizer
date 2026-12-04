@@ -1,4 +1,5 @@
 import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
+import { isApiError } from "@/api/call";
 
 // error
 import { clearError, getError } from "@/state/error/error.actions";
@@ -14,6 +15,8 @@ import { syncPrograms, updateRemotePrograms } from "@/state/programs/programs.op
 
 // other
 // user
+import { isIncognito } from "../utils";
+
 import * as $ from "./user.actions";
 
 // ------------------------ loadUser ------------------------------
@@ -80,9 +83,7 @@ export const login = (formData) => (dispatch) => {
 // -------------------------- logout ------------------------------
 
 // Clear store and persistor; fresh start
-export const logout = () => async (dispatch) => {
-	// End the session on the server; a failure (e.g. offline) must not stop the local clean-up
-	await signOut().catch(() => {});
+const clearLocalData = (dispatch) => {
 	dispatch($.clearUserData());
 	dispatch(clearLocalLog());
 	dispatch(clearLocalPrograms());
@@ -91,13 +92,36 @@ export const logout = () => async (dispatch) => {
 	localStorage.clear();
 };
 
+// End the session on the server, then clear local data. The session cookie is httpOnly, so only the server can end
+// it: if sign-out fails (offline, server down), the user stays signed in and sees an error, rather than looking signed
+// out while the next load would sign them back in. A 401 means there's no session to end (e.g. it expired).
+export const logout = () => async (dispatch, getState) => {
+	if (!isIncognito(getState)) {
+		try {
+			await signOut();
+		} catch (err) {
+			if (!(isApiError(err) && err.status === 401)) {
+				dispatch(
+					getError(
+						new Error("Couldn't sign out. Check your connection and try again."),
+						"LOGOUT_FAIL"
+					)
+				);
+				return;
+			}
+		}
+	}
+	clearLocalData(dispatch);
+};
+
 // ----------------------- closeAccount ----------------------------
 
-// Delete the account with the password. The server deletes the user's log, programs and programs list in the same
-// transaction, after checking the password; on failure nothing is deleted.
+// Delete the account with the password. The server checks the password first; then it deletes the user's log,
+// programs and programs list (one transaction) and Better Auth deletes the account and its sessions. On failure
+// nothing is deleted. The session is gone with the account, so only local data is left to clear.
 export const closeAccount = (formData) => (dispatch) => {
 	dispatch(clearError());
 	deleteAccount(formData.password)
-		.then(() => dispatch(logout()))
+		.then(() => clearLocalData(dispatch))
 		.catch((err) => dispatch(getError(err, "CLOSE_ACCOUNT_FAIL")));
 };

@@ -62,11 +62,12 @@ describe("POST /api/auth/delete-user", () => {
 		const user = await registerUser();
 		await seed(user);
 		const before = await holdings(user);
+		// Each attempt from its own IP: deletion is limited to 3 per 10 s per IP (auth-rate-limit.test.js).
 		for (const body of [{}, { password: "" }, { password: null }, { password: { $ne: null } }]) {
-			const res = await authed("post", DELETE, user.token).send(body);
+			const res = await authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send(body);
 			expect(res.status).toBe(400);
 		}
-		const none = await authed("post", DELETE, user.token).send({});
+		const none = await authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({});
 		expect(none.body).toEqual({ message: "Password is required to delete the account" });
 		expect(await holdings(user)).toEqual(before);
 		expect(before).toEqual({ user: 1, sessions: 2, accounts: 1, logs: 1, programs: 1, lists: 1 });

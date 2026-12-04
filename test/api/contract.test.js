@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { errorHandler } from "../../server/middleware/errors.ts";
+import { AUTH_PATHS } from "../../server/auth.ts";
 import { createRoute } from "../../server/route.ts";
 import { ORIGIN, Program, api, authed, listRoutes, registerUser, useDatabase } from "./helpers.js";
 
@@ -175,12 +176,12 @@ describe('auth: "none"', () => {
 describe("route inventory", () => {
 	const endpoints = Object.values(shared.endpoints);
 
-	it("mounts every endpoint of the contract at its method and path, and besides them only Better Auth's /api/auth/*", () => {
+	it("mounts every endpoint of the contract at its method and path, and besides them only Better Auth's paths", () => {
 		expect(endpoints.length).toBeGreaterThan(0);
 		const mounted = listRoutes();
 		for (const e of endpoints) expect(mounted).toContain(`${e.method} ${e.path}`);
-		expect(mounted).toHaveLength(endpoints.length + 1);
-		expect(mounted).toContain("ALL /api/auth/{*any}");
+		expect(mounted).toHaveLength(endpoints.length + AUTH_PATHS.length);
+		for (const p of AUTH_PATHS) expect(mounted).toContain(`ALL /api/auth${p}`);
 	});
 });
 

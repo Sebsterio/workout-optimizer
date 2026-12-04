@@ -7,7 +7,12 @@ import { listRoutes } from "./helpers.js";
 // Every endpoint, with the test file that covers it.
 const COVERED = [
 	"GET /api/health", // health.test.js
-	"ALL /api/auth/{*any}", // Better Auth's mount (auth*.test.js): sign-up, sign-in, sign-out, session, delete-user
+	// Better Auth (auth*.test.js), on the paths the app uses only (server/auth.ts AUTH_PATHS)
+	"ALL /api/auth/sign-up/email",
+	"ALL /api/auth/sign-in/email",
+	"ALL /api/auth/sign-out",
+	"ALL /api/auth/get-session",
+	"ALL /api/auth/delete-user",
 	"POST /api/log/create", // log.test.js
 	"POST /api/log/sync",
 	"DELETE /api/log",
@@ -26,9 +31,9 @@ const COVERED = [
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 16 covered contract endpoints and Better Auth's mount", () => {
+	it("has exactly the 16 covered contract endpoints and Better Auth's 5 paths", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(17);
+		expect(routes).toHaveLength(21);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });

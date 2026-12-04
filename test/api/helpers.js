@@ -42,11 +42,14 @@ export const api = () => {
 export function listRoutes() {
 	const routes = [];
 	const add = (route, base) => {
-		const path = route.path === "/" ? base : base + route.path;
-		const methods = Object.keys(route.methods);
-		// app.all() (Better Auth's mount) registers every HTTP method: list it as one "ALL" entry.
-		if (methods.length >= HTTP_METHODS.length) routes.push(`ALL ${path}`);
-		else for (const method of methods) routes.push(`${method.toUpperCase()} ${path}`);
+		// A route mounted on several paths at once (Better Auth's) lists each of them.
+		for (const one of [route.path].flat()) {
+			const path = one === "/" ? base : base + one;
+			const methods = Object.keys(route.methods);
+			// app.all() (Better Auth's mount) registers every HTTP method: list it as one "ALL" entry.
+			if (methods.length >= HTTP_METHODS.length) routes.push(`ALL ${path}`);
+			else for (const method of methods) routes.push(`${method.toUpperCase()} ${path}`);
+		}
 	};
 	for (const layer of app.router.stack) {
 		if (layer.route) add(layer.route, "");
