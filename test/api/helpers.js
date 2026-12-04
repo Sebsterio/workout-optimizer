@@ -89,22 +89,9 @@ export function uniqueIp() {
 	return `10.${(ipCount >> 16) & 255}.${(ipCount >> 8) & 255}.${ipCount & 255}`;
 }
 
-/**
- * The Cookie header a browser would send after this response: one value per name, the last Set-Cookie wins, and
- * Max-Age=0 removes it. Better Auth runs sign-up in a MongoDB transaction that the driver retries on a transient error
- * (a lock timeout under load), so a sign-up's answer can set the session cookie twice: first for the attempt that was
- * rolled back, then for the one that committed (#126).
- */
-export function cookieHeader(res) {
-	const jar = new Map();
-	for (const c of res.headers["set-cookie"] ?? []) {
-		const [pair] = c.split(";");
-		const name = pair.slice(0, pair.indexOf("="));
-		if (/Max-Age=0(;|$)/i.test(c)) jar.delete(name);
-		else jar.set(name, pair);
-	}
-	return [...jar.values()].join("; ");
-}
+import { cookieHeader } from "./cookies.js";
+
+export { cookieHeader };
 
 /**
  * Registers a new user through Better Auth (POST /api/auth/sign-up/email) and returns
