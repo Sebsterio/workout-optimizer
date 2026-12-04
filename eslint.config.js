@@ -15,7 +15,6 @@ export default defineConfig([
 	globalIgnores([
 		"**/node_modules/**",
 		"client/dist/**",
-		"client/build/**",
 		"playwright-report/**",
 		"test-results/**",
 		".claude/**",
