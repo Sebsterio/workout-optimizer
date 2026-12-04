@@ -6,7 +6,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M4 (migration) is running unattended on the `m4` branch (ADR 0028), session A (steps 1–6). M3 is
+- **Milestone:** M4 (migration) is running unattended on the `m4` branch (ADR 0028), session B (steps 7–12). M3 is
   done, prompt audit included (#79).
 - **M4 progress:** step 1 (#87, workspaces and TypeScript scaffolding) is done: npm workspaces `client`, `server`,
   `shared` with one root lockfile; ESM in the root, `server` and `shared` (the client follows with Vite in step 2);
@@ -28,6 +28,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   unknown `/api/*`; helmet 8 with a CSP; a 100 kb JSON limit; `TRUST_PROXY_HOPS`; `GET /api/health`; pino-http logs
   with redaction; `cors`, `body-parser` and `morgan` removed. Fixes #38; the CORS and headers part of #36 and the
   error-detail part of #37 are done (both stay open for step 8).
+  Step 7 (#93) is done (PR #120): the shared Zod contract (`shared/src/contract.ts`, `endpoints.ts`) declares all 20
+  endpoints, and `server/route.ts` mounts each one (Origin check against `APP_URL`, session, Zod parsing with a 400
+  naming the failing `fields`, then the handler; responses checked outside production). The server is TypeScript run
+  directly by Node 26. The client calls the API through `client/src/api/call.ts` (fetch; axios removed) with absolute
+  paths. ESLint forbids a non-literal `RegExp`. The public library answers 200 `[]` when empty. Fixed: #32, #33, #44.
+  The sync wire format (`shared/src/sync.ts`) is approved for steps 9–10.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -47,13 +53,13 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   pass, locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`, also through the :3000 proxy.
 - **Tests** (from M2, extended in M4; commands in the README "Testing" section):
   - Vitest, `npm test`:
-    - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 8.0.38 replica set (M4 step 5);
+    - API tests, `test/api`: all 20 endpoints, the contract (`contract.test.js`) and a route inventory, against an in-memory MongoDB 8.0.38 replica set (M4 step 5);
     - client unit tests, `client/test/unit`;
     - component tests, `client/test/component` (jsdom, Testing Library, MSW; M4 step 3).
   - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks, axe scans
     of each core page, and a console fixture that fails a test on any console error or page error.
   - Expected-fail tests (Vitest `it.fails`, Playwright `test.fail()`) name and link every open bug and security
-    issue: #32–#44, #54, #65, #66.
+    issue: #34–#37, #39–#43, #65. The axe scans pin #114 (colour contrast, M4b) as a known violation. Fixed issues' tests are plain tests now.
   - CI runs `test` and `e2e` under `ci-pass`, with the MongoDB binary cached. `e2e` runs in Playwright's container
     image, tagged from the lockfile, so nothing is installed with apt. Docs-only PRs skip install-build, test and e2e.
 - **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
@@ -65,7 +71,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 - **Secrets:** no live credentials in history. The old `config/default.json` in commit 951ac44 was treated as exposed;
   `JWT_SECRET` is rotated and the old database deleted or re-passworded
   ([ADR 0012](decisions/0012-repo-housekeeping-and-secrets.md)).
-- **Local environment:** the root `.env` holds `MONGO_URI` and `JWT_SECRET`; `client/.env` holds `ESLINT_USE_FLAT_CONFIG`,
+- **Local environment:** the root `.env` holds `MONGO_URI`, `JWT_SECRET` and `APP_URL` (the server starts with it); `client/.env` holds `ESLINT_USE_FLAT_CONFIG`,
   which nothing needs. Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
@@ -80,15 +86,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- **Blocked (planned stop, ADR 0028): waiting for the user's approval on #93.** Session A ended with the step 7
-  design draft: the endpoint contract shape and the sync wire format, in `shared/` and as addenda to ADRs 0023 and
-  0020, on a draft PR into `m4`. The open questions are on #93. Session B starts from the answer there.
-- Before step 7 runs, the root `.env` needs `APP_URL` (step 7's Origin check) and step 8 needs `BETTER_AUTH_SECRET`
-  (the user adds them; Claude never reads `.env`).
-- Session A hit no usage-limit pause, so the retry watchdog wasn't tested.
+- Step 8 (#94): Better Auth with cookie sessions, rate limits and account deletion. It needs `BETTER_AUTH_SECRET` in
+  the root `.env` (not yet confirmed; Claude never reads `.env`).
+- Session A and session B so far hit no usage-limit pause, so the retry watchdog wasn't tested.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
-    `client/dist`, the lint command);
+    `client/dist`, the lint command, and step 7's server layout and `APP_URL` in `.env.example`);
   - deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)
