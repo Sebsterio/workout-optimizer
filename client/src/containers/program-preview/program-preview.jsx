@@ -46,7 +46,7 @@ const ProgramPreview = ({
 	);
 
 	return (
-		<Menu header={menuHeader} footer={menuFooter}>
+		<Menu header={menuHeader} footer={menuFooter} contentLabel="Program details">
 			<Stack>
 				<Text size="small" secondary>
 					Last updated: {new Date(dateModified).toDateString()}

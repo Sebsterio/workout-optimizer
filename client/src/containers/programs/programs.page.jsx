@@ -7,7 +7,7 @@ import { ProgramsListFetched, ProgramsListSaved } from "./components";
 const ProgramsPage = ({ match, history, setEditedProgram, clearError }) => {
 	const { list } = match.params;
 
-	if (!list) return <Redirect to="programs/private" />;
+	if (!list) return <Redirect to="/programs/private" />;
 
 	const openPrivateList = () => {
 		clearError();

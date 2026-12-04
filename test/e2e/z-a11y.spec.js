@@ -1,0 +1,122 @@
+// Accessibility scans (axe-core, WCAG 2.2 AA) of each core page: the pages the e2e core flows visit.
+// Named z-… so it runs last: it publishes a program, and publish-browse.spec.js expects an empty public list (the specs
+// share one database and run in file-name order).
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "./fixtures.js";
+import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
+import { ProgramEditor } from "./pages/program-editor.js";
+import { ProgramsPage } from "./pages/programs.js";
+import { TrackerPage } from "./pages/tracker.js";
+
+// Known violations, by rule id. A page's test asserts its exact sorted list, so a new violation or a fixed one fails it.
+// - color-contrast: https://github.com/Sebsterio/workout-optimizer/issues/114 (M4b, #85)
+const COLOR_CONTRAST = "color-contrast"; // #114
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+// Scans the page as it is and returns the violated rule ids (sorted, one entry per rule).
+async function violatedRules(page, label) {
+	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+	for (const v of violations) {
+		console.log(`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.help}`);
+	}
+	if (!violations.length) console.log(`AXE ${label} | none`);
+	return violations.map((v) => v.id).sort();
+}
+
+test("Account page, visitor view", async ({ page }) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.expectChoices();
+	expect(await violatedRules(page, "account-visitor")).toEqual([]);
+});
+
+test("Account page, register form", async ({ page }) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.openRegisterForm();
+	expect(await violatedRules(page, "account-register")).toEqual([COLOR_CONTRAST]);
+});
+
+test("Account page, login form", async ({ page }) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.logIn.click();
+	await expect(page.getByRole("button", { name: "Login", exact: true })).toBeVisible();
+	expect(await violatedRules(page, "account-login")).toEqual([COLOR_CONTRAST]);
+});
+
+test("Account page, signed-in view", async ({ page }) => {
+	const account = new AccountPage(page);
+	const user = await account.signUp("A11y account");
+	await new App(page).goTo("Account");
+	await account.expectWelcome(user.name);
+	expect(await violatedRules(page, "account-signed-in")).toEqual([]);
+});
+
+test("Edit Field modal", async ({ page }) => {
+	const account = new AccountPage(page);
+	const programs = new ProgramsPage(page);
+	const editor = new ProgramEditor(page);
+	await account.goto();
+	await account.useOffline();
+	await new App(page).goTo("Programs");
+	await programs.expectOpen();
+	await programs.duplicate("Standard program");
+	await programs.edit("Standard program (copy)");
+	await editor.expectOpen();
+	await editor.editField("arms");
+	expect(await violatedRules(page, "edit-field")).toEqual([COLOR_CONTRAST]);
+});
+
+test("Tracker page", async ({ page }) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.useOffline();
+	await tracker.expectVisible();
+	expect(await violatedRules(page, "tracker")).toEqual([]);
+});
+
+test("Programs page, private list", async ({ page }) => {
+	const account = new AccountPage(page);
+	const programs = new ProgramsPage(page);
+	await account.goto();
+	await account.useOffline();
+	await new App(page).goTo("Programs");
+	await programs.expectOpen();
+	await programs.expectListed("Standard program");
+	expect(await violatedRules(page, "programs-private")).toEqual([]);
+});
+
+test("Program editor, public list and preview modal", async ({ page }) => {
+	const app = new App(page);
+	const account = new AccountPage(page);
+	const programs = new ProgramsPage(page);
+	const editor = new ProgramEditor(page);
+	const programName = `A11y ${Date.now()}`;
+
+	await account.signUp("A11y");
+	await app.goTo("Programs");
+	await programs.expectOpen();
+	await programs.duplicate("Standard program");
+	await programs.edit("Standard program (copy)");
+	await editor.expectOpen();
+	expect(await violatedRules(page, "program-editor")).toEqual([COLOR_CONTRAST]);
+
+	// Publish it so that the public list has a row
+	await editor.rename(programName);
+	await editor.save();
+	await editor.publish();
+	await editor.expectPublished();
+	await editor.done();
+	await programs.expectOpen();
+	await programs.openPublic();
+	await programs.expectPublicRow(programName, "A11y");
+	expect(await violatedRules(page, "programs-public")).toEqual([COLOR_CONTRAST]);
+
+	await programs.view(programName);
+	await programs.preview().saveButton.waitFor();
+	expect(await violatedRules(page, "program-preview")).toEqual([COLOR_CONTRAST]);
+});

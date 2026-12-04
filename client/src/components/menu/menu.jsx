@@ -5,14 +5,21 @@ import "./menu.scss";
  * Header & footer: optional, non-scrollable
  * Content container: Grows vertically to fill free space,
  *   overflow Y-scrollable
+ * contentLabel: optional; makes the content a keyboard-focusable named region, so keyboard users can scroll it.
+ *   Pass it where the content can overflow (axe: scrollable-region-focusable, #115)
  *************************************************/
 
-export const Menu = ({ size = "xl", header, footer, children }) => {
+export const Menu = ({ size = "xl", header, footer, contentLabel, children }) => {
 	return (
 		<div className={`menu menu--h-${size}`}>
 			{header && <div className="menu__header">{header}</div>}
 
-			<div className="menu__content">{children}</div>
+			<div
+				className="menu__content"
+				{...(contentLabel && { role: "region", "aria-label": contentLabel, tabIndex: 0 })}
+			>
+				{children}
+			</div>
 
 			{footer && <div className="menu__footer">{footer}</div>}
 		</div>
