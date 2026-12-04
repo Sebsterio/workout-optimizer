@@ -128,9 +128,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 						setIsLoading(false);
 					}))
 				) {
-					// The session is someone else's and the device keeps the previous account's data
-					await abandon();
+					// The session is someone else's and the device keeps the previous account's data. abandon() clears the
+					// session user at once, so loading ends without waiting for its sign-out request.
+					const signedOut = abandon();
 					setIsLoading(false);
+					await signedOut;
 				}
 			} catch {
 				if (!cancelled) setIsLoading(false);
