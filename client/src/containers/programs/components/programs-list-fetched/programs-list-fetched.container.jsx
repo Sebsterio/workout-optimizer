@@ -12,7 +12,7 @@ const mapStateToProps = (state) => ({
 });
 
 const mapDispatchToProps = (dispatch) => ({
-	getPrograms: (query) => dispatch(downloadPublicPrograms(query)),
+	getPrograms: () => dispatch(downloadPublicPrograms()),
 	openModal: (data) => dispatch(openModal(data)),
 });
 

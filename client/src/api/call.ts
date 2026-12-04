@@ -1,0 +1,79 @@
+// The client's one way to talk to the API (ADR 0023): a typed fetch wrapper that reads the same endpoint objects as the
+// server's route(). It adds no response validation; the server owns that.
+import type {
+	BodyOf,
+	Endpoint,
+	ErrorBody,
+	ParamsOf,
+	QueryOf,
+	ResponseOf,
+} from "@workout-optimizer/shared";
+
+/** A non-2xx answer. `body` is the parsed ErrorBody when the server sent one. */
+export class ApiError extends Error {
+	status: number;
+	body?: ErrorBody;
+
+	constructor(status: number, body?: ErrorBody) {
+		super(body?.error?.message ?? `Request failed with status ${status}`);
+		this.name = "ApiError";
+		this.status = status;
+		this.body = body;
+	}
+}
+
+export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
+
+interface CallInput<E extends Endpoint> {
+	params?: ParamsOf<E>;
+	query?: QueryOf<E>;
+	body?: BodyOf<E>;
+	/** Sent as `x-auth-token` (step 8 switches to cookies). */
+	token?: string | null;
+}
+
+const buildPath = (path: string, params: Record<string, unknown> = {}): string =>
+	path.replace(/:(\w+)/g, (_, name: string) => {
+		const value = params[name];
+		if (value === undefined || value === null)
+			throw new Error(`Missing path parameter "${name}" for ${path}`);
+		return encodeURIComponent(String(value));
+	});
+
+export async function call<E extends Endpoint>(
+	endpoint: E,
+	input: CallInput<E> = {}
+): Promise<ResponseOf<E>> {
+	let url = buildPath(endpoint.path, input.params as Record<string, unknown> | undefined);
+	if (input.query) {
+		const search = new URLSearchParams(input.query as Record<string, string>).toString();
+		if (search) url += "?" + search;
+	}
+
+	const headers: Record<string, string> = {};
+	if (input.body !== undefined) headers["Content-Type"] = "application/json";
+	if (input.token) headers["x-auth-token"] = input.token;
+
+	const res = await fetch(url, {
+		method: endpoint.method,
+		headers,
+		body: input.body !== undefined ? JSON.stringify(input.body) : undefined,
+		credentials: "same-origin",
+	});
+
+	const text = await res.text();
+
+	if (!res.ok) {
+		let body: ErrorBody | undefined;
+		try {
+			body = JSON.parse(text) as ErrorBody;
+		} catch {
+			body = undefined;
+		}
+		if (typeof body !== "object" || body === null) body = undefined;
+		throw new ApiError(res.status, body);
+	}
+
+	if (res.status === 204 || text === "") return undefined as ResponseOf<E>;
+	return JSON.parse(text) as ResponseOf<E>;
+}

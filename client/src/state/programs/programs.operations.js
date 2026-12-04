@@ -1,4 +1,5 @@
-import axios from "axios";
+import { call } from "@/api/call";
+import { endpoints } from "@workout-optimizer/shared";
 import { v4 as uuid } from "uuid";
 
 // error
@@ -7,7 +8,7 @@ import { getError } from "@/state/error/error.actions";
 import { updateProgramsList } from "@/state/programs-list/programs-list.operations";
 
 // other
-import { getConfig, getTokenConfig, isIncognito } from "../utils";
+import { isIncognito } from "../utils";
 
 // programs
 import * as $ from "./programs.actions";
@@ -21,17 +22,15 @@ export const syncPrograms = () => (dispatch, getState) => {
 	dispatch($.downloadingPrograms({ note: "saved" }));
 
 	const { dateModified } = getState().programs;
-	const data = JSON.stringify({ dateModified });
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 
-	axios
-		// TODO: use GET and stringify date correctly to pass as query
-		.post("/api/programs/sync", data, token)
-		.then((res) => {
+	// TODO: use GET and stringify date correctly to pass as query
+	call(endpoints.syncPrograms, { body: { dateModified }, token })
+		.then((result) => {
 			// no content (local collection up to date)
-			if (res.status === 204) return dispatch($.programsUpToDate());
+			if (result === undefined) return dispatch($.programsUpToDate());
 
-			const programs = convertRemotePrograms(res.data);
+			const programs = convertRemotePrograms(result);
 			dispatch($.programsDownloaded({ note: "saved" }));
 			dispatch($.replaceCollection({ group: "saved", data: programs }));
 		})
@@ -45,12 +44,11 @@ export const syncPrograms = () => (dispatch, getState) => {
 
 // GET N public programs
 // Save in programs.fetched (replace all)
-export const downloadPublicPrograms = (query) => (dispatch) => {
+export const downloadPublicPrograms = () => (dispatch) => {
 	dispatch($.downloadingPrograms({ note: "public" }));
-	axios
-		.get(`/api/programs/public${query ? "?" + query : ""}`)
-		.then((res) => {
-			const programs = convertRemotePrograms(res.data);
+	call(endpoints.listPublicPrograms)
+		.then((result) => {
+			const programs = convertRemotePrograms(result);
 			dispatch($.programsDownloaded({ note: "fetched" }));
 			dispatch($.replaceCollection({ group: "fetched", data: programs }));
 		})
@@ -103,11 +101,9 @@ export const removeRemotePrivateProgram = (program) => (dispatch, getState) => {
 	dispatch($.removingRemoteProgram(program));
 
 	const { id } = program;
-	const endpoint = "/api/programs/" + id;
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 
-	axios
-		.delete(endpoint, token)
+	call(endpoints.deleteProgram, { params: { id }, token })
 		.then(() => dispatch($.remoteProgramRemoved(program)))
 		.catch((err) => dispatch(getError(err, "REMOVE_REMOTE_PROGRAM_FAIL")));
 };
@@ -117,9 +113,8 @@ export const removeRemotePrivateProgram = (program) => (dispatch, getState) => {
 // DELETE all private programs corresponding to userId
 export const removeAllRemotePrivatePrograms = () => (dispatch, getState) => {
 	dispatch($.removingAllRemotePrivatePrograms());
-	const token = getTokenConfig(getState);
-	axios
-		.delete("/api/programs", token)
+	const token = getState().user.token;
+	call(endpoints.deleteAllPrograms, { token })
 		.then(() => dispatch($.allRemotePrivateProgramsRemoved()))
 		.catch((err) => dispatch(getError(err, "REMOVE_ALL_REMOTE_PROGRAMS_FAIL")));
 };
@@ -190,11 +185,9 @@ export const createRemoteProgram = (program) => (dispatch, getState) => {
 	dispatch($.creatingRemoteProgram(program));
 
 	const remoteProgram = convertLocalProgram(program);
-	const data = JSON.stringify(remoteProgram);
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 
-	axios
-		.post("/api/program/create", data, token)
+	call(endpoints.createProgram, { body: remoteProgram, token })
 		.then(() => dispatch($.remoteProgramCreated(program)))
 		.catch((err) => {
 			dispatch($.remoteProgramCreateFail(program));
@@ -225,14 +218,12 @@ const updateRemoteProgram = (program) => (dispatch, getState) => {
 	dispatch($.updatingRemoteProgram(program));
 
 	const remoteProgram = convertLocalProgram(program);
-	const data = JSON.stringify(remoteProgram);
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 
-	axios
-		.post("/api/program/update", data, token)
+	call(endpoints.updateProgram, { body: remoteProgram, token })
 		.then((res) => {
 			console.log(res);
-			if (res.status === 404) dispatch(createRemoteProgram(program));
+			if (res?.status === 404) dispatch(createRemoteProgram(program));
 			else dispatch($.remoteProgramUpdated(program));
 		})
 		.catch((err) => {
@@ -248,13 +239,10 @@ const updateRemoteProgram = (program) => (dispatch, getState) => {
 export const publishProgram = (program) => (dispatch, getState) => {
 	dispatch($.publishingProgram(program));
 
-	const config = getConfig();
-	const author = getState().user.name;
+	const token = getState().user.token;
 	const remoteProgram = convertLocalProgram(program);
-	const data = JSON.stringify({ author, ...remoteProgram });
 
-	axios
-		.post("/api/program/publish", data, config)
+	call(endpoints.publishProgram, { body: remoteProgram, token })
 		.then(() => dispatch($.programPublished(program)))
 		.catch((err) => {
 			dispatch($.programPublishFail(program));

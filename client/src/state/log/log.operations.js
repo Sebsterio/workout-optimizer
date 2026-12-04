@@ -1,7 +1,8 @@
-import axios from "axios";
+import { call } from "@/api/call";
+import { endpoints } from "@workout-optimizer/shared";
 
 import { getError } from "../error/error.actions";
-import { getTokenConfig, isIncognito } from "../utils";
+import { isIncognito } from "../utils";
 
 import * as $ from "./log.actions";
 import { convertLocalEntries, convertLocalEntry, convertRemoteLog } from "./log.utils";
@@ -20,11 +21,9 @@ export const createRemoteLog = () => (dispatch, getState) => {
 		userId: getState().user.id,
 		entries: convertLocalEntries(localLog.entries),
 	};
-	const data = JSON.stringify(newRemoteLog);
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 
-	axios
-		.post("/api/log/create", data, token)
+	call(endpoints.createLog, { body: newRemoteLog, token })
 		.then(() => dispatch($.remoteLogCreated()))
 		.catch((err) => {
 			dispatch($.createRemoteLogFail());
@@ -43,13 +42,12 @@ export const syncLog = () => async (dispatch, getState) => {
 
 	try {
 		const dateModifiedLocal = getState().log.dateModified;
-		const data = JSON.stringify({ dateModifiedLocal });
-		const token = getTokenConfig(getState);
+		const token = getState().user.token;
 
-		const res = await axios.post("/api/log/sync", data, token);
+		const result = await call(endpoints.syncLog, { body: { dateModifiedLocal }, token });
 
-		if (res.status === 204) return dispatch($.logUpToDate());
-		else return dispatch($.logSynced(convertRemoteLog(res.data)));
+		if (result === undefined) return dispatch($.logUpToDate());
+		else return dispatch($.logSynced(convertRemoteLog(result)));
 	} catch (err) {
 		dispatch($.syncLogFail());
 		return dispatch(getError(err, "SYNC_LOG_ERROR"));
@@ -71,11 +69,9 @@ export const updateLogEntry = (data) => (dispatch, getState) => {
 	const entryName = data.dateStr.replace(/ /g, "_");
 	const entryValue = getState().log.entries[entryName];
 	const remoteEntry = convertLocalEntry(entryName, entryValue);
-	const json = JSON.stringify({ ...remoteEntry, dateModified });
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 
-	axios
-		.post("api/log/entry", json, token)
+	call(endpoints.updateLogEntry, { body: { ...remoteEntry, dateModified }, token })
 		.then(() => dispatch($.remoteLogUpdated()))
 		.catch((err) => {
 			dispatch($.updateRemoteLogFail());
@@ -88,8 +84,7 @@ export const updateLogEntry = (data) => (dispatch, getState) => {
 // DELETE entire log from db
 // TODO: add status actions (or not?)
 export const removeRemoteLog = (token) => (dispatch) => {
-	axios
-		.delete("/api/log", token)
+	call(endpoints.deleteLog, { token })
 		.then(() => dispatch($.clearLocalLog()))
 		.catch((err) => dispatch(getError(err, "REMOVE_REMOTE_LOG_FAIL")));
 };

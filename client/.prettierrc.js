@@ -14,7 +14,7 @@ export default {
 
 	importOrderSeparation: true,
 	importOrderSortSpecifiers: true,
-	importOrderParserPlugins: ["jsx"],
+	importOrderParserPlugins: ["typescript", "jsx"],
 	importOrder: [
 		"<THIRD_PARTY_MODULES>",
 		"^@/(components|containers|routes|state|utils)(?:/.*)?$",

@@ -5,6 +5,8 @@
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"jsx": "react-jsx",
+		// Shared is imported as .ts source (ADR 0016); Vite bundles it and nothing emits.
+		"allowImportingTsExtensions": true,
 		"lib": ["es2024", "dom", "dom.iterable"],
 		"types": ["vite/client"],
 		"paths": {
