@@ -9,11 +9,8 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import app from "../../server/app.ts";
-import Log from "../../server/models/log.ts";
-import Program from "../../server/models/program.ts";
-import ProgramsList from "../../server/models/programs-list.ts";
 
-export { app, Log, mongoose, Program, ProgramsList };
+export { app, mongoose };
 
 /** The app's origin (vitest.config.mjs sets APP_URL for the api project): the Origin every request sends. */
 export const APP_URL = process.env.APP_URL ?? "";
@@ -127,10 +124,7 @@ export async function registerUser(overrides = {}) {
 	return { ...user, id: res.body.user.id, token: cookieHeader(res) };
 }
 
-/** The GitHub URL of an issue, for expected-fail tests. */
-export const issue = (n) => `https://github.com/Sebsterio/workout-optimizer/issues/${n}`;
-
-/** A request carrying the session cookie `token`, e.g. `authed("post", "/api/log/sync", user.token).send({})`. */
+/** A request carrying the session cookie `token`, e.g. `authed("post", "/api/sync", user.token).send({})`. */
 export const authed = (method, path, token) => api()[method](path).set("Cookie", token);
 
 /** Registers the two session cases (no cookie, forged cookie) for a private endpoint. Call inside its `describe`. */

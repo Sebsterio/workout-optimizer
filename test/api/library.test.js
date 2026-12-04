@@ -67,12 +67,10 @@ describe("GET /api/library", () => {
 		expect(shared.endpoints.listLibrary.response.body.safeParse(res.body).success).toBe(true);
 	});
 
-	it("does not list the old public programs, and the old endpoint does not list these", async () => {
-		const user = await registerUser();
-		await authed("post", "/api/program/publish", user.token).send({ name: "Old", fields: "[]" });
-		await publish(user, programData({ name: "New" }));
-		expect((await api().get(LIBRARY)).body.map((p) => p.name)).toEqual(["New"]);
-		expect((await api().get("/api/programs/public")).body.map((p) => p.name)).toEqual(["Old"]);
+	it("the old /api/programs/public endpoint is gone: a JSON 404", async () => {
+		const res = await api().get("/api/programs/public");
+		expect(res.status).toBe(404);
+		expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
 	});
 });
 

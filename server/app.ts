@@ -24,10 +24,6 @@ import { apiNotFound, errorHandler } from "./middleware/errors.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
 import * as library from "./routes/library.ts";
-import * as log from "./routes/log.ts";
-import * as program from "./routes/program.ts";
-import * as programs from "./routes/programs.ts";
-import * as programsList from "./routes/programs-list.ts";
 import * as syncRoute from "./routes/sync.ts";
 
 // Request bodies are JSON. POST /api/sync has its own, larger limit (SYNC_LIMITS.serverBodyLimitBytes; ADR 0020 addendum).
@@ -48,8 +44,8 @@ export const CSP_DIRECTIVES = {
 	upgradeInsecureRequests: null,
 };
 
-// Keep Mongoose 5's loose query filtering: filter fields not in the schema are kept, not stripped. ADR 0021 tightens
-// the schemas (strict: "throw") when the data model is rebuilt in step 9.
+// Keep Mongoose 5's loose query filtering: filter fields not in the schema are kept, not stripped. The step 9 models
+// use strict: "throw" (ADR 0021).
 mongoose.set("strictQuery", false);
 
 /** The options of createApp, all optional: they are for tests and for overriding the environment. */
@@ -137,7 +133,7 @@ export function createApp({
 
 	// Every endpoint of the contract goes through route() (Origin check, session, input parsing, response check).
 	const route = createRoute(app, { appOrigin, getAuth, checkResponses: process.env.NODE_ENV !== "production" });
-	for (const area of [health, library, log, program, programs, programsList, syncRoute]) area.register(route);
+	for (const area of [health, library, syncRoute]) area.register(route);
 	routes?.(app);
 	app.use("/api", apiNotFound);
 

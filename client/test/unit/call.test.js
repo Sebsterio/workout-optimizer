@@ -1,6 +1,7 @@
 import { ApiError, call, isApiError } from "@/api/call";
-import { endpoints } from "@workout-optimizer/shared";
+import { endpoint, endpoints, sync } from "@workout-optimizer/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 const stub = (response) => {
 	const fn = vi.fn(() => Promise.resolve(response));
@@ -8,13 +9,22 @@ const stub = (response) => {
 	return fn;
 };
 
+// The contract has no endpoint with a path parameter now, so these tests declare one.
+const deleteThing = endpoint({
+	method: "DELETE",
+	path: "/api/things/:id",
+	auth: "required",
+	request: { params: z.object({ id: z.string() }) },
+	response: { status: 200, body: null },
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("call", () => {
 	it("encodes path params", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(endpoints.deleteProgram, { params: { id: "a/b c" } });
-		expect(fn.mock.calls[0][0]).toBe("/api/programs/a%2Fb%20c");
+		await call(deleteThing, { params: { id: "a/b c" } });
+		expect(fn.mock.calls[0][0]).toBe("/api/things/a%2Fb%20c");
 		expect(fn.mock.calls[0][1].method).toBe("DELETE");
 	});
 
@@ -22,7 +32,7 @@ describe("call", () => {
 		"refuses the path param %j, which would collapse the URL to another endpoint",
 		async (id) => {
 			const fn = stub(new Response(null, { status: 200 }));
-			await expect(call(endpoints.deleteProgram, { params: { id } })).rejects.toThrow(
+			await expect(call(deleteThing, { params: { id } })).rejects.toThrow(
 				/Invalid path parameter "id"/
 			);
 			expect(fn).not.toHaveBeenCalled();
@@ -31,24 +41,24 @@ describe("call", () => {
 
 	it("throws when a path param is missing", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await expect(call(endpoints.deleteProgram, {})).rejects.toThrow(/Missing path parameter "id"/);
+		await expect(call(deleteThing, {})).rejects.toThrow(/Missing path parameter "id"/);
 		expect(fn).not.toHaveBeenCalled();
 	});
 
 	it("sends a JSON body with the content-type header and same-origin credentials", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(endpoints.syncLog, { body: { dateModifiedLocal: "x" } });
+		await call(sync, { body: { cursor: 0, changes: [] } });
 		const [url, init] = fn.mock.calls[0];
-		expect(url).toBe("/api/log/sync");
+		expect(url).toBe("/api/sync");
 		expect(init.method).toBe("POST");
 		expect(init.headers["Content-Type"]).toBe("application/json");
-		expect(JSON.parse(init.body)).toEqual({ dateModifiedLocal: "x" });
+		expect(JSON.parse(init.body)).toEqual({ cursor: 0, changes: [] });
 		expect(init.credentials).toBe("same-origin");
 	});
 
 	it("sends no content-type or body when there is none", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(endpoints.deleteLog);
+		await call(endpoints.health);
 		const init = fn.mock.calls[0][1];
 		expect(init.body).toBeUndefined();
 		expect(init.headers["Content-Type"]).toBeUndefined();
@@ -56,7 +66,7 @@ describe("call", () => {
 
 	it("sends no x-auth-token: the session is a cookie", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(endpoints.deleteLog, { token: "tok" });
+		await call(deleteThing, { params: { id: "1" }, token: "tok" });
 		expect(fn.mock.calls[0][1].headers["x-auth-token"]).toBeUndefined();
 	});
 
@@ -68,12 +78,12 @@ describe("call", () => {
 
 	it("returns undefined for 204", async () => {
 		stub(new Response(null, { status: 204 }));
-		expect(await call(endpoints.syncLog, { body: {} })).toBeUndefined();
+		expect(await call(sync, { body: { cursor: 0, changes: [] } })).toBeUndefined();
 	});
 
 	it("returns undefined for an empty 200", async () => {
 		stub(new Response("", { status: 200 }));
-		expect(await call(endpoints.deleteLog)).toBeUndefined();
+		expect(await call(endpoints.health)).toBeUndefined();
 	});
 
 	it("returns the parsed JSON of a 200", async () => {
@@ -84,7 +94,7 @@ describe("call", () => {
 	it("throws an ApiError with status, body and message for a 4xx with an ErrorBody", async () => {
 		const body = { error: { code: "unauthorized", message: "Sign in first" } };
 		stub(Response.json(body, { status: 401 }));
-		const err = await call(endpoints.deleteLog).catch((e) => e);
+		const err = await call(endpoints.health).catch((e) => e);
 		expect(err).toBeInstanceOf(ApiError);
 		expect(isApiError(err)).toBe(true);
 		expect(err.status).toBe(401);
@@ -94,7 +104,7 @@ describe("call", () => {
 
 	it("throws an ApiError with the generic message for a non-JSON error body", async () => {
 		stub(new Response("<html>Bad gateway</html>", { status: 502 }));
-		const err = await call(endpoints.deleteLog).catch((e) => e);
+		const err = await call(endpoints.health).catch((e) => e);
 		expect(isApiError(err)).toBe(true);
 		expect(err.status).toBe(502);
 		expect(err.body).toBeUndefined();
@@ -106,7 +116,7 @@ describe("call", () => {
 			"fetch",
 			vi.fn(() => Promise.reject(new TypeError("Failed to fetch")))
 		);
-		const err = await call(endpoints.deleteLog).catch((e) => e);
+		const err = await call(endpoints.health).catch((e) => e);
 		expect(err).toBeInstanceOf(TypeError);
 		expect(isApiError(err)).toBe(false);
 	});

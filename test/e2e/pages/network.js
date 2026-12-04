@@ -28,7 +28,7 @@ export class ApiLog {
 
 	/**
 	 * Resolves with the first matching response at or after position `after` (default: the start), waiting for it if
-	 * needed, e.g. `waitFor("POST", "/api/log/entry", { after: api.mark() })` taken before the action.
+	 * needed, e.g. `waitFor("POST", "/api/sync", { after: api.mark() })` taken before the action.
 	 */
 	async waitFor(method, path, { after = 0, timeout = 10_000 } = {}) {
 		const deadline = Date.now() + timeout;

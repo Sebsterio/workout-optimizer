@@ -84,9 +84,9 @@ describe("error handler", () => {
 
 	it("a request without a body is handled like an empty one", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token);
+		const res = await authed("post", "/api/sync", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: entries", fields: ["entries"] } });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: changes, cursor", fields: ["changes", "cursor"] } });
 	});
 });
 
@@ -97,7 +97,7 @@ describe("unknown /api paths", () => {
 			expect(res.status).toBe(404);
 			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
 		}
-		const nested = await api().get("/api/log/does-not-exist");
+		const nested = await api().get("/api/sync/does-not-exist");
 		expect(nested.status).toBe(404);
 		expect(nested.body.error.code).toBe("not_found");
 	});
