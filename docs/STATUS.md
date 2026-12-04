@@ -80,8 +80,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Session A ends with the step 7 design draft (#93): the endpoint contract shape and the sync wire format, as a draft
-  PR into `m4` for the user's approval. Session B starts from the answer on #93.
+- **Blocked (planned stop, ADR 0028): waiting for the user's approval on #93.** Session A ended with the step 7
+  design draft: the endpoint contract shape and the sync wire format, in `shared/` and as addenda to ADRs 0023 and
+  0020, on a draft PR into `m4`. The open questions are on #93. Session B starts from the answer there.
+- Before step 7 runs, the root `.env` needs `APP_URL` (step 7's Origin check) and step 8 needs `BETTER_AUTH_SECRET`
+  (the user adds them; Claude never reads `.env`).
+- Session A hit no usage-limit pause, so the retry watchdog wasn't tested.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command);

@@ -98,3 +98,50 @@ about 8 s. Two devices, sharing one account:
 - M6's "sync correctness with conflict tests" starts from these scenarios, plus end-to-end tests across two browser
   contexts.
 - Logout with a non-empty outbox warns the user before it clears local data.
+
+## Addendum: the wire format (2026-12-04, draft for approval on #93)
+Drafted in M4 step 7, for steps 9 and 10. Code: `shared/src/sync.ts`.
+
+- **HLC string:** `<wall>:<counter>:<node>`, fixed width, so string order is time order.
+  - `wall` is Unix ms, 15 zero-padded digits.
+  - `counter` has 5 digits.
+  - `node` is 16 lowercase hex digits, a random id per device kept in IndexedDB, which breaks ties.
+  - Example: `001796358870123:00002:9f3c1a7be2d04c55`.
+  - The server clamps `wall` to its clock plus 60 s (`HLC_MAX_DRIFT_MS`), stores the clamped stamp, and still names
+    the stamp the client sent in `accepted`.
+- **Change shape:** `{ type, id, hlc, deleted, data }`. `type` is `program`, `logEntry` or `settings`.
+  - A tombstone (`deleted: true`) carries no `data`.
+  - Pulled changes also carry `rev`.
+  - Ids:
+    - programs: a UUID, or `standard`;
+    - log entries: `<YYYY-MM-DD>:<fieldId>`, and the server checks that the id matches `data`;
+    - settings: always `settings`.
+  - **Record data,** following [0021](0021-database-mongodb.md):
+    - A program has a name, a description and up to 30 fields. Each field has an id, a name, a description, an
+      icon key (not a URL), up to 6 levels (`intensity`, `rest`) and up to 4 params (`number` or `checkbox`).
+    - A log entry is `{ date, fieldId, intensity, rest, params, notes }`, with `params` keyed by param id.
+      0021's "level" is `intensity` and `rest`.
+    - Settings is `{ currentProgramId }`.
+  - Every record object rejects unknown keys.
+- **Cursor:** the user's revision counter, an integer. 0 means from the start. The client stores it and never does
+  arithmetic on it.
+- **Request and response:**
+  - In: `{ cursor, changes }`.
+  - Out: `{ accepted, ignored, changes, cursor, more }`.
+  - `accepted` and `ignored` are `{ type, id, hlc }` with the stamp that was sent. The client clears both from its
+    outbox.
+  - The pulled `changes` include the client's own just-pushed ones. Applying them is a no-op, and filtering them out
+    isn't worth the complexity.
+- **Pull paging:** changes after the cursor, in revision order, at most 500 or about 1 MB per page (always at least
+  one change). When `more` is true, the client asks again with `changes: []` and the new cursor.
+- **Push batching:**
+  - The client sends at most 100 changes per request, and stops adding changes before 90 kB serialized. A change
+    larger than that goes alone.
+  - `/api/sync` alone gets a 256 kB JSON limit: the record caps allow a program of about 72 kB in ASCII, and about
+    215 kB in a 3-byte script.
+  - Each request is its own transaction (see Decision), so a failed batch leaves the earlier batches in place and
+    can be retried as is.
+- **`userId`:** never in a request; the server takes it from the session. In code it's a string, Better Auth's id
+  (24 hex digits, `UserId` in `contract.ts`). The proposal for storage is a MongoDB ObjectId in our collections, to
+  match Better Auth's own collections, so one query finds a user's documents everywhere (the #39 scan). Step 8
+  confirms what Better Auth's adapter stores.

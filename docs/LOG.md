@@ -512,3 +512,9 @@ when the history of a past change matters.
     "Log not found" as 400 on `/api/log/entry`, and an empty-body 404 on `/api/program/update`.
   - An invalid `$regex` from a saved id (#34) is MongoDB error 51091; the handler maps it to 400, without the
     database text.
+- 2026-12-04, step 7 design draft (#93), session A's planned stop:
+  - **Size check:** the record caps allow a program change of about 72 kb in ASCII, and about 215 kb in a 3-byte
+    script, because Zod's string limits count characters. That's past step 6's 100 kb JSON limit, so the draft gives
+    `/api/sync` its own 256 kb limit.
+  - Zod 4 nests discriminated unions (`type`, then `deleted`), so a tombstone with data and a live change without
+    data are both rejected by the schema alone.
