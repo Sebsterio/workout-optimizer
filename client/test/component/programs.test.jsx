@@ -81,21 +81,23 @@ describe("Programs page, public list", () => {
 		expect(requests).toBe(1);
 	});
 
-	it("shows the server's message when there are no public programs", async () => {
+	// Before M4 step 7 an empty library answered 404 "No programs found" and the page showed it as an error.
+	it("shows an empty list without an error when there are no public programs", async () => {
+		let requests = 0;
 		server.use(
-			http.get("*/api/programs/public", () =>
-				HttpResponse.json(
-					{ error: { code: "not_found", message: "No programs found" } },
-					{ status: 404 }
-				)
-			)
+			http.get("*/api/programs/public", () => {
+				requests++;
+				return HttpResponse.json([]);
+			})
 		);
 		const store = makeStore();
 		withStandardProgram(store);
 		renderApp("/programs/public", { store });
 
-		await waitFor(() => expect(store.getState().error.msg).toBe("No programs found"));
+		await waitFor(() => expect(requests).toBe(1));
 		expect(screen.getByRole("button", { name: "More" })).toBeVisible();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(store.getState().error.msg).toBe("");
 	});
 
 	it("opens the program preview in the modal when View is clicked", async () => {
