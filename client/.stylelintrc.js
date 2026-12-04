@@ -25,9 +25,6 @@ export default {
 		"scss/dollar-variable-empty-line-before": null,
 		"scss/double-slash-comment-empty-line-before": null,
 		"media-feature-range-notation": null,
-		// Added by stylelint 18 standard config; styles are restyled after M4 (ADR 0027), so not fixed here.
-		"property-no-deprecated": null,
-		"declaration-property-value-keyword-no-deprecated": null,
 		"comment-no-empty": null,
 		"scss/comment-no-empty": null,
 	},

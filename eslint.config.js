@@ -27,7 +27,6 @@ export default defineConfig([
 		files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
 		extends: [js.configs.recommended],
 		linterOptions: { reportUnusedDisableDirectives: "error" },
-		languageOptions: { globals: globals.node },
 		rules: {
 			"no-sequences": "off",
 			"no-unused-vars": ["warn", unusedVarsOptions],
@@ -53,6 +52,13 @@ export default defineConfig([
 			"react-hooks/exhaustive-deps": "warn",
 			"prettier/prettier": "warn",
 		},
+	},
+
+	// Node globals everywhere except the browser code, where `process`, `require` or `__dirname` would throw at run time.
+	{
+		files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+		ignores: ["client/src/**"],
+		languageOptions: { globals: globals.node },
 	},
 
 	{

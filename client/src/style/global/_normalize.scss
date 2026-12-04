@@ -66,6 +66,7 @@ button,
 [type="reset"],
 [type="submit"] {
 	-webkit-appearance: button;
+	// stylelint-disable-next-line declaration-property-value-keyword-no-deprecated -- normalize.css; M4b (ADR 0027)
 	appearance: button;
 }
 

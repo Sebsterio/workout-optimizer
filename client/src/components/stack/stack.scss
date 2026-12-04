@@ -1,9 +1,9 @@
 .stack {
 	width: 100%;
 	display: grid;
-	grid-gap: 1.4rem;
+	gap: 1.4rem;
 
 	&--compact {
-		grid-gap: 1rem;
+		gap: 1rem;
 	}
 }

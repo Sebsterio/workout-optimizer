@@ -9,6 +9,7 @@
 	padding: 0;
 	margin: -1px;
 	overflow: hidden;
+	// stylelint-disable-next-line property-no-deprecated -- the visually-hidden pattern; M4b (ADR 0027)
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
 	border-width: 0;
