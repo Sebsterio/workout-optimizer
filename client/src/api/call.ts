@@ -28,8 +28,6 @@ interface CallInput<E extends Endpoint> {
 	params?: ParamsOf<E>;
 	query?: QueryOf<E>;
 	body?: BodyOf<E>;
-	/** Sent as `x-auth-token` (step 8 switches to cookies). */
-	token?: string | null;
 }
 
 const buildPath = (path: string, params: Record<string, unknown> = {}): string =>
@@ -56,8 +54,8 @@ export async function call<E extends Endpoint>(
 
 	const headers: Record<string, string> = {};
 	if (input.body !== undefined) headers["Content-Type"] = "application/json";
-	if (input.token) headers["x-auth-token"] = input.token;
 
+	// The session is an httpOnly cookie (ADR 0024); `credentials` sends it. No auth header is ever added by hand.
 	const res = await fetch(url, {
 		method: endpoint.method,
 		headers,

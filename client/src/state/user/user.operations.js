@@ -1,39 +1,34 @@
-import { call } from "@/api/call";
-import { endpoints } from "@workout-optimizer/shared";
+import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
+import { isApiError } from "@/api/call";
 
 // error
 import { clearError, getError } from "@/state/error/error.actions";
 import { clearLocalLog } from "@/state/log/log.actions";
 // log
-import { createRemoteLog, removeRemoteLog, syncLog } from "@/state/log/log.operations";
+import { createRemoteLog, syncLog } from "@/state/log/log.operations";
 import { clearLocalProgramsList } from "@/state/programs-list/programs-list.actions";
 // programs-list
-import {
-	createRemoteProgramsList,
-	removeRemoteProgramsList,
-} from "@/state/programs-list/programs-list.operations";
+import { createRemoteProgramsList } from "@/state/programs-list/programs-list.operations";
 import { clearLocalPrograms, setCurrentStandardProgram } from "@/state/programs/programs.actions";
 // programs
-import {
-	removeAllRemotePrivatePrograms,
-	syncPrograms,
-	updateRemotePrograms,
-} from "@/state/programs/programs.operations";
+import { syncPrograms, updateRemotePrograms } from "@/state/programs/programs.operations";
 
 // other
 // user
+import { isIncognito } from "../utils";
+
 import * as $ from "./user.actions";
 
 // ------------------------ loadUser ------------------------------
 
-// Get user data using a locally saved token
-// If not registered, fresh start
+// Ask for the session (an httpOnly cookie the browser sends by itself)
+// If there is none, fresh start
 export const loadUser = () => (dispatch, getState) => {
 	dispatch($.userLoading());
-	const token = getState().user.token;
-	call(endpoints.getUser, { token })
-		.then((result) => {
-			dispatch($.userLoaded(result));
+	getSession()
+		.then((user) => {
+			if (!user) throw new Error("no session");
+			dispatch($.userLoaded(user));
 			dispatch(syncLog());
 			dispatch(syncPrograms());
 		})
@@ -50,11 +45,11 @@ export const loadUser = () => (dispatch, getState) => {
 
 // ------------------------ register ------------------------------
 
-// Create user db collection; get new token; create other db collections
+// Create the account (the server starts the session); create the other db collections
 export const register = (formData) => (dispatch) => {
 	dispatch(clearError());
 	dispatch($.userLoading());
-	call(endpoints.register, { body: formData })
+	signUp(formData)
 		.then((result) => {
 			dispatch($.authSuccess(result));
 			dispatch(createRemoteLog());
@@ -69,11 +64,11 @@ export const register = (formData) => (dispatch) => {
 
 // -------------------------- login ------------------------------
 
-// Get new token and sync store
+// Start a session and sync store
 export const login = (formData) => (dispatch) => {
 	dispatch(clearError());
 	dispatch($.userLoading());
-	call(endpoints.login, { body: formData })
+	signIn(formData)
 		.then((result) => {
 			dispatch($.authSuccess(result));
 			dispatch(syncLog());
@@ -88,7 +83,7 @@ export const login = (formData) => (dispatch) => {
 // -------------------------- logout ------------------------------
 
 // Clear store and persistor; fresh start
-export const logout = () => (dispatch) => {
+const clearLocalData = (dispatch) => {
 	dispatch($.clearUserData());
 	dispatch(clearLocalLog());
 	dispatch(clearLocalPrograms());
@@ -97,16 +92,36 @@ export const logout = () => (dispatch) => {
 	localStorage.clear();
 };
 
+// End the session on the server, then clear local data. The session cookie is httpOnly, so only the server can end
+// it: if sign-out fails (offline, server down), the user stays signed in and sees an error, rather than looking signed
+// out while the next load would sign them back in. A 401 means there's no session to end (e.g. it expired).
+export const logout = () => async (dispatch, getState) => {
+	if (!isIncognito(getState)) {
+		try {
+			await signOut();
+		} catch (err) {
+			if (!(isApiError(err) && err.status === 401)) {
+				dispatch(
+					getError(
+						new Error("Couldn't sign out. Check your connection and try again."),
+						"LOGOUT_FAIL"
+					)
+				);
+				return;
+			}
+		}
+	}
+	clearLocalData(dispatch);
+};
+
 // ----------------------- closeAccount ----------------------------
 
-// Remove all user data from db
-export const closeAccount = (formData) => (dispatch, getState) => {
+// Delete the account with the password. The server checks the password first; then it deletes the user's log,
+// programs and programs list (one transaction) and Better Auth deletes the account and its sessions. On failure
+// nothing is deleted. The session is gone with the account, so only local data is left to clear.
+export const closeAccount = (formData) => (dispatch) => {
 	dispatch(clearError());
-	const token = getState().user.token;
-	dispatch(removeRemoteLog(token));
-	dispatch(removeRemoteProgramsList(token));
-	dispatch(removeAllRemotePrivatePrograms(token));
-	call(endpoints.deleteAccount, { body: formData, token })
-		.then(() => dispatch(logout()))
+	deleteAccount(formData.password)
+		.then(() => clearLocalData(dispatch))
 		.catch((err) => dispatch(getError(err, "CLOSE_ACCOUNT_FAIL")));
 };

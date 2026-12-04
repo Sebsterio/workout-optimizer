@@ -8,7 +8,7 @@ import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
 import { createLogger } from "../../server/logger.ts";
 import { HttpError } from "../../server/middleware/errors.ts";
-import { api, ORIGIN, registerUser, useDatabase } from "./helpers.js";
+import { api, authed, cookieHeader, ORIGIN, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
 
@@ -66,26 +66,27 @@ describe("error handler", () => {
 		const escape = await request(app).get("/api/test/param/%E0%A4%A");
 		expect(escape.status).toBe(400);
 		expect(escape.body).toEqual({ error: { code: "bad_request", message: "Bad request" } });
-		const charset = await request(app).post("/api/auth/login").set("content-type", "application/json; charset=klingon").send("{}");
+		const charset = await request(app).post("/api/log/create").set("content-type", "application/json; charset=klingon").send("{}");
 		expect(charset.status).toBe(415);
 		expect(charset.body).toEqual({ error: { code: "unsupported_media_type", message: "Unsupported media type" } });
 		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
 	});
 
 	it("malformed JSON is 400 bad_request and an oversize body is 413 payload_too_large", async () => {
-		const bad = await api().post("/api/auth/login").set("content-type", "application/json").send("{not json");
+		const bad = await api().post("/api/log/create").set("content-type", "application/json").send("{not json");
 		expect(bad.status).toBe(400);
 		expect(bad.body).toEqual({ error: { code: "bad_request", message: "Invalid request body" } });
 
-		const big = await api().post("/api/auth/login").send({ email: "a@example.test", password: "x".repeat(200 * 1024) });
+		const big = await api().post("/api/log/create").send({ entries: [], padding: "x".repeat(200 * 1024) });
 		expect(big.status).toBe(413);
 		expect(big.body).toEqual({ error: { code: "payload_too_large", message: "Request body too large" } });
 	});
 
 	it("a request without a body is handled like an empty one", async () => {
-		const res = await api().post("/api/auth/login");
+		const user = await registerUser();
+		const res = await authed("post", "/api/log/create", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email, password", fields: ["email", "password"] } });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: entries", fields: ["entries"] } });
 	});
 });
 
@@ -153,30 +154,37 @@ describe("trust proxy", () => {
 });
 
 describe("request logging", () => {
-	it("a login request leaves neither the password nor the credentials headers in the log", async () => {
+	it("a sign-in through Better Auth leaves neither the password, nor the session cookie, nor the credentials headers in the log", async () => {
 		const cap = capturedLogger();
 		const app = createApp({ logger: cap.logger });
 		const user = await registerUser({ password: "correct-horse-battery" });
-		await request(app)
-			.post("/api/auth/login")
-			.set("Origin", ORIGIN)
-			.set("Authorization", "Bearer super-secret-bearer")
-			.set("Cookie", "session=super-secret-cookie")
-			.set("x-auth-token", "super-secret-token")
-			.send({ email: user.email, password: "correct-horse-battery" });
-		await request(app)
-			.post("/api/auth/login")
-			.set("Origin", ORIGIN)
-			.send({ email: user.email, password: "wrong-password-123" });
+		const signIn = (password, extra = {}) => {
+			let req = request(app).post("/api/auth/sign-in/email").set("Origin", ORIGIN).set("X-Forwarded-For", uniqueIp());
+			for (const [name, value] of Object.entries(extra)) req = req.set(name, value);
+			return req.send({ email: user.email, password });
+		};
+		const ok = await signIn("correct-horse-battery", { Authorization: "Bearer super-secret-bearer", "x-auth-token": "super-secret-token" });
+		expect(ok.status).toBe(200);
+		expect((await signIn("wrong-password-123")).status).toBe(401);
+		// The session cookie goes out on a private request and comes back in a Set-Cookie header.
+		const sessionCookie = cookieHeader(ok);
+		const private_ = await request(app).post("/api/log/sync").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({});
+		expect(private_.status).not.toBe(401); // signed in (this user has no log, so the handler answers 404)
+		const out = await request(app).post("/api/auth/sign-out").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({});
+		expect(out.status).toBe(200);
 
 		const text = cap.text();
 		expect(cap.lines().length).toBeGreaterThan(0);
-		for (const secret of ["correct-horse-battery", "wrong-password-123", "super-secret-bearer", "super-secret-cookie", "super-secret-token"]) {
-			expect(text).not.toContain(secret);
-		}
+		const sessionToken = decodeURIComponent(sessionCookie.split("=")[1]).split(".")[0];
+		const secrets = ["correct-horse-battery", "wrong-password-123", "super-secret-bearer", "super-secret-token", sessionCookie, sessionToken, ok.body.token];
+		for (const secret of secrets) expect(text).not.toContain(secret);
 		// It does log the request: method, url, status and the redacted headers.
-		const entry = cap.lines().find((l) => l.req?.url === "/api/auth/login" && l.res);
-		expect(entry).toMatchObject({ req: { method: "POST", headers: { authorization: "[Redacted]", cookie: "[Redacted]" } }, res: { statusCode: 200 } });
+		const entry = cap.lines().find((l) => l.req?.url === "/api/auth/sign-in/email" && l.res?.statusCode === 200);
+		expect(entry).toMatchObject({ req: { method: "POST", headers: { authorization: "[Redacted]" } }, res: { statusCode: 200 } });
+		const cookied = cap.lines().find((l) => l.req?.url === "/api/log/sync" && l.res);
+		expect(cookied.req.headers.cookie).toBe("[Redacted]");
+		const signedOut = cap.lines().find((l) => l.req?.url === "/api/auth/sign-out" && l.res);
+		expect(signedOut.res.headers["set-cookie"]).toBe("[Redacted]");
 	});
 
 	it("logs the path without its query string", async () => {

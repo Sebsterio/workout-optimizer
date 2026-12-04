@@ -7,6 +7,8 @@ const REDACT_PATHS = [
 	"req.headers.authorization",
 	"req.headers.cookie",
 	'req.headers["x-auth-token"]',
+	// A Referer can carry a token in its query string (e.g. a password-reset page, M6).
+	"req.headers.referer",
 	'res.headers["set-cookie"]',
 	"password",
 	"*.password",

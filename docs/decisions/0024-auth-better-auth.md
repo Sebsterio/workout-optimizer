@@ -85,3 +85,47 @@ Options considered:
   ([0006](0006-budget-free-tiers.md)). Its tests use a sender that logs the email instead of sending it.
 - **Version risk.** Better Auth is young and fast-moving: the lockfile pins it, and the auth setup lives in one
   server module, so swapping it later stays local.
+
+## Addendum: what M4 step 8 found (2026-12-04)
+Built in M4 step 8 (#94) with Better Auth 1.7.29. Code: `server/auth.ts`. The "to verify" items above:
+- **Package:** the MongoDB adapter is `@better-auth/mongo-adapter`, a dependency of `better-auth`, imported as
+  `better-auth/adapters/mongodb`. It needs the `mongodb` driver as a peer, so the server depends on `mongodb` directly,
+  at the version Mongoose uses (7.9). The adapter shares Mongoose's client, which enables its transactions.
+- **No `migrate` needed:** the first sign-up creates `user`, `session`, `account`, `verification` and `rateLimit` (a
+  test on an empty database).
+- **Ids:** `user._id` is an ObjectId, and so are `session.userId` and `account.userId`. The API returns the id as a
+  24-hex string, as #93's design assumed (ObjectId in storage, a string in code and on the wire).
+- **Rate limits in MongoDB work:** `rateLimit` holds one document per `<ip>|<path>` key. Sign-up and sign-in get 429
+  from the 4th request in 10 s (Better Auth's default rules). The limit holds across app instances.
+- **Client IP:** Better Auth reads only `x-workout-optimizer-client-ip`. `app.ts` overwrites that header with Express's
+  `req.ip` (`TRUST_PROXY_HOPS`) on every request. A spoofed `X-Forwarded-For` or a client-sent copy of the header can't
+  change the key (tests).
+- **Session durations:** Better Auth's defaults. A session lasts 7 days, is refreshed once a day while in use, and the
+  cookie's Max-Age is 604800.
+- **Cookie:** `better-auth.session_token`, httpOnly, `SameSite=Lax`, `Path=/`. It's `Secure` and named
+  `__Secure-better-auth.session_token` exactly when `APP_URL` is https (`useSecureCookies` follows the URL, not
+  `NODE_ENV`, because e2e runs production on http).
+- **Origin check:** Better Auth skips it by default when `NODE_ENV` is `test` or `TEST` is set (Vitest sets both).
+  `advanced.disableOriginCheck: false` is set explicitly, so the check behaves the same in every environment.
+- **Account deletion:** Better Auth accepts a deletion with a fresh session and no password. A `before` hook requires
+  the password. `beforeDelete` clears our collections in one transaction (a test forces a failure and sees a
+  rollback). A scan of every collection then finds neither the user's id nor their email (#39). A published program
+  keeps its author's display name; that's #122, for step 9's model.
+- **Sign-up with a taken email** answers 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (the accepted exception above).
+  Sign-in answers 401 `INVALID_EMAIL_OR_PASSWORD` both for an unknown email and for a wrong password (#37).
+- **Logs:** Better Auth's own messages go through pino at warn level and above, as message text only.
+- **Hardening from the step 8 review:**
+  - `app.ts` forwards only the five paths the app uses (`AUTH_PATHS`: sign-up, sign-in, sign-out, get-session,
+    delete-user). Better Auth writes a rate-limit row for every request it sees, so any other path gets our JSON 404, including a used path in another case or with a trailing slash.
+  - Bodies are JSON within the API's 100 kb limit (413), and a non-JSON body gets 415. Better Auth itself reads any
+    size.
+  - A display name is at most 100 characters as sent (Better Auth stores it untrimmed) and isn't only whitespace.
+    Better Auth checks only that it's a string.
+  - `/delete-user` is limited to 3 per 10 s, like sign-in, because it checks a password.
+  - `onAPIError.throw`: errors that aren't Better Auth's own reach our error handler, so they get pino logs and the
+    JSON 500.
+  - `afterDelete` runs `deleteUserData` again, which catches a row another session wrote in between. If Better Auth's
+    deletion fails after ours, the data is gone but the account stays; deleting again completes it. `afterDelete` is
+    best effort: its failure is logged, and the deletion still answers 200.
+  - Sign-out that fails (offline, server error) keeps the user signed in with an error. The httpOnly cookie can only
+    be ended by the server.

@@ -11,22 +11,20 @@
 	},
 	"dependencies": {
 		"@workout-optimizer/shared": "*",
-		"bcryptjs": "^2.4.3",
+		"better-auth": "^1.7.29",
 		"compression": "^1.7.4",
 		"dotenv": "^8.2.0",
 		"express": "^5.3.0",
 		"helmet": "^8.3.0",
-		"jsonwebtoken": "^9.0.2",
+		"mongodb": "^7.9.1",
 		"mongoose": "^9.13.2",
 		"pino": "^10.4.0",
 		"pino-http": "^11.0.0",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@types/bcryptjs": "^2.4.6",
 		"@types/compression": "^1.8.1",
 		"@types/express": "^5.0.6",
-		"@types/jsonwebtoken": "^9.0.10",
 		"@types/supertest": "^7.2.1"
 	}
 }

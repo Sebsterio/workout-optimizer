@@ -109,7 +109,7 @@ describe("POST /api/program/update", () => {
 describe("POST /api/program/publish", () => {
 	authGuardTests("post", "/api/program/publish");
 
-	it("200 with a token, sets the author to the user's name and id to the _id string", async () => {
+	it("200 with a session, sets the author to the session user's name and id to the _id string", async () => {
 		const user = await registerUser({ name: "Ann" });
 		const res = await authed("post", "/api/program/publish", user.token).send({ name: "Open", fields: "[]", description: "d", dateModified: DATE });
 		expect(res.status).toBe(200);
@@ -137,7 +137,7 @@ describe("POST /api/program/publish", () => {
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/32 (fixed in M4 step 7)
-	it("#32: publishing without a token is 401", async () => {
+	it("#32: publishing without a session is 401", async () => {
 		const res = await api().post("/api/program/publish").send({ name: "Open", fields: "[]" });
 		expect(res.status).toBe(401);
 	});

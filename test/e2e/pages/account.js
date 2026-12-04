@@ -64,12 +64,40 @@ export class AccountPage {
 		await expect(this.logOutButton).toBeVisible();
 	}
 
-	// Number of keys the app keeps in localStorage (session token, persisted redux state)
+	// Number of keys the app keeps in localStorage (persisted redux state; never a token)
 	storedKeyCount() {
 		return this.page.evaluate(() => Object.keys(localStorage).length);
 	}
 
 	async logOut() {
 		await this.logOutButton.click();
+	}
+
+	// Everything in localStorage and sessionStorage, as { local: {key: value}, session: {key: value} }
+	storage() {
+		return this.page.evaluate(() => ({
+			local: Object.fromEntries(Object.entries(localStorage)),
+			session: Object.fromEntries(Object.entries(sessionStorage)),
+		}));
+	}
+
+	// The cookies the browser holds for the app (httpOnly ones included), and the ones script can read
+	cookies() {
+		return this.page.context().cookies();
+	}
+
+	scriptVisibleCookies() {
+		return this.page.evaluate(() => globalThis.document.cookie);
+	}
+
+	// The delete form: open it from the account page, then confirm with a password
+	async openDeleteForm() {
+		await this.page.getByRole("button", { name: "Delete account", exact: true }).click();
+		await expect(this.page.getByRole("button", { name: "CLOSE ACCOUNT", exact: true })).toBeVisible();
+	}
+
+	async confirmDelete(password) {
+		await this.field("Password").fill(password);
+		await this.page.getByRole("button", { name: "CLOSE ACCOUNT", exact: true }).click();
 	}
 }

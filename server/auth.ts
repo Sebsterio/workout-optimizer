@@ -1,0 +1,161 @@
+// Better Auth (ADR 0024): email and password, cookie sessions stored in MongoDB, rate limits stored in MongoDB, and
+// account deletion that clears our own collections first. Everything auth-specific lives in this module, so swapping
+// the library later stays local.
+//
+// Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
+// endpoints read the session through sessionUser().
+
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { fromNodeHeaders } from "better-auth/node";
+import type { Request } from "express";
+import mongoose from "mongoose";
+import type { Logger } from "pino";
+import { z } from "zod";
+
+import { HttpError } from "./middleware/errors.ts";
+import Log from "./models/log.ts";
+import Program from "./models/program.ts";
+import ProgramsList from "./models/programs-list.ts";
+
+/**
+ * The request header Better Auth reads the client IP from (rate limits, session tracking). app.ts writes it from
+ * Express's req.ip (TRUST_PROXY_HOPS) on every request, overwriting whatever the client sent, so a client can't pick
+ * its own IP by sending this header or X-Forwarded-For.
+ */
+export const CLIENT_IP_HEADER = "x-workout-optimizer-client-ip";
+
+/**
+ * The Better Auth endpoints the app uses. app.ts forwards only these to Better Auth: every request it sees writes a
+ * rate-limit row keyed by IP and path, so unknown paths (and endpoints we don't use) go to the JSON 404 instead.
+ */
+export const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/sign-out", "/get-session", "/delete-user"] as const;
+
+/**
+ * A display name: shown to everyone as a published program's author. Better Auth stores the name as sent, so the
+ * length bound applies to the raw string, and it must have something besides whitespace.
+ */
+const DisplayName = z
+	.string()
+	.max(100)
+	.refine((name) => name.trim().length > 0);
+
+export interface AuthOptions {
+	/** The app's own origin: Better Auth's base URL and its only trusted origin. */
+	appOrigin: string;
+	/** BETTER_AUTH_SECRET: signs the session cookie. */
+	secret: string;
+	/** The app's pino logger: Better Auth's own messages go there instead of stderr. */
+	logger: Logger;
+}
+
+/**
+ * Deletes everything our own collections hold for a user, in one transaction (#39). It runs before Better Auth deletes
+ * its own documents (user, sessions, accounts) and again after, which catches a row another session wrote in between.
+ * If Better Auth's deletion fails, the data is gone but the account stays, and deleting again completes it.
+ */
+export async function deleteUserData(userId: string): Promise<void> {
+	await mongoose.connection.transaction(async (session) => {
+		await Log.deleteMany({ userId }, { session });
+		await Program.deleteMany({ userId }, { session });
+		await ProgramsList.deleteMany({ userId }, { session });
+	});
+}
+
+function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
+	const db = mongoose.connection.db;
+	if (!db) throw new HttpError(503, "unavailable", "Database unavailable");
+
+	return betterAuth({
+		appName: "Workout Optimizer",
+		baseURL: appOrigin,
+		basePath: "/api/auth",
+		secret,
+		trustedOrigins: [appOrigin],
+		// The same driver and connection as Mongoose; the client enables Better Auth's transactions.
+		database: mongodbAdapter(db, { client: mongoose.connection.getClient() }),
+		emailAndPassword: { enabled: true },
+		// Session durations: Better Auth's defaults (7 days, refreshed once a day while in use), recorded in ADR 0024.
+		user: {
+			deleteUser: {
+				enabled: true,
+				beforeDelete: async (user) => deleteUserData(user.id),
+				// Best effort: the account is already gone here, so a failure is logged instead of failing the request (the
+				// client would show a failed deletion and lose the cookie-clearing answer).
+				afterDelete: async (user) => {
+					await deleteUserData(user.id).catch((err: unknown) =>
+						logger.error({ err, component: "better-auth" }, "afterDelete: clearing user data again failed")
+					);
+				},
+			},
+		},
+		rateLimit: {
+			// On in every environment (Better Auth's default is production only), so the tests see the real limits.
+			enabled: true,
+			// In MongoDB, so the limits hold across instances and restarts (ADR 0024).
+			storage: "database",
+			// Better Auth's defaults limit sign-in and sign-up to 3 per 10 s; deletion checks a password too, so it gets the
+			// same limit (the default for other paths is 100 per 10 s).
+			customRules: { "/delete-user": { window: 10, max: 3 } },
+		},
+		advanced: {
+			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+			// Explicit, so the origin check (trustedOrigins) runs in every environment: Better Auth skips it by default when
+			// NODE_ENV is "test" or TEST is set, which Vitest does.
+			disableOriginCheck: false,
+			// Secure exactly when the app is served over https (not by NODE_ENV: e2e runs production on http).
+			useSecureCookies: appOrigin.startsWith("https:"),
+		},
+		hooks: {
+			// Deleting an account always asks for the password (ADR 0024). Better Auth would otherwise accept a fresh
+			// session alone.
+			before: createAuthMiddleware(async (ctx) => {
+				if (ctx.path === "/delete-user") {
+					const password: unknown = ctx.body?.password;
+					if (typeof password !== "string" || password.length === 0) {
+						throw new APIError("BAD_REQUEST", { message: "Password is required to delete the account" });
+					}
+				}
+				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
+				// published program's author, so its length is bounded too.
+				const name: unknown = ctx.body?.name;
+				if (ctx.path === "/sign-up/email" && typeof name === "string" && !DisplayName.safeParse(name).success) {
+					throw new APIError("BAD_REQUEST", { message: "Name must be 1 to 100 characters" });
+				}
+			}),
+		},
+		telemetry: { enabled: false },
+		// Errors that aren't Better Auth's own (a database failure, a failed beforeDelete) are rethrown to app.ts, so they
+		// reach our error handler: logged through pino, answered with the JSON 500. Its own errors stay its responses.
+		onAPIError: { throw: true },
+		// Through pino (JSON lines, redaction) at the same levels. Messages only: arguments can hold request data.
+		logger: {
+			level: "warn",
+			log: (level, message) => logger[level]({ component: "better-auth" }, message),
+		},
+	});
+}
+
+export type Auth = ReturnType<typeof buildAuth>;
+
+/**
+ * Better Auth for an app. It is built on first use, because it needs Mongoose's connection, and the app is built
+ * before server.ts (or a test) connects.
+ */
+export function createAuthProvider(options: AuthOptions): () => Auth {
+	let auth: Auth | undefined;
+	return () => (auth ??= buildAuth(options));
+}
+
+export interface SessionUser {
+	id: string;
+	name: string;
+}
+
+/** The signed-in user from the session cookie. Throws 401 without a valid session. */
+export async function sessionUser(getAuth: () => Auth, req: Request): Promise<SessionUser> {
+	const session = await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session) throw new HttpError(401, "unauthorized", "Not signed in");
+	return { id: session.user.id, name: session.user.name };
+}
