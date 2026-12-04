@@ -1,4 +1,5 @@
 import React from "react";
+import type { ReactNode } from "react";
 
 import { getClassNamesFromProps } from "@/utils/component";
 
@@ -11,7 +12,13 @@ import "./snippet.scss";
  * 	 Firsts child fills the rest and grows to fill height
  *************************************************/
 
-export const Snippet = (props) => {
+interface SnippetProps {
+	children?: ReactNode;
+	highlight?: boolean;
+	greyedOut?: boolean;
+}
+
+export const Snippet = (props: SnippetProps) => {
 	const classes = getClassNamesFromProps("snippet", props, ["highlight", "greyedOut"]);
 
 	const children = React.Children.toArray(props.children);

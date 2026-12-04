@@ -1,8 +1,19 @@
+import type { ReactNode } from "react";
+
 import { getClassNamesFromProps } from "@/utils/component";
 
 import "./row.scss";
 
-export const Row = (props) => {
+interface RowProps {
+	children?: ReactNode;
+	wrap?: boolean;
+	spread?: boolean;
+	stretch?: boolean;
+	center?: boolean;
+	even?: boolean;
+}
+
+export const Row = (props: RowProps) => {
 	const { children } = props;
 
 	const classes = getClassNamesFromProps("row", props, [

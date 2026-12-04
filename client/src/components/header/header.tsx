@@ -1,8 +1,10 @@
 import { NavLink } from "react-router";
 
+import type { NavRoute } from "@/routes/routes";
+
 import "./header.scss";
 
-const Header = ({ routes }) => {
+const Header = ({ routes }: { routes: NavRoute[] }) => {
 	return (
 		<header className="header">
 			<div className="header__wrap">

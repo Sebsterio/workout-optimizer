@@ -1,8 +1,18 @@
+import type { ReactNode } from "react";
+
 import { getClassNamesFromProps } from "@/utils/component";
 
 import "./text.scss";
 
-export const Text = (props) => {
+interface TextProps {
+	children?: ReactNode;
+	size?: string | number;
+	secondary?: boolean;
+	center?: boolean;
+	right?: boolean;
+}
+
+export const Text = (props: TextProps) => {
 	const { children } = props;
 
 	const classes = getClassNamesFromProps("text", props, [

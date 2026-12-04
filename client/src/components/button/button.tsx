@@ -1,11 +1,23 @@
+import type { MouseEventHandler, ReactNode } from "react";
+
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 
 import "./button.scss";
 
-export const Button = (props) => {
+interface ButtonProps {
+	text?: string;
+	children?: ReactNode;
+	handler?: MouseEventHandler<HTMLButtonElement>;
+	/** A data attribute: [name, value] renders `data-name="value"`. */
+	data?: [string, string];
+	active?: boolean;
+	disabled?: boolean;
+}
+
+export const Button = (props: ButtonProps) => {
 	const { text, children, handler, data } = props;
 
-	const attributes = {
+	const attributes: Record<string, unknown> = {
 		onClick: handler,
 		className: getClassNamesFromProps("button", props, ["active"]),
 		...getAttributesFromProps(props, ["disabled"]),

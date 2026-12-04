@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import "./page.scss";
 
 /*************************************************
@@ -7,7 +9,7 @@ import "./page.scss";
  * Content: no assumptions
  *************************************************/
 
-export const Page = ({ children }) => {
+export const Page = ({ children }: { children?: ReactNode }) => {
 	return (
 		<div className="page">
 			<div className="page__content">{children}</div>

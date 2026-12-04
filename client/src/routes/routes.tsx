@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
 import Account from "@/containers/account";
@@ -15,8 +16,15 @@ import programsIcon from "@/assets/icons/nav/programs.svg";
 import statisticsIcon from "@/assets/icons/nav/statistics.svg";
 import trackerIcon from "@/assets/icons/nav/tracker.svg";
 
+export interface NavRoute {
+	path: string;
+	name: string;
+	inNavBar: boolean;
+	icon: string;
+}
+
 // Nav bar entries (the Header renders these)
-export const routes = [
+export const routes: NavRoute[] = [
 	{ path: "/", name: "Tracker", inNavBar: true, icon: trackerIcon },
 	{ path: "/programs", name: "Programs", inNavBar: true, icon: programsIcon },
 	{ path: "/statistics", name: "Statistics", inNavBar: true, icon: statisticsIcon },
@@ -24,7 +32,7 @@ export const routes = [
 	{ path: "/options", name: "Options", inNavBar: true, icon: optionsIcon },
 ];
 
-const page = (element) => <Guarded>{element}</Guarded>;
+const page = (element: ReactNode) => <Guarded>{element}</Guarded>;
 
 // The route table. Every route sits under the start guard (RequireStart). Routes that need an account (RequireAccount,
 // a layout route in containers/guards) would go in a nested <Route element={<RequireAccount />}>; none does yet, because

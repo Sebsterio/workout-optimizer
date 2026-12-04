@@ -1,6 +1,14 @@
+import type { ReactNode } from "react";
+
 import "./heading.scss";
 
-export const Heading = ({ children, text, small }) => {
+interface HeadingProps {
+	children?: ReactNode;
+	text?: string;
+	small?: boolean;
+}
+
+export const Heading = ({ children, text, small }: HeadingProps) => {
 	let classes = "heading";
 	if (small) classes += " heading--small";
 

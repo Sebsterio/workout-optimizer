@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 
@@ -12,7 +13,32 @@ import "./input.scss";
  *
  *****************************************************/
 
-export const Input = (props) => {
+type InputTarget = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+export interface InputProps {
+	type?: string;
+	label?: ReactNode;
+	handler: (value: string, target: InputTarget) => void;
+	/** For a select: [value, display name] pairs. */
+	options?: [string, string][];
+	/** A data attribute: [name, value] renders `data-name="value"`. */
+	data?: [string, string];
+	id?: string;
+	name?: string;
+	value?: string | number;
+	min?: number | string;
+	max?: number | string;
+	placeholder?: string;
+	disabled?: boolean;
+	checked?: boolean;
+	cols?: number;
+	rows?: number;
+	// classNames
+	column?: boolean;
+	narrow?: boolean;
+}
+
+export const Input = (props: InputProps) => {
 	const { type, label, handler, options, data } = props;
 
 	// A labelled input gets a stable unique id (or the one passed in) that its label's htmlFor points at
@@ -27,7 +53,11 @@ export const Input = (props) => {
 	]);
 
 	// Input element HTML attributes
-	const attributes = {
+	const attributes: Record<string, unknown> & {
+		className: string;
+		onChange: (e: ChangeEvent<InputTarget>) => void;
+		id?: string;
+	} = {
 		className: "input__input",
 		onChange: (e) => handler(e.target.value, e.target),
 		...getAttributesFromProps(props, [
@@ -72,6 +102,6 @@ export const Input = (props) => {
 	);
 };
 
-export const TextInput = (props) => <Input type="text" {...props} />;
+export const TextInput = (props: Omit<InputProps, "type">) => <Input type="text" {...props} />;
 
-export const TextArea = (props) => <Input type="textarea" {...props} />;
+export const TextArea = (props: Omit<InputProps, "type">) => <Input type="textarea" {...props} />;

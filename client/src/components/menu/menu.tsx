@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import "./menu.scss";
 
 /*************************************************
@@ -9,7 +11,15 @@ import "./menu.scss";
  *   Pass it where the content can overflow (axe: scrollable-region-focusable, #115)
  *************************************************/
 
-export const Menu = ({ size = "xl", header, footer, contentLabel, children }) => {
+interface MenuProps {
+	size?: string;
+	header?: ReactNode;
+	footer?: ReactNode;
+	contentLabel?: string;
+	children?: ReactNode;
+}
+
+export const Menu = ({ size = "xl", header, footer, contentLabel, children }: MenuProps) => {
 	return (
 		<div className={`menu menu--h-${size}`}>
 			{header && <div className="menu__header">{header}</div>}

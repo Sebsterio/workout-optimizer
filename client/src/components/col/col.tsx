@@ -1,4 +1,5 @@
 import React from "react";
+import type { ReactNode } from "react";
 
 import "./col.scss";
 
@@ -8,7 +9,12 @@ import "./col.scss";
  * Child-content: stretched
  *************************************************/
 
-export const Col = ({ children, firstChildDominant }) => {
+interface ColProps {
+	children?: ReactNode;
+	firstChildDominant?: boolean;
+}
+
+export const Col = ({ children, firstChildDominant }: ColProps) => {
 	let classes = "column";
 	if (firstChildDominant) classes += " column--firstChildDominant";
 

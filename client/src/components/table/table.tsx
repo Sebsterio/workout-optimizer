@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 import "./table.scss";
 
-export const TableCell = ({ children, head }) => {
+export const TableCell = ({ children, head }: { children?: ReactNode; head?: boolean }) => {
 	return head ? (
 		<th className="table__cell">{children}</th>
 	) : (
@@ -8,11 +10,18 @@ export const TableCell = ({ children, head }) => {
 	);
 };
 
+interface TableProps {
+	headCells: ReactNode[];
+	emptyCornerCell?: boolean;
+	/** Rows of cells; a falsy row is skipped. */
+	bodyRows: (ReactNode[] | null | undefined | false)[];
+}
+
 export const Table = ({
 	headCells, // array of cells
 	emptyCornerCell, // add empty left-most head cell
 	bodyRows, // array of rows (row = array of cells)
-}) => (
+}: TableProps) => (
 	<table className="table">
 		<thead>
 			<tr className="table__row">

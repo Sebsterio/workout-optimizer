@@ -1,8 +1,25 @@
 import React from "react";
+import type { ReactElement } from "react";
 
 import "./picker.scss";
 
-export const PickerItem = ({ id, name, fallback, background, selected, onSelect }) => {
+export interface PickerItemProps {
+	id: string;
+	name: string;
+	fallback?: string;
+	background?: string;
+	selected?: boolean;
+	onSelect?: () => void;
+}
+
+export const PickerItem = ({
+	id,
+	name,
+	fallback,
+	background,
+	selected,
+	onSelect,
+}: PickerItemProps) => {
 	return (
 		<li title={name}>
 			<label
@@ -26,11 +43,17 @@ export const PickerItem = ({ id, name, fallback, background, selected, onSelect 
 	);
 };
 
-export const Picker = ({ children, selectedId, onSelect: handleSelect }) => {
+interface PickerProps {
+	children: ReactElement<PickerItemProps> | ReactElement<PickerItemProps>[];
+	selectedId: string;
+	onSelect: (id: string) => void;
+}
+
+export const Picker = ({ children, selectedId, onSelect: handleSelect }: PickerProps) => {
 	// internal state, e.g. hover effects ...
 	return (
 		<ul className="picker">
-			{React.Children.map(children, (child) =>
+			{React.Children.map(children, (child: ReactElement<PickerItemProps>) =>
 				React.cloneElement(child, {
 					selected: child.props.id === selectedId,
 					onSelect: () => handleSelect(child.props.id),

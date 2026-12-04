@@ -12,11 +12,21 @@
  *
  *****************************************************/
 
-export const getAttributesFromProps = (props, items) => {
-	const attributes = {};
+/** An attribute to copy from props: its name, or [name, condition = true, modifier]. */
+export type AttributeItem<P> =
+	| (keyof P & string)
+	| [name: keyof P & string, condition?: boolean, modifier?: (value: never) => unknown];
+
+export const getAttributesFromProps = <P extends object>(
+	props: P,
+	items: AttributeItem<P>[]
+): Record<string, unknown> => {
+	const attributes: Record<string, unknown> = {};
 
 	items.forEach((item) => {
-		let attrName, condition, modifier;
+		let attrName: keyof P & string;
+		let condition: boolean | undefined;
+		let modifier: ((value: never) => unknown) | undefined;
 
 		if (Array.isArray(item)) {
 			[attrName, condition = true, modifier] = item;
@@ -28,7 +38,8 @@ export const getAttributesFromProps = (props, items) => {
 		const attrVal = props[attrName];
 		if (attrVal === undefined || !condition) return;
 
-		attributes[attrName] = modifier ? modifier(attrVal) : attrVal;
+		// The modifier is declared per call for the prop it reads; the value here is that prop's.
+		attributes[attrName] = modifier ? modifier(attrVal as never) : attrVal;
 	});
 
 	return attributes;
@@ -56,19 +67,28 @@ export const getAttributesFromProps = (props, items) => {
  *
  *****************************************************/
 
-export const getClassNamesFromProps = (classes, props, items) => {
+/** A prop to turn into a class: its name, or [name, option]. */
+export type ClassItem<P> =
+	(keyof P & string) | [name: keyof P & string, option?: "value-only" | "name-and-value"];
+
+export const getClassNamesFromProps = <P extends object>(
+	classes: string,
+	props: P,
+	items: ClassItem<P>[]
+): string => {
 	const baseClass = classes.split(" ")[0];
 	const newClasses = [classes];
 
 	items.forEach((item) => {
-		let propName, option;
+		let propName: keyof P & string;
+		let option: "value-only" | "name-and-value" | undefined;
 		if (Array.isArray(item)) [propName, option] = item;
 		else propName = item;
 
 		const propValue = props[propName];
 		if (!propValue && propValue !== 0) return;
 
-		let string;
+		let string: unknown;
 		if (option === "value-only") string = propValue;
 		else if (option === "name-and-value") string = `${propName}-${propValue}`;
 		else string = propName;
