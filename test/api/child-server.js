@@ -33,7 +33,8 @@ export async function startServer({ database, env = {} }) {
 	const { TEST: _test, VITEST: _vitest, ...inherited } = process.env;
 	child = spawn(process.execPath, ["server/server.ts"], {
 		cwd: root,
-		env: { ...inherited, MONGO_URI: mongoUri, PORT: String(port), NODE_ENV: "test", ...env },
+		// LOG_LEVEL info: the startup lines below are pino log lines (the API project sets it to silent).
+		env: { ...inherited, MONGO_URI: mongoUri, PORT: String(port), NODE_ENV: "test", LOG_LEVEL: "info", ...env },
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 	const exited = new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
@@ -43,7 +44,7 @@ export async function startServer({ database, env = {} }) {
 	const ready = new Promise((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`server did not start. Output:\n${output}`)), 30_000);
 		const check = setInterval(() => {
-			if (output.includes("Server started") && output.includes("MongoDB Connected...")) {
+			if (output.includes("Server started") && output.includes("MongoDB connected")) {
 				clearTimeout(timer);
 				clearInterval(check);
 				resolve();

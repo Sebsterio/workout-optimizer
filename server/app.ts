@@ -73,7 +73,7 @@ export function createApp({
 	routes,
 }: AppOptions = {}): Express {
 	const app = express();
-	const getAuth = createAuthProvider({ appOrigin, secret: authSecret });
+	const getAuth = createAuthProvider({ appOrigin, secret: authSecret, logger });
 
 	// A hop count, never `true`: with `true` a client could pick its own req.ip through X-Forwarded-For.
 	app.set("trust proxy", trustProxyHops);

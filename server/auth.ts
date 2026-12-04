@@ -11,6 +11,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
+import type { Logger } from "pino";
 
 import { HttpError } from "./middleware/errors.ts";
 import Log from "./models/log.ts";
@@ -29,6 +30,8 @@ export interface AuthOptions {
 	appOrigin: string;
 	/** BETTER_AUTH_SECRET: signs the session cookie. */
 	secret: string;
+	/** The app's pino logger: Better Auth's own messages go there instead of stderr. */
+	logger: Logger;
 }
 
 /** Deletes everything our own collections hold for a user, in one transaction (#39). Better Auth then deletes its own. */
@@ -40,7 +43,7 @@ export async function deleteUserData(userId: string): Promise<void> {
 	});
 }
 
-function buildAuth({ appOrigin, secret }: AuthOptions) {
+function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 	const db = mongoose.connection.db;
 	if (!db) throw new HttpError(503, "unavailable", "Database unavailable");
 
@@ -68,6 +71,9 @@ function buildAuth({ appOrigin, secret }: AuthOptions) {
 		},
 		advanced: {
 			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+			// Explicit, so the origin check (trustedOrigins) runs in every environment: Better Auth skips it by default when
+			// NODE_ENV is "test" or TEST is set, which Vitest does.
+			disableOriginCheck: false,
 			// Secure exactly when the app is served over https (not by NODE_ENV: e2e runs production on http).
 			useSecureCookies: appOrigin.startsWith("https:"),
 		},
@@ -83,6 +89,11 @@ function buildAuth({ appOrigin, secret }: AuthOptions) {
 			}),
 		},
 		telemetry: { enabled: false },
+		// Through pino (JSON lines, redaction) at the same levels. Messages only: arguments can hold request data.
+		logger: {
+			level: "warn",
+			log: (level, message) => logger[level]({ component: "better-auth" }, message),
+		},
 	});
 }
 

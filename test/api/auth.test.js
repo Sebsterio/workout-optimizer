@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { startServer, useChildServer } from "./child-server.js";
-import { api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import { api, app, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
 useChildServer();
@@ -319,6 +319,22 @@ describe("the old token header", () => {
 
 // Better Auth turns its own origin check off when NODE_ENV is "test" (which Vitest sets), so the in-process tests above
 // can't see it. This starts the real server with NODE_ENV=development.
+// server/auth.ts sets disableOriginCheck: false, so the check also runs here, where Vitest sets NODE_ENV=test
+// (Better Auth's default would skip it).
+describe("Better Auth's origin check (in-process, NODE_ENV=test)", () => {
+	it("a cross-origin sign-in is refused with 403 and sets no cookie", async () => {
+		const user = await registerUser();
+		const res = await request(app)
+			.post("/api/auth/sign-in/email")
+			.set("Origin", "https://evil.example")
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ email: user.email, password: user.password });
+		expect(res.status).toBe(403);
+		expect(res.body).toMatchObject({ code: "INVALID_ORIGIN" });
+		expect(res.headers["set-cookie"]).toBeUndefined();
+	});
+});
+
 describe("Better Auth's origin check (a real server, NODE_ENV=development)", () => {
 	it("refuses a request from another origin, or without Origin, and keeps the session", async () => {
 		const { base } = await startServer({ database: "auth-origin", env: { NODE_ENV: "development" } });
