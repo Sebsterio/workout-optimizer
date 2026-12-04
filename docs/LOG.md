@@ -424,3 +424,26 @@ when the history of a past change matters.
   - this docs-only PR is the check that a green, guardrail-free squash into `m4` merges.
   - Not checked live: the guardrail-path refusal on a real PR. Claude can't create a PR that touches `.claude/`,
     because the edit guard blocks it, so that branch is covered by the hook tests and a fixture only.
+
+## M4
+- 2026-12-04, step 1 (#87), workspaces and TypeScript scaffolding. Forced or surprising:
+  - **Create React App and a `client/tsconfig.json` don't mix.** CRA treats a `tsconfig.json` as a TypeScript project,
+    rewrites it, and refuses to run next to `jsconfig.json`. The client's config is `client/tsconfig.app.json` until
+    step 2 replaces CRA.
+  - **react-scripts 5 declares `typescript` as an optional peer `^3.2.1 || ^4`.** With TypeScript 6 in the same tree,
+    npm fails with ERESOLVE. A scoped root `overrides` entry (`react-scripts` → `typescript: $typescript`) satisfies
+    it; it goes with react-scripts in step 2.
+  - **The client stays CommonJS until step 2.** CRA's webpack 5 requires fully specified imports (`./App.js`) in a
+    `"type": "module"` package, so the client gets `"type": "module"` with Vite. The root, `server` and `shared` are
+    ESM now.
+  - **One root lockfile resolved the client's ranges afresh.** The old `client/package-lock.json` can't be imported,
+    so direct client dependencies moved forward within their `^` ranges (for example prettier 3.2.5 → 3.10.2,
+    sass 1.71.1 → 1.108.2, axios 1.6.7 → 1.22.0, stylelint 16.5.0 → 16.26.1). Prettier 3.10 indents a comment in
+    `client/src/serviceWorker.js` differently, so that file was reformatted (whitespace only). Pinning the old
+    versions with `npm install -w client <pkg>@<old>` was tried and dropped: it nests them in `client/node_modules`,
+    where the hoisted `sass-loader` can't find `sass`, and the build fails with "Cannot find module 'sass'".
+  - **stylelint 16.26 writes `client/.stylelintcache`.** `.stylelintrc.js` has `cache: true`; 16.5 ignored it, 16.26
+    honours it. The file is now in `client/.gitignore`.
+  - **The edit guard's shell heuristic blocks some reads.** A read-only `grep` whose arguments held both
+    `server.js"` and a `.claude/` path was blocked by `guard-edit.mjs`. `.claude/settings.json` was read with the Read
+    tool instead (reported on #104).

@@ -1,0 +1,12 @@
+{
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		// Node 26 runs .ts files directly, so relative imports name the .ts file.
+		"allowImportingTsExtensions": true,
+		"types": ["node"]
+	},
+	"include": ["src"],
+	"exclude": ["node_modules"]
+}
