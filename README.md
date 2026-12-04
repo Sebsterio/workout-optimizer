@@ -76,7 +76,7 @@ The tests pin today's behaviour, known bugs included, so later migrations can be
 needs `.env` or the dev database.
 
 ```powershell
-npm test                 # API tests (test/api) and client unit tests (client/test/unit), with Vitest
+npm test                 # Vitest: API (test/api), client unit (client/test/unit) and component tests (client/test/component)
 npm run test:api         # API tests only
 npm run client-test      # client unit tests only
 npm run client-build     # then the end-to-end tests:
@@ -99,6 +99,12 @@ npm run test:e2e:debug   # a visible browser that pauses before every step (Play
     `npm run test:e2e:debug -- test/e2e/logout.spec.js`.
   - `test/e2e/publish-browse.spec.js` runs its tests in order, each building on the one before. Run that file as a
     whole, not one of its tests alone.
+- Component tests render a page's container in jsdom with Testing Library, against the real Redux reducers, and mock
+  the API with MSW (`client/test/component/server.js`); a request no test declared fails the test.
+- Every end-to-end test fails on a console error or warning, or an uncaught page error (`test/e2e/fixtures.js`). A
+  known one is allowed per test with `test.use({ allowConsole: [{ pattern, issue }] })`, linking its issue.
+- `test/e2e/z-a11y.spec.js` runs axe (WCAG 2.2 AA) on each core page and pins the violations known today, each linked
+  to its issue, so a new violation and a fixed one both fail it.
 - Tests named `#<issue>: …` and marked `it.fails` or `test.fail()` are **expected to fail**: they describe the fix for an
   open bug or security issue. When the fix lands they turn red, and the fix flips them.
 
