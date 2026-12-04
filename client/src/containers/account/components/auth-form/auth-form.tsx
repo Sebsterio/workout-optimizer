@@ -1,8 +1,30 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { Button, Heading, Input, Stack, Text } from "@/components";
 
-const AuthForm = ({ mode, goBack, login, register, update, connect, remove }) => {
+export type AuthFormMode = "login" | "register" | "update" | "connect" | "remove";
+
+export interface AuthFormData {
+	name: string;
+	email: string;
+	password: string;
+	newPassword: string;
+}
+
+type Submit = (data: AuthFormData) => void;
+
+export interface AuthFormProps {
+	mode: AuthFormMode;
+	goBack: () => void;
+	login: Submit;
+	register: Submit;
+	update: Submit;
+	connect: Submit;
+	remove: Submit;
+}
+
+const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: AuthFormProps) => {
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -10,15 +32,15 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }) =>
 
 	// ---------------------- Render ----------------------
 
-	const nameInput = (label) => (
+	const nameInput = (label: string) => (
 		<Input type="text" name="name" label={label} value={name} handler={setName} />
 	);
 
-	const emailInput = (label) => (
+	const emailInput = (label: string) => (
 		<Input type="email" name="email" label={label} value={email} handler={setEmail} />
 	);
 
-	const passwordInput = (label) => (
+	const passwordInput = (label: string) => (
 		<Input type="password" name="password" label={label} value={password} handler={setPassword} />
 	);
 
@@ -32,11 +54,11 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }) =>
 		/>
 	);
 
-	const submitButton = (label, handler) => (
+	const submitButton = (label: string, handler: Submit) => (
 		<Button text={label} handler={() => handler({ name, email, password, newPassword })} />
 	);
 
-	const formFields = {
+	const formFields: Record<AuthFormMode, ReactNode> = {
 		login: (
 			<>
 				{emailInput("Email")}

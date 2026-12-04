@@ -7,7 +7,7 @@ export type ModalMode = "log-entry" | "program-field" | "program";
 
 // The data differs by mode (each menu documents its own); the modal only carries it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type ModalData = Record<string, any>;
+export type ModalData = Record<string, any>;
 
 interface ModalState {
 	isOpen: boolean;

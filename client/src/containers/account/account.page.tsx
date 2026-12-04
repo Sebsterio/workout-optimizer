@@ -1,13 +1,23 @@
+import type { SessionUser } from "@/api/auth";
 import { useState } from "react";
 
 import { Button, Heading, Page, Stack } from "@/components";
 
 import AuthForm from "./components/auth-form";
+import type { AuthFormMode } from "./components/auth-form/auth-form";
 
-const AccountPage = ({ user, isLocal, logout, skipAuth, clearError }) => {
-	const [form, setForm] = useState(null);
+interface AccountPageProps {
+	user: SessionUser | null;
+	isLocal: boolean;
+	logout: () => void;
+	skipAuth: () => void;
+	clearError: () => void;
+}
 
-	const openForm = (mode) => {
+const AccountPage = ({ user, isLocal, logout, skipAuth, clearError }: AccountPageProps) => {
+	const [form, setForm] = useState<AuthFormMode | null>(null);
+
+	const openForm = (mode: AuthFormMode) => {
 		clearError();
 		setForm(mode);
 	};

@@ -1,18 +1,29 @@
 import { Component } from "react";
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { Button, Heading, Page, Stack, Text } from "@/components";
 
 // Declarative mode has no `errorElement`, so each top-level route wraps its element in this boundary. A render error
 // shows a recoverable message instead of a blank app; "Try again" and any navigation reset it.
-export class RouteErrorBoundary extends Component {
-	state = { error: null };
+interface BoundaryProps {
+	children?: ReactNode;
+	/** The router location key: a change resets the boundary. */
+	resetKey: string;
+}
 
-	static getDerivedStateFromError(error) {
+interface BoundaryState {
+	error: unknown;
+}
+
+export class RouteErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+	state: BoundaryState = { error: null };
+
+	static getDerivedStateFromError(error: unknown): BoundaryState {
 		return { error };
 	}
 
-	componentDidUpdate(prevProps) {
+	componentDidUpdate(prevProps: BoundaryProps) {
 		if (this.state.error && prevProps.resetKey !== this.props.resetKey) this.reset();
 	}
 
@@ -34,7 +45,7 @@ export class RouteErrorBoundary extends Component {
 }
 
 // Resets on location change
-export const Guarded = ({ children }) => {
+export const Guarded = ({ children }: { children?: ReactNode }) => {
 	const { key } = useLocation();
 	return <RouteErrorBoundary resetKey={key}>{children}</RouteErrorBoundary>;
 };

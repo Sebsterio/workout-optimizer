@@ -1,6 +1,11 @@
 import "./alert.scss";
 
-const Alert = ({ errorMessage, clearError }) => {
+interface AlertProps {
+	errorMessage: string;
+	clearError: () => void;
+}
+
+const Alert = ({ errorMessage, clearError }: AlertProps) => {
 	if (errorMessage)
 		return (
 			<div className="alert">
