@@ -10,9 +10,10 @@
 		"test": "react-scripts test",
 		"build": "react-scripts build",
 		"eject": "react-scripts eject",
-		"lint:script": "eslint --ext .js,.jsx .",
+		"lint:script": "eslint --ext .js,.jsx,.ts,.tsx .",
 		"lint:styles": "stylelint \"**/*.(s)css\"",
 		"lint": "npm run lint:script & npm run lint:styles",
+		"typecheck": "tsc --noEmit -p tsconfig.app.json",
 		"fix": "npm run lint:script -- --fix & npm run lint:styles -- --fix",
 		"format": "prettier --write .",
 		"browserlist": "npx update-browserslist-db@latest && npx browserslist"

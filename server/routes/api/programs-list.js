@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 
-const auth = require("../../middleware/auth");
-const ProgramsList = require("../../models/programs-list");
+import auth from "../../middleware/auth.js";
+import ProgramsList from "../../models/programs-list.js";
 
 const router = express.Router();
 
@@ -82,4 +82,4 @@ router.delete("/", auth, async (req, res) => {
 
 // ----------------------------------------------------------------
 
-module.exports = router;
+export default router;

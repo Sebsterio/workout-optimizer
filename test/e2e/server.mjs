@@ -1,11 +1,10 @@
-// Starts the app for the end-to-end tests: an in-memory MongoDB and the production server (server.js), which serves the
+// Starts the app for the end-to-end tests: an in-memory MongoDB and the production server (server/server.js), which serves the
 // client build. Playwright runs this as its webServer (playwright.config.mjs).
 //
 // No .env or secrets: every variable the server reads is set here, and dotenv never overrides a variable that is
 // already set. Run `npm run client-build` first.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,4 +46,4 @@ async function stop() {
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 
-createRequire(import.meta.url)("../../server.js");
+await import("../../server/server.js");

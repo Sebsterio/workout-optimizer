@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const Schema = mongoose.Schema;
 
@@ -13,4 +13,4 @@ const ProgramsListSchema = new Schema({
 
 const ProgramsList = mongoose.model("programs-list", ProgramsListSchema);
 
-module.exports = ProgramsList;
+export default ProgramsList;
