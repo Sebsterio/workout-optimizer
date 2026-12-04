@@ -1,8 +1,7 @@
 // The endpoint contract (ADR 0023, addendum of 2026-12-04). Each endpoint is one plain object: method, path, auth, the
 // request schemas (params, query, body) and the success response. The server's route() and the client's call() read the
 // same object, so a request and its handler can't drift apart.
-//
-// DRAFT for approval on #93: the shape is what's under review. No handler uses it yet.
+// Approved on #93 (2026-12-04).
 
 import { z } from "zod";
 

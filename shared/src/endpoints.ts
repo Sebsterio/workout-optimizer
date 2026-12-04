@@ -8,8 +8,7 @@
 //
 // Request objects use z.object (unknown keys are stripped), because today's client sends extra keys (e.g. a whole
 // program with its UI flags). The new sync endpoint (sync.ts) uses z.strictObject.
-//
-// DRAFT for approval on #93.
+// Approved on #93 (2026-12-04).
 
 import { z } from "zod";
 
@@ -166,7 +165,7 @@ export const listPublicPrograms = endpoint({
 	path: "/api/programs/public",
 	auth: "none",
 	request: {},
-	// Today an empty library answers 404 `not_found` (open question on #93: 200 with []).
+	// An empty library answers 200 with [] (before step 7: 404 `not_found`; approved on #93).
 	response: { status: 200, body: z.array(Program) },
 });
 
@@ -175,8 +174,9 @@ export const syncPrograms = endpoint({
 	path: "/api/programs/sync",
 	auth: "required",
 	request: { body: z.object({ dateModified: IsoDate.optional() }) },
-	// The saved programs in list order; the starter program appears as the string "standard".
-	response: { status: 200, body: z.array(z.union([Program, z.literal("standard")])), orNoContent: true },
+	// The saved programs in list order; the starter program appears as the string "standard", and a saved id with no
+	// program as null.
+	response: { status: 200, body: z.array(z.union([Program, z.literal("standard"), z.null()])), orNoContent: true },
 });
 
 export const deleteProgram = endpoint({

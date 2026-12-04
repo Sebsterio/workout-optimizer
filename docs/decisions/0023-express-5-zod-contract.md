@@ -74,7 +74,7 @@ Facts checked on 2026-12-03:
   routes keep their tests, ported to the contract.
 - The M2 helper that builds the app stays the only file that knows how the app is made.
 
-## Addendum: the contract shape (2026-12-04, draft for approval on #93)
+## Addendum: the contract shape (2026-12-04, approved on #93)
 Drafted in M4 step 7, before any handler is converted ([0028](0028-m4-integration-branch.md)). Code:
 `shared/src/contract.ts` and `shared/src/endpoints.ts`.
 

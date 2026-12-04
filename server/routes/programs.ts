@@ -48,16 +48,12 @@ export function register(route: Route): void {
 		const programIdsRegex = programIds.map((programId) => `(${programId})`).join("|");
 		const foundPrograms = await Program.find({ id: { $regex: programIdsRegex } });
 
-		// Sort found programs in same order as programsList. An id with no program is left out (the old answer had a
-		// null there, which the contract doesn't allow).
-		const sorted: (ReturnType<typeof toProgram> | "standard")[] = [];
-		for (const id of programIds) {
-			if (id === "standard") sorted.push(id);
-			else {
-				const found = foundPrograms.find((program) => program.id === id);
-				if (found) sorted.push(toProgram(found));
-			}
-		}
+		// Sort found programs in same order as programsList; an id with no program answers null, as before step 7.
+		const sorted: (ReturnType<typeof toProgram> | "standard" | null)[] = programIds.map((id) => {
+			if (id === "standard") return id;
+			const found = foundPrograms.find((program) => program.id === id);
+			return found ? toProgram(found) : null;
+		});
 		return sorted;
 	});
 

@@ -99,7 +99,7 @@ about 8 s. Two devices, sharing one account:
   contexts.
 - Logout with a non-empty outbox warns the user before it clears local data.
 
-## Addendum: the wire format (2026-12-04, draft for approval on #93)
+## Addendum: the wire format (2026-12-04, approved on #93)
 Drafted in M4 step 7, for steps 9 and 10. Code: `shared/src/sync.ts`.
 
 - **HLC string:** `<wall>:<counter>:<node>`, fixed width, so string order is time order.
