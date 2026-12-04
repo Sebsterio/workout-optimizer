@@ -1,47 +1,40 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
+import { NotFound } from "./pages/not-found.js";
 import { ProgramEditor } from "./pages/program-editor.js";
 import { ProgramsPage } from "./pages/programs.js";
 
-// #54 (https://github.com/Sebsterio/workout-optimizer/issues/54): /edit-program with no program selected crashes
-// the page instead of rendering something usable.
-const ISSUE = "https://github.com/Sebsterio/workout-optimizer/issues/54";
+// #54 (https://github.com/Sebsterio/workout-optimizer/issues/54): the editor with no program selected used to crash
+// the page. The program id is in the URL now, so the old /edit-program URL redirects to the Programs page and an
+// unknown id shows the not-found view.
 
-// The crash is the known exception to the console fixture: the uncaught error
-test.use({ allowConsole: [{ pattern: /Cannot destructure property/, issue: ISSUE }] });
-
-// Returns the uncaught page errors raised by the /edit-program load only.
-async function openEditProgramDirectly(page) {
+async function startOffline(page) {
 	const account = new AccountPage(page);
 	await account.goto();
 	await account.useOffline();
 	await new App(page).expectHeaderVisible();
-
-	const errors = [];
-	page.on("pageerror", (err) => errors.push(err.message));
-	// A full page load, so nothing has selected a program to edit
-	await page.goto("/edit-program");
-	return errors;
 }
 
-test("#54: /edit-program with no program selected crashes today (the page renders nothing and throws)", async ({ page }) => {
-	const errors = await openEditProgramDirectly(page);
+test("#54: /edit-program with no program selected redirects to the Programs page", async ({ page }) => {
+	await startOffline(page);
 
-	// ProgramMenu destructures the edited program, which is undefined
-	await expect.poll(() => errors.join("\n")).toMatch(/destructure/);
+	// A full page load, so nothing has selected a program to edit
+	await new ProgramEditor(page).gotoLegacy();
+
+	await new ProgramsPage(page).expectOpen();
 	await new ProgramEditor(page).expectNotRendered();
-	await new App(page).expectMainEmpty();
 });
 
-test("#54: /edit-program with no program selected should render something usable", async ({ page }) => {
-	test.fail();
-	test.info().annotations.push({ type: "issue", description: ISSUE });
+test("an unknown program id shows the not-found view instead of the editor", async ({ page }) => {
+	await startOffline(page);
 
-	await openEditProgramDirectly(page);
+	await new ProgramEditor(page).goto(`no-such-program-${Date.now()}`);
 
-	// Wanted: the editor, or a redirect to the Programs page
-	const editor = new ProgramEditor(page);
-	const programs = new ProgramsPage(page);
-	await expect(editor.heading.or(programs.heading)).toBeVisible({ timeout: 3000 });
+	const notFound = new NotFound(page);
+	await notFound.expectShown();
+	await expect(notFound.homeLink).toBeVisible();
+	await new ProgramEditor(page).expectNotRendered();
+	// The header stays, so the user can navigate away
+	await new App(page).expectHeaderVisible();
 });

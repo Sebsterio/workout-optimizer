@@ -61,11 +61,6 @@ export const setCurrentStandardProgram = () => ({
 	type: $.SET_CURRENT_STANDARD_PROGRAM,
 });
 
-export const setEditedProgram = (data) => ({
-	type: $.SET_EDITED_PROGRAM,
-	payload: data,
-});
-
 // --- Remove local collection ---
 
 export const clearLocalProgramsGroup = () => ({

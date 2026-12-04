@@ -1,28 +1,30 @@
-import { Redirect } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 
 import { Button, Heading, Menu, Page, Row, Stack } from "@/components";
+import NotFound from "@/containers/not-found";
+import { PRIVATE_PROGRAMS_PATH, PUBLIC_PROGRAMS_PATH, programEditPath } from "@/routes/paths";
 
 import { ProgramsListFetched, ProgramsListSaved } from "./components";
 
-const ProgramsPage = ({ match, history, setEditedProgram, clearError }) => {
-	const { list } = match.params;
+const ProgramsPage = ({ clearError }) => {
+	const { list } = useParams();
+	const navigate = useNavigate();
 
-	if (!list) return <Redirect to="/programs/private" />;
+	if (list !== "private" && list !== "public") return <NotFound />;
 
 	const openPrivateList = () => {
 		clearError();
-		history.replace("/programs/private");
+		navigate(PRIVATE_PROGRAMS_PATH, { replace: true });
 	};
 
 	const openPublicList = () => {
 		clearError();
-		history.replace("/programs/public");
+		navigate(PUBLIC_PROGRAMS_PATH, { replace: true });
 	};
 
 	const editProgram = (program) => {
 		clearError();
-		setEditedProgram(program.id);
-		history.push("/edit-program");
+		navigate(programEditPath(program.id));
 	};
 
 	const menuHeader = (

@@ -143,6 +143,7 @@ export const duplicateProgram = (program) => (dispatch) => {
 
 // Modify current program and PUT it to db
 // If customizing a public program, create new remote program
+// Returns the new ID when a public program was customized (the editor's URL must follow), otherwise undefined
 export const modifyProgram = (data) => (dispatch) => {
 	const { program } = data;
 	const { isPublic } = program;
@@ -154,8 +155,9 @@ export const modifyProgram = (data) => (dispatch) => {
 	};
 
 	if (isPublic) {
-		dispatch(customizeSavedPublicProgram(data));
+		const newId = dispatch(customizeSavedPublicProgram(data));
 		dispatch(updateProgramsList());
+		return newId;
 	} else {
 		dispatch($.modifyLocalSavedProgram({ ...data }));
 		dispatch(updateRemoteProgram(program));
@@ -173,11 +175,11 @@ export const customizeSavedPublicProgram = (data) => (dispatch, getState) => {
 		isPublic: false,
 	};
 	dispatch($.modifyLocalSavedProgram({ ...data }));
-	dispatch($.setEditedProgram(newId));
 
 	// Get from state in case reducer modifies it
 	const customizedProgram = getSavedProgramById(getState(), newId);
 	dispatch(createRemoteProgram(customizedProgram));
+	return newId;
 };
 
 // --------------------- createRemoteProgram ----------------------
@@ -227,7 +229,7 @@ const updateRemoteProgram = (program) => (dispatch, getState) => {
 	const token = getTokenConfig(getState);
 
 	axios
-		.post("api/program/update", data, token)
+		.post("/api/program/update", data, token)
 		.then((res) => {
 			console.log(res);
 			if (res.status === 404) dispatch(createRemoteProgram(program));

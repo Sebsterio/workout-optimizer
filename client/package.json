@@ -22,7 +22,7 @@
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"react-redux": "^9.3.1",
-		"react-router-dom": "^5.2.0",
+		"react-router": "^8.5.3",
 		"redux": "^4.0.5",
 		"redux-persist": "^6.0.0",
 		"redux-thunk": "^2.3.0",

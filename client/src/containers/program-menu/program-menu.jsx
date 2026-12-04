@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 
 import {
 	Button,
@@ -11,10 +12,12 @@ import {
 	TextArea,
 	TextInput,
 } from "@/components";
+import { PRIVATE_PROGRAMS_PATH } from "@/routes/paths";
 
 import { ProgramFieldSnippet } from "./components";
 
-const ProgramMenu = ({ program, modify, publish, openModal, history }) => {
+const ProgramMenu = ({ program, modify, publish, openModal }) => {
+	const navigate = useNavigate();
 	const { name, description, fields, isPublishing, isPublished, isPublic } = program;
 
 	const [newName, setNewName] = useState(name);
@@ -38,7 +41,9 @@ const ProgramMenu = ({ program, modify, publish, openModal, history }) => {
 		setNewDesc(description);
 	};
 
-	const goBack = () => history.goBack();
+	// With no in-app history to go back to (a deep link or reload), go to the programs list
+	const goBack = () =>
+		window.history.state?.idx > 0 ? navigate(-1) : navigate(PRIVATE_PROGRAMS_PATH);
 
 	const menuHeader = <Heading>Edit Program</Heading>;
 

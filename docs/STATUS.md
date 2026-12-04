@@ -18,6 +18,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   are gone; a Vitest `component` project (jsdom, Testing Library 16, MSW 3) tests each core page's container; every
   e2e test fails on console errors or page errors (`test/e2e/fixtures.js`); axe scans each core page
   (`test/e2e/z-a11y.spec.js`). Fixed: #66 (labels), #115 (scroll regions). Pinned for M4b: #114 (colour contrast).
+  Step 4 (#90) is done: React Router 8 (declarative) with the route table in `client/src/routes/routes.jsx`, start and
+  account guards as layout routes, an error boundary per page, a not-found view, and the editor at
+  `/programs/:programId/edit` (the URL is the only record of which program is edited). Fixed: #54. One request of
+  #44 (`/api/program/update`) is absolute now; #44 stays open for step 7.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -70,7 +74,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Session A continues with step 4 (#90): React Router 8 (closes #54).
+- Session A continues with step 5 (#91): Mongoose 9 and a replica set in tests.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command);

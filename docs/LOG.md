@@ -483,3 +483,15 @@ when the history of a past change matters.
     colour-contrast may stay open past M4 (ROADMAP done condition 3).
   - **The a11y spec is `z-a11y.spec.js`**: the specs share one database and run in name order, and the scan publishes
     a program, which broke `publish-browse`'s empty-state test when it ran first.
+- 2026-12-04, step 4 (#90), React Router 8. Forced or surprising:
+  - **Declarative mode has no `errorElement`** (it belongs to the data routers), so the per-route error boundary is
+    our own class component, `RouteErrorBoundary`, reset on navigation.
+  - **The nested editor URL broke a relative API path.** From `/programs/<id>/edit`, `"api/program/update"` resolves
+    under `/programs/<id>/`. It is absolute now, so the `it.fails("#44: …")` test for that one request flipped to a
+    normal test. #44 itself stays open: the other relative paths go with the typed `call()` in step 7.
+  - **`state.programs.editing` is gone.** The URL id is the only record of the edited program. Editing a public program
+    makes a copy with a new id, so the editor and the field modal navigate (replace) to the copy's URL.
+  - **No route needs an account yet** (publishing is a button), so `RequireAccount` exists with tests but guards
+    nothing until step 8.
+  - **Legacy `/edit-program` redirects to `/programs/private`**: that's #54's expected result for a missing program,
+    and keeps old bookmarks working.

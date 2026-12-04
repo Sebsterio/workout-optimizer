@@ -42,19 +42,20 @@ afterEach(() => {
 });
 
 describe("updateRemoteProgram (through modifyProgram)", () => {
-	it("posts to the relative path 'api/program/update' with the token header", async () => {
+	it("posts to the absolute path '/api/program/update' with the token header", async () => {
 		axios.post.mockResolvedValue({ status: 200 });
 		const { dispatch } = makeStore(baseState());
 		dispatch(modifyProgram({ program, replaceProps: { name: "N" } }));
 		await flush();
 		expect(axios.post).toHaveBeenCalledTimes(1);
 		const [url, , config] = axios.post.mock.calls[0];
-		expect(url).toBe("api/program/update");
+		expect(url).toBe("/api/program/update");
 		expect(config.headers["x-auth-token"]).toBe("tok");
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/44
-	it.fails("#44: uses an absolute path for the update request", async () => {
+	// #44 (https://github.com/Sebsterio/workout-optimizer/issues/44) for this request: the editor now lives at
+	// /programs/:programId/edit, where a relative path would resolve to /programs/<id>/api/program/update.
+	it("uses an absolute path for the update request, whatever page it is sent from", async () => {
 		axios.post.mockResolvedValue({ status: 200 });
 		const { dispatch } = makeStore(baseState());
 		dispatch(modifyProgram({ program, replaceProps: {} }));
@@ -69,7 +70,7 @@ describe("updateRemoteProgram (through modifyProgram)", () => {
 		await flush();
 		expect(axios.post).toHaveBeenCalledTimes(1);
 		expect(actions.map((a) => a.type)).toContain("GET_ERROR");
-		expect(axios.post.mock.calls.map((c) => c[0])).toEqual(["api/program/update"]);
+		expect(axios.post.mock.calls.map((c) => c[0])).toEqual(["/api/program/update"]);
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/42

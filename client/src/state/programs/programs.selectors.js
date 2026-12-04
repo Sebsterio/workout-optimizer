@@ -6,9 +6,6 @@ export const getAreProgramsDownloading = (state) => state.programs.downloading;
 
 export const getCurrentProgram = (state) => state.programs.saved[0];
 
-export const getEditedProgram = (state) =>
-	state.programs.saved.find((program) => program.id === state.programs.editing);
-
 export const getCurrentProgramFields = (state) => state.programs.saved[0].fields;
 
 export const getIsSaved = (state, program) =>
