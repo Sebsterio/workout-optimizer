@@ -39,7 +39,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   password and clears our collections in one transaction. `BETTER_AUTH_SECRET` replaces `JWT_SECRET`; jsonwebtoken
   and bcryptjs are gone. The client uses Better Auth's client (`client/src/api/auth.ts`); no token is kept in
   client storage. Server logs (startup and Better Auth's) go through pino. Fixed: #36, #37 (sign-in), #39.
-  Facts verified on MongoDB are in ADR 0024's addendum. Follow-ups: #121, #122.
+  Facts verified on MongoDB are in ADR 0024's addendum. Follow-ups: #121, #122, #124, #125.
+  Step 9 (#95) is done: the sync data model (`programs`, `logEntries`, `settings`, `syncCounters`, `publicPrograms`;
+  `strict: "throw"`, unique `{ userId, id }`), `POST /api/sync` (a push transaction with the counter first, a 60 s
+  stamp clamp, duplicates and stale changes ignored, a snapshot pull in pages) and the public library at
+  `/api/library`, with the hybrid logical clock in `shared/src/hlc.ts`. Spike A's scenarios are API tests. The old
+  endpoints still serve today's client (their `Program` model now uses `legacyPrograms`). Flaky-test lead: #126.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -92,7 +97,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Step 9 (#95): the data model and `POST /api/sync` on the server.
+- Step 10 (#96): the client on Dexie and the sync service; Redux goes.
 - Session A and session B so far hit no usage-limit pause, so the retry watchdog wasn't tested.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →

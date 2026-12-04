@@ -551,3 +551,15 @@ when the history of a past change matters.
   - **Old browsers kept the JWT in persisted state;** a redux-persist migration (version 1) drops `user.token`.
   - `npm run dev` + smoke on the dev database created Better Auth's collections there. The old `users` collection
     is abandoned (ADR 0013); the user is asked to drop it.
+- 2026-12-04, step 8 merged (PR #123, 4d1bbfd) after two review rounds. The first found unbounded bodies and names
+  on Better Auth's paths, its server errors bypassing our handler, an offline sign-out that only looked signed out,
+  and a 100-per-10-s limit on delete-user. The second found case and trailing-slash variants of the path allowlist.
+- 2026-12-04, step 9 (#95), sync on the server. Tests first (test-writer, from a written spec), then the code
+  (migrator). Forced or surprising:
+  - **The old `Program` model and the new records both wanted `programs`.** The old one moved to `legacyPrograms`
+    until step 11 (ADR 0021 addendum).
+  - **A transaction's session can't run operations in parallel** (MongoDB error 117), so the pull reads the three
+    collections one after another.
+  - **A flaky 401 right after sign-up** under the full parallel API run, also on step 8's code: #126. It didn't
+    reproduce in 1500 sequential sign-ups.
+  - Account deletion deletes the user's published copies; asked on #122 whether to anonymise instead.

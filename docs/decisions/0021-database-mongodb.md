@@ -84,3 +84,17 @@ MongoDB with transactions.
 - **Size.** 0.5 GB holds on the order of a million log entries, which is more than v1 needs.
 - **Revisit** this ADR if statistics or integrity needs outgrow what MongoDB gives. The Postgres option above is the
   recorded alternative.
+
+## Addendum: M4 step 9 (2026-12-04)
+Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.ts`, `server/routes/library.ts`.
+- The collections are as in the table above. Each synced record is `{ userId, id, hlc, rev, deleted, data }`, with
+  `data` absent on a tombstone. `data` is validated by the shared Zod schemas, so it's stored as one Mixed field.
+  `strict: "throw"` and the indexes apply to the record envelope.
+- `userId` is stored as an ObjectId, like Better Auth's own ids (approved on #93; confirmed in step 8).
+- **The old `Program` model moved to the `legacyPrograms` collection** until step 11 removes it. It used to share
+  the `programs` name with the new records. Its data is abandoned (ADR 0013); the user drops the old collections.
+- **The public library** lives at `GET /api/library` (the 20 newest, newest first) and `POST /api/library` (publish,
+  with a session). It sits beside the old `/api/programs/public` until step 11. A published copy gets a new UUID and
+  keeps its field ids.
+- **Account deletion also deletes the user's published copies** (`publicPrograms` by `authorId`), so the #39 scan
+  finds nothing. This was the privacy-safe choice; the user may switch it to anonymising (#122).
