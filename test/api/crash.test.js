@@ -84,10 +84,12 @@ describe("POST /api/program/create without name and fields", () => {
 		const res = await sendBadProgram(base);
 		expect(res.status).toBe(400);
 		const body = await res.json();
-		expect(body).toEqual({ error: { code: "bad_request", message: "Invalid fields: fields, name" } });
+		expect(body).toEqual({
+			error: { code: "bad_request", message: "Invalid fields: fields, id, name", fields: ["fields", "id", "name"] },
+		});
 		const after = await fetch(`${base}/api/programs/public`, { signal: AbortSignal.timeout(5_000) });
-		expect(after.status).toBe(404);
-		expect(await after.json()).toEqual({ error: { code: "not_found", message: "No programs found" } });
+		expect(after.status).toBe(200);
+		expect(await after.json()).toEqual([]);
 		expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])).toBe("running");
 	}, 60_000);
 });

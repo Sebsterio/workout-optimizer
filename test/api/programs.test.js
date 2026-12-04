@@ -9,12 +9,12 @@ const DATE = "2020-05-01T10:00:00.000Z";
 const make = (userId, id, extra = {}) => Program.create({ userId, id, name: `Program ${id}`, fields: "[]", ...extra });
 
 describe("GET /api/programs/public", () => {
-	it("404 No programs found when no program is public", async () => {
+	it("200 with [] when no program is public", async () => {
 		const user = await registerUser();
 		await make(user.id, "private-1");
 		const res = await api().get("/api/programs/public");
-		expect(res.status).toBe(404);
-		expect(res.body).toEqual({ error: { code: "not_found", message: "No programs found" } });
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual([]);
 	});
 
 	it("200 with public programs only, without a token", async () => {

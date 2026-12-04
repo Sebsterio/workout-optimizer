@@ -29,7 +29,7 @@ const COVERED = [
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 20 covered API endpoints", () => {
+	it("has exactly the 20 covered API endpoints, which are the contract's", () => {
 		const routes = listRoutes();
 		expect(routes).toHaveLength(20);
 		expect([...routes].sort()).toEqual([...COVERED].sort());

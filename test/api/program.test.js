@@ -48,18 +48,19 @@ describe("POST /api/program/create", () => {
 describe("POST /api/program/update", () => {
 	authGuardTests("post", "/api/program/update");
 
-	it("404 with an empty body when the program does not exist", async () => {
+	// The empty 404 became an ErrorBody under the contract (approved on #93).
+	it("404 not_found when the program does not exist", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/program/update", user.token).send({ id: "nope", name: "x" });
+		const res = await authed("post", "/api/program/update", user.token).send({ id: "nope", name: "x", fields: "[]" });
 		expect(res.status).toBe(404);
-		expect(res.text).toBe("");
+		expect(res.body).toEqual({ error: { code: "not_found", message: "Program not found" } });
 	});
 
 	it("401 Unauthorized for another user's program; nothing changes", async () => {
 		const owner = await registerUser();
 		const other = await registerUser();
 		await Program.create({ ...program(), userId: owner.id });
-		const res = await authed("post", "/api/program/update", other.token).send({ id: "p1", name: "Hacked" });
+		const res = await authed("post", "/api/program/update", other.token).send({ id: "p1", name: "Hacked", fields: "[]" });
 		expect(res.status).toBe(401);
 		expect(res.body).toEqual({ error: { code: "unauthorized", message: "Unauthorized" } });
 		expect((await Program.findOne({ id: "p1" })).name).toBe("Push");
@@ -82,13 +83,14 @@ describe("POST /api/program/update", () => {
 		expect(stored.dateModified.toISOString()).toBe("2021-01-01T00:00:00.000Z");
 	});
 
-	it("leaves description and fields unchanged when they are not sent (Mongoose 6 drops undefined keys)", async () => {
+	// `fields` is required by the contract now, so only the description can be left out (Mongoose 6 drops undefined keys).
+	it("leaves the description unchanged when it is not sent", async () => {
 		const user = await registerUser();
 		await Program.create({ ...program(), userId: user.id });
-		const res = await authed("post", "/api/program/update", user.token).send({ id: "p1", name: "Pull" });
+		const res = await authed("post", "/api/program/update", user.token).send({ id: "p1", name: "Pull", fields: "[1]" });
 		expect(res.status).toBe(200);
 		const stored = await Program.findOne({ id: "p1" });
-		expect(stored).toMatchObject({ name: "Pull", description: "desc", fields: "[]" });
+		expect(stored).toMatchObject({ name: "Pull", description: "desc", fields: "[1]" });
 		expect(stored.dateModified.toISOString()).toBe(DATE);
 	});
 
@@ -96,7 +98,7 @@ describe("POST /api/program/update", () => {
 		const owner = await registerUser();
 		const other = await registerUser();
 		await Program.create({ ...program(), userId: owner.id });
-		await authed("post", "/api/program/update", owner.token).send({ id: "p1", userId: other.id, isPublic: true, author: "X" });
+		await authed("post", "/api/program/update", owner.token).send({ id: "p1", name: "Push", fields: "[]", userId: other.id, isPublic: true, author: "X" });
 		const stored = await Program.findOne({ id: "p1" });
 		expect(stored.userId).toBe(owner.id);
 		expect(stored.isPublic).toBeUndefined();
@@ -105,32 +107,37 @@ describe("POST /api/program/update", () => {
 });
 
 describe("POST /api/program/publish", () => {
-	it("200 without a token, defaults the author to Guest and sets id to the _id string", async () => {
-		const res = await api().post("/api/program/publish").send({ name: "Open", fields: "[]", description: "d", dateModified: DATE });
+	authGuardTests("post", "/api/program/publish");
+
+	it("200 with a token, sets the author to the user's name and id to the _id string", async () => {
+		const user = await registerUser({ name: "Ann" });
+		const res = await authed("post", "/api/program/publish", user.token).send({ name: "Open", fields: "[]", description: "d", dateModified: DATE });
 		expect(res.status).toBe(200);
 		expect(res.text).toBe("");
 
 		const stored = await Program.findOne({ name: "Open" });
-		expect(stored).toMatchObject({ author: "Guest", isPublic: true, description: "d", fields: "[]" });
+		expect(stored).toMatchObject({ author: "Ann", isPublic: true, description: "d", fields: "[]" });
 		expect(stored.userId).toBeUndefined();
 		expect(stored.id).toBe(String(stored._id));
 		expect((await Program.findOne({ name: "Open" }).lean()).id).toBe(String(stored._id));
 	});
 
-	it("keeps a given author name, whoever sends it", async () => {
-		await api().post("/api/program/publish").send({ author: "Anyone", name: "Open", fields: "[]" });
-		expect((await Program.findOne({ name: "Open" })).author).toBe("Anyone");
+	it("ignores an author the client sends", async () => {
+		const user = await registerUser({ name: "Ann" });
+		await authed("post", "/api/program/publish", user.token).send({ author: "Anyone", name: "Open", fields: "[]" });
+		expect((await Program.findOne({ name: "Open" })).author).toBe("Ann");
 	});
 
 	it("400 bad_request naming the missing field when name or fields is missing; nothing is stored", async () => {
-		const res = await api().post("/api/program/publish").send({ fields: "[]" });
+		const user = await registerUser();
+		const res = await authed("post", "/api/program/publish", user.token).send({ fields: "[]" });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: name" } });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: name", fields: ["name"] } });
 		expect(await Program.countDocuments()).toBe(0);
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/32
-	it.fails("#32: publishing without a token is 401", async () => {
+	// https://github.com/Sebsterio/workout-optimizer/issues/32 (fixed in M4 step 7)
+	it("#32: publishing without a token is 401", async () => {
 		const res = await api().post("/api/program/publish").send({ name: "Open", fields: "[]" });
 		expect(res.status).toBe(401);
 	});

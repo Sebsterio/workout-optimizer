@@ -24,8 +24,8 @@ describe("POST /api/log/create", () => {
 
 	it("a second create for the same user is accepted", async () => {
 		const user = await registerUser();
-		const first = await authed("post", "/api/log/create", user.token).send({});
-		const second = await authed("post", "/api/log/create", user.token).send({});
+		const first = await authed("post", "/api/log/create", user.token).send({ entries: [] });
+		const second = await authed("post", "/api/log/create", user.token).send({ entries: [] });
 		expect(first.status).toBe(201);
 		expect(second.status).toBe(201);
 		expect(await Log.countDocuments({ userId: user.id })).toBe(2);
@@ -34,15 +34,15 @@ describe("POST /api/log/create", () => {
 	// https://github.com/Sebsterio/workout-optimizer/issues/65
 	it.fails("#65: a second create for the same user is rejected and leaves one log", async () => {
 		const user = await registerUser();
-		await authed("post", "/api/log/create", user.token).send({});
-		const second = await authed("post", "/api/log/create", user.token).send({});
+		await authed("post", "/api/log/create", user.token).send({ entries: [] });
+		const second = await authed("post", "/api/log/create", user.token).send({ entries: [] });
 		expect(second.status).toBeGreaterThanOrEqual(400);
 		expect(await Log.countDocuments({ userId: user.id })).toBe(1);
 	});
 
 	it("PTs is not in the schema and is dropped", async () => {
 		const user = await registerUser();
-		await authed("post", "/api/log/create", user.token).send({ PTs: ["pt-1"] });
+		await authed("post", "/api/log/create", user.token).send({ entries: [], PTs: ["pt-1"] });
 		const raw = await Log.findOne({ userId: user.id }).lean();
 		expect(raw.PTs).toBeUndefined();
 	});
@@ -52,7 +52,7 @@ describe("POST /api/log/create", () => {
 	// PTs read from the route; that changes nothing visible, so then delete this test and keep the pin above.
 	it.fails("#41: PTs sent to create is stored", async () => {
 		const user = await registerUser();
-		await authed("post", "/api/log/create", user.token).send({ PTs: ["pt-1"] });
+		await authed("post", "/api/log/create", user.token).send({ entries: [], PTs: ["pt-1"] });
 		const raw = await Log.findOne({ userId: user.id }).lean();
 		expect(raw.PTs).toEqual(["pt-1"]);
 	});
@@ -80,7 +80,7 @@ describe("POST /api/log/sync", () => {
 		await Log.create({ userId: user.id, dateModified: DATE, entries: [{ dateStr: "d", content: "c" }] });
 		const res = await authed("post", "/api/log/sync", user.token).send({});
 		expect(res.status).toBe(200);
-		expect(res.body.userId).toBe(user.id);
+		expect(res.body).not.toHaveProperty("userId");
 		expect(res.body.dateModified).toBe(DATE);
 		expect(res.body.entries).toMatchObject([{ dateStr: "d", content: "c" }]);
 	});

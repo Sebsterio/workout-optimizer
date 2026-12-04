@@ -8,7 +8,7 @@ import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
 import { createLogger } from "../../server/logger.ts";
 import { HttpError } from "../../server/middleware/errors.ts";
-import { api, registerUser, useDatabase } from "./helpers.js";
+import { api, ORIGIN, registerUser, useDatabase } from "./helpers.js";
 
 useDatabase();
 
@@ -85,7 +85,7 @@ describe("error handler", () => {
 	it("a request without a body is handled like an empty one", async () => {
 		const res = await api().post("/api/auth/login");
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing credentials" } });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email, password", fields: ["email", "password"] } });
 	});
 });
 
@@ -159,11 +159,15 @@ describe("request logging", () => {
 		const user = await registerUser({ password: "correct-horse-battery" });
 		await request(app)
 			.post("/api/auth/login")
+			.set("Origin", ORIGIN)
 			.set("Authorization", "Bearer super-secret-bearer")
 			.set("Cookie", "session=super-secret-cookie")
 			.set("x-auth-token", "super-secret-token")
 			.send({ email: user.email, password: "correct-horse-battery" });
-		await request(app).post("/api/auth/login").send({ email: user.email, password: "wrong-password-123" });
+		await request(app)
+			.post("/api/auth/login")
+			.set("Origin", ORIGIN)
+			.send({ email: user.email, password: "wrong-password-123" });
 
 		const text = cap.text();
 		expect(cap.lines().length).toBeGreaterThan(0);
