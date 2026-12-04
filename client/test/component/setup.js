@@ -1,6 +1,6 @@
 // Setup for the component project: jest-dom matchers, an MSW server that rejects any request without a handler,
-// RTL cleanup after each test, and a failure on any console.error or console.warn (a test that legitimately logs
-// silences it itself, with a comment).
+// RTL cleanup after each test, and a failure on any console.error or console.warn. The spies record every call, even
+// when a test mocks console itself, so a test that must log an error or warning needs an explicit opt-out added here.
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
@@ -17,10 +17,10 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup();
+	server.resetHandlers();
 	const logged = [...errorSpy.mock.calls, ...warnSpy.mock.calls];
 	errorSpy.mockRestore();
 	warnSpy.mockRestore();
 	expect(logged, "unexpected console.error or console.warn").toEqual([]);
-	server.resetHandlers();
 });
 afterAll(() => server.close());
