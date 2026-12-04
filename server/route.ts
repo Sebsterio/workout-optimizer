@@ -30,10 +30,7 @@ export interface RouteInput<E extends Endpoint> {
 	user: E["auth"] extends "required" ? SessionUser : undefined;
 }
 
-/**
- * Returns the success body. `undefined` is an empty body with the contract's status, or a 204 when the endpoint is
- * `orNoContent`.
- */
+/** Returns the success body. `undefined` is an empty body with the contract's status. */
 export type Handler<E extends Endpoint> = (
 	input: RouteInput<E>
 ) => Promise<ResponseOf<E> | NoBody<E>> | ResponseOf<E> | NoBody<E>;
@@ -83,7 +80,6 @@ export function createRoute(app: Express, { appOrigin, checkResponses, getAuth }
 			// 4. The handler.
 			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<typeof endpoint>);
 
-			if (result === undefined && response.orNoContent) return void res.status(204).end();
 			if (response.body === null) {
 				if (checkResponses && result !== undefined) {
 					throw new Error(`${method} ${path}: the handler returned a body, but the contract declares none`);

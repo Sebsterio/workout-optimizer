@@ -56,7 +56,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   uses the new API.
   Step 12 (#98) is done: the client is TypeScript (no `.js`/`.jsx` left in `client/src`), `allowJs` is off and
   `strict` holds in every workspace. #46's deferred dependencies are current or gone (compression bumped to 1.8.2).
-  Next: the final review of `main...m4`, then the m4 → main PR.
+  The final review of `main...m4` found one high issue (a sign-in before MongoDB connected ended the process), fixed
+  in its own PR. Next: the user merges the m4 → main PR.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -110,7 +111,9 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- The end of M4: the final review of `git diff main...m4` (reviewer, xhigh), then the PR m4 → main.
+- The user reviews and merges the m4 → main PR. Its merge method needs settling first: ADR 0028 says rebase-merge, but
+  the repo and `main`'s ruleset allow squash only. Then: the #104 diffs, `/doctor prompt-audit`, and
+  `node .claude/hooks/install-user-guards.mjs --uninstall`.
 - **The first usage-limit reset (session B, step 9):** the limit stopped the run between review rounds, so no
   subagent was running and no request was waiting. After the reset the run resumed from the fix plan posted on PR #127
   with nothing lost. The retry watchdog itself wasn't exercised.

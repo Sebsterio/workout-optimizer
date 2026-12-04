@@ -23,8 +23,9 @@ let child;
  * Starts `node server/server.ts` against its own database and resolves once it has listened and connected. Call
  * `useChildServer()` once in the test file: it stops the child after each test.
  * `env` adds to (and overrides) the environment: BETTER_AUTH_SECRET and APP_URL come from vitest.config.mjs.
+ * `waitForDatabase: false` resolves once it listens, for a server whose database can't be reached.
  */
-export async function startServer({ database, env = {} }) {
+export async function startServer({ database, env = {}, waitForDatabase = true }) {
 	const port = await freePort();
 	// The URI carries the replica set name as a query (mongodb://host:port/?replicaSet=...); put the database in the path.
 	const mongoUri = inject("mongoUri").replace(/\/?(\?|$)/, `/${database}$1`);
@@ -44,7 +45,7 @@ export async function startServer({ database, env = {} }) {
 	const ready = new Promise((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`server did not start. Output:\n${output}`)), 30_000);
 		const check = setInterval(() => {
-			if (output.includes("Server started") && output.includes("MongoDB connected")) {
+			if (output.includes("Server started") && (!waitForDatabase || output.includes("MongoDB connected"))) {
 				clearTimeout(timer);
 				clearInterval(check);
 				resolve();

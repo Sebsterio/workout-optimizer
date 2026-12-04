@@ -116,7 +116,13 @@ export function createApp({
 		}
 		authJson(req, res, (err?: unknown) => {
 			if (err) return next(err);
-			authHandler ??= toNodeHandler(getAuth());
+			// This runs in the body parser's callback, outside Express's own try: an error thrown here (getAuth() before
+			// MongoDB has connected answers 503) would be uncaught and end the process, so it goes to next() instead.
+			try {
+				authHandler ??= toNodeHandler(getAuth());
+			} catch (error) {
+				return next(error);
+			}
 			authHandler(req, res).catch(next);
 		});
 	});
