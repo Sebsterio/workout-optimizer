@@ -1,8 +1,10 @@
 // The sync service (ADR 0020, 0022): runs outside React, talks to POST /api/sync and writes through Dexie.
 //
 // One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
-// debounce after a local write, and an interval. It never runs in local mode or while signed out, and never twice at
-// once: a request made during a sync queues exactly one more run.
+// debounce after a local write, and an interval. It never runs in local mode, and only for the account whose data the
+// device holds (`meta.accountId` must equal the session's user id: signed in is not enough, a different user's session
+// must never push or pull into another account's data). It never runs twice at once: a request made during a sync
+// queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
 import { db, outboxKey } from "@/data/db.ts";
 import { getCursor, getMeta, getMode, nodeIn, setMeta, usePendingCount } from "@/data/meta.ts";
@@ -13,52 +15,73 @@ import { useSyncExternalStore } from "react";
 export type SyncStatus = "idle" | "syncing" | "error";
 
 export interface SyncOptions {
-	/** Asked at every trigger, so a sign-in after the start needs no restart. */
-	isSignedIn: () => boolean;
+	/** The id of the signed-in user, or null. Asked at every trigger, so a sign-in after the start needs no restart. */
+	userId: () => string | null;
 	/** Called once when the server answers 401 (the session ended). */
 	onUnauthorized?: () => void;
 	/** Wait after the last write before syncing. */
 	debounceMs?: number;
 	intervalMs?: number;
+	/** A request that takes longer is aborted and counts as a network error. */
+	requestTimeoutMs?: number;
 }
 
 // --- Status for the UI ---------------------------------------------------------------------------------------------
 
-let status: SyncStatus = "idle";
+interface Snapshot {
+	status: SyncStatus;
+	/** Records set aside because the server refused them; they stay on the device (see `setAside`). */
+	rejected: number;
+}
+let snapshot: Snapshot = { status: "idle", rejected: 0 };
+const rejectedKeys = new Set<string>();
 const listeners = new Set<() => void>();
-function setStatus(next: SyncStatus) {
-	status = next;
+function publish(next: Partial<Snapshot>) {
+	const merged = { ...snapshot, ...next };
+	if (merged.status === snapshot.status && merged.rejected === snapshot.rejected) return;
+	snapshot = merged; // a new object only on a change, as useSyncExternalStore needs
 	listeners.forEach((listener) => listener());
 }
+const setStatus = (status: SyncStatus) => publish({ status });
 
-export const getSyncStatus = (): SyncStatus => status;
+export const getSyncStatus = (): SyncStatus => snapshot.status;
 
-/** The status of the last run and the number of unsent changes. */
+/** The status of the last run, the number of unsent changes and the number of records the server refused. */
 export function useSyncStatus() {
 	const current = useSyncExternalStore(
 		(listener) => {
 			listeners.add(listener);
 			return () => void listeners.delete(listener);
 		},
-		() => status
+		() => snapshot
 	);
-	return { status: current, pending: usePendingCount() ?? 0 };
+	return { status: current.status, rejected: current.rejected, pending: usePendingCount() ?? 0 };
 }
 
 // --- Triggers ------------------------------------------------------------------------------------------------------
 
 type Config = Required<Omit<SyncOptions, "onUnauthorized">> & Pick<SyncOptions, "onUnauthorized">;
 
+/** The account's data was cleared or replaced while a sync ran: nothing of that run may be written. */
+class AccountChanged extends Error {}
+
 let config: Config | null = null;
 /** Set by a 401: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
 let unauthorized = false;
+/** Set while the device's data is being cleared: no run starts (see `pauseSync`). */
+let paused = false;
 let running: Promise<void> | null = null;
 let queued: Promise<void> | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Starts the service and runs a sync at once. Returns `stop`, which removes every trigger. */
 export function startSync(options: SyncOptions): () => void {
-	const started: Config = { debounceMs: 2000, intervalMs: 60_000, ...options };
+	const started: Config = {
+		debounceMs: 2000,
+		intervalMs: 60_000,
+		requestTimeoutMs: 30_000,
+		...options,
+	};
 	config = started;
 	unauthorized = false;
 	const automatic = () => {
@@ -92,11 +115,30 @@ export function syncNow(): Promise<void> {
 	return request();
 }
 
+/**
+ * Stops new runs and waits for the running one (and the one queued behind it) to finish. Call it before the device's
+ * data is cleared, so a sync in flight can't write the old account's data back; `resumeSync` lets runs start again.
+ */
+export async function pauseSync(): Promise<void> {
+	paused = true;
+	clearTimeout(debounceTimer);
+	rejectedKeys.clear();
+	publish({ rejected: 0 });
+	while (running || queued) await (queued ?? running)?.catch(() => undefined);
+}
+
+export function resumeSync() {
+	paused = false;
+}
+
 function request(): Promise<void> {
+	if (paused) return Promise.resolve();
 	if (!running) {
-		const run: Promise<void> = runOnce().finally(() => {
-			if (running === run) running = null;
-		});
+		const run: Promise<void> = runOnce()
+			.catch(() => setStatus("error"))
+			.finally(() => {
+				if (running === run) running = null;
+			});
 		running = run;
 		return run;
 	}
@@ -110,14 +152,23 @@ function request(): Promise<void> {
 
 async function runOnce() {
 	const current = config;
-	if (!current?.isSignedIn() || (await getMode()) === "local") return;
+	const userId = current?.userId();
+	if (!current || !userId || (await getMode()) === "local") return;
+	// Only the account whose data this device holds
+	if ((await getMeta("accountId")) !== userId) return;
 	setStatus("syncing");
+	const run: Run = {
+		accountId: userId,
+		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
+	};
 	try {
-		await push();
-		await pull();
+		await push(run);
+		await pull(run);
 		setStatus("idle");
 	} catch (error) {
-		if (isApiError(error) && error.status === 401) {
+		if (error instanceof AccountChanged) {
+			setStatus("idle");
+		} else if (isApiError(error) && error.status === 401) {
 			unauthorized = true;
 			setStatus("idle");
 			current.onUnauthorized?.();
@@ -176,38 +227,102 @@ function batch(changes: Change[], cursor: number): Change[][] {
 	return batches;
 }
 
-async function push() {
+/** What one run knows: the account it syncs for, and a fresh timeout for each request. */
+interface Run {
+	accountId: string;
+	signal: () => AbortSignal;
+}
+
+async function push(run: Run) {
 	const changes = await pendingChanges();
-	for (const changesOfRequest of batch(changes, await getCursor())) {
+	for (const changesOfRequest of batch(changes, await getCursor()))
+		await send(run, changesOfRequest);
+}
+
+/** The indexes of the changes a 400 names (`changes.3.data.name`), ignoring any outside this batch. */
+function namedChanges(error: unknown, count: number): Set<number> {
+	const found = new Set<number>();
+	if (!isApiError(error)) return found;
+	for (const path of error.body?.error?.fields ?? []) {
+		const index = /(?:^|.)changes.(d+)(?:.|$)/.exec(path)?.[1];
+		if (index !== undefined && Number(index) < count) found.add(Number(index));
+	}
+	return found;
+}
+
+/**
+ * One push request. A 400 means the server refused something in it; one invalid record must not stop the others, so
+ * the refused changes are set aside and the rest is sent again. Without a named change, the batch is sent one change
+ * at a time to find the culprit.
+ */
+async function send(run: Run, changes: Change[]): Promise<void> {
+	if (changes.length === 0) return;
+	try {
 		const response = await call(sync, {
-			body: { cursor: await getCursor(), changes: changesOfRequest },
+			body: { cursor: await getCursor(), changes },
+			signal: run.signal(),
 		});
 		// Accepted and ignored changes are both done. The response also carries the pull for this cursor.
-		await applyResponse(response, [...response.accepted, ...response.ignored]);
+		await applyResponse(run, response, [...response.accepted, ...response.ignored]);
+	} catch (error) {
+		if (!(isApiError(error) && error.status === 400)) throw error;
+		const named = namedChanges(error, changes.length);
+		if (named.size > 0) {
+			await setAside(changes.filter((_, i) => named.has(i)));
+			return send(
+				run,
+				changes.filter((_, i) => !named.has(i))
+			);
+		}
+		if (changes.length === 1) return setAside(changes);
+		for (const change of changes) await send(run, [change]);
 	}
+}
+
+/**
+ * Takes refused changes out of the outbox (only while the entry still holds the refused stamp) and counts them. The
+ * local records stay as they are; a later valid edit queues the record again and it is tried again.
+ */
+async function setAside(changes: Change[]) {
+	await db.transaction("rw", db.outbox, async () => {
+		for (const change of changes) {
+			const key = outboxKey(change.type, change.id);
+			if ((await db.outbox.get(key))?.hlc === change.hlc) await db.outbox.delete(key);
+			rejectedKeys.add(key);
+		}
+	});
+	publish({ rejected: rejectedKeys.size });
 }
 
 // --- Pull ----------------------------------------------------------------------------------------------------------
 
-async function pull() {
+async function pull(run: Run) {
 	for (;;) {
-		const response = await call(sync, { body: { cursor: await getCursor(), changes: [] } });
-		await applyResponse(response, []);
+		const response = await call(sync, {
+			body: { cursor: await getCursor(), changes: [] },
+			signal: run.signal(),
+		});
+		await applyResponse(run, response, []);
 		if (!response.more) return;
 	}
 }
 
 /**
  * Applies one response in one transaction: clears the pushed changes from the outbox, applies the pulled changes and
- * stores the cursor.
+ * stores the cursor. The transaction first checks that the device still holds the data of the account the run is for
+ * (the data may have been cleared or replaced meanwhile, here or in another tab) and writes nothing if not.
  */
-async function applyResponse(response: SyncResponse, pushed: ChangeRef[]) {
+async function applyResponse(run: Run, response: SyncResponse, pushed: ChangeRef[]) {
 	await db.transaction("rw", db.allTables, async () => {
+		if ((await getMeta("accountId", db)) !== run.accountId) throw new AccountChanged();
+
 		for (const { type, id, hlc } of pushed) {
 			// Only if the entry still holds the stamp that was pushed. An edit made during the push replaced the entry
 			// with a newer stamp, and that change hasn't been sent.
 			const key = outboxKey(type, id);
 			if ((await db.outbox.get(key))?.hlc === hlc) await db.outbox.delete(key);
+			// A record the server accepts again is no longer set aside
+			if (rejectedKeys.delete(key)) publish({ rejected: rejectedKeys.size });
 		}
 
 		const node = await nodeIn(db);
@@ -231,6 +346,8 @@ async function applyPulledChange(change: PulledChange) {
 	const table = db.recordTables[change.type];
 	if (!isNewer(change.hlc, (await table.get(change.id))?.hlc)) return;
 
+	// The pulled change replaces the record, so a pending (older) local change of it is obsolete
+	await db.outbox.delete(outboxKey(change.type, change.id));
 	const { id, hlc, deleted } = change;
 	// A tombstone keeps no data.
 	const row = { id, hlc, deleted, ...(change.deleted ? {} : { data: change.data }) };

@@ -2,7 +2,7 @@
 // outbox only when the server named it and it wasn't edited meanwhile.
 //
 // Contract these tests fix: @/sync/sync-service.ts
-//   startSync({ isSignedIn: () => boolean, onUnauthorized?: () => void, debounceMs = 2000, intervalMs = 60_000 }): () => void
+//   startSync({ userId: () => string | null, onUnauthorized?: () => void, debounceMs = 2000, intervalMs = 60_000 }): () => void
 //       starts the service and returns stop(); runs a sync at once (see service.test.ts for the triggers). The two
 //       time options exist so tests need no fake timers.
 //   syncNow(): Promise<void>

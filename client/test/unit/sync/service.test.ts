@@ -1,6 +1,6 @@
 // M4 step 10 (#96), the sync service as a whole: when it runs and when it doesn't, one sync at a time, failures, the
 // status the UI shows, and the sign-in merge. See push.test.ts for the API these tests fix; the extra rules fixed here:
-//   - It never runs in local mode (meta.mode "local") or while isSignedIn() is false. isSignedIn is asked at every
+//   - It never runs in local mode (meta.mode "local") or while userId() is null. userId is asked at every
 //     trigger, so a later sign-in needs no restart.
 //   - Triggers: on start, on the window's `online` event, `debounceMs` after the last write (scheduleSync, called by the
 //     data layer after every write), and every `intervalMs`. stop() removes all of them.
@@ -9,7 +9,8 @@
 //     tries again. A 401 calls onUnauthorized once and stops the AUTOMATIC triggers (they would only fail again); an
 //     explicit syncNow() tries again (it is what a new sign-in calls).
 //   - getSyncStatus() is "syncing" while a run is going, "error" after a failed run, "idle" otherwise.
-//   - useSyncStatus() returns { status, pending } (pending = the outbox size).
+//   - useSyncStatus() returns { status, pending, rejected } (pending = the outbox size; rejected = records the server
+//     refused, set aside).
 import { db } from "@/data/db.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { saveLogEntry } from "@/data/log.ts";
@@ -24,7 +25,7 @@ import { flushIo, until } from "../support/async.ts";
 import { FIELD_X, ID_A, ID_B, days, logData, programData } from "../support/builders.ts";
 import { fakeSyncServer } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
-import { syncHarness } from "../support/sync-harness.ts";
+import { USER, syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();
 const { fake, msw } = fakeSyncServer();
@@ -57,7 +58,7 @@ describe("when it runs", () => {
 	it("never while signed out, then syncs once signed in, without a restart", async () => {
 		let signedIn = false;
 		await saveProgram(ID_A, programData("A"));
-		harness.start({ isSignedIn: () => signedIn });
+		harness.start({ userId: () => (signedIn ? USER : null) });
 		await syncNow();
 		window.dispatchEvent(new Event("online"));
 		await flushIo();
@@ -282,10 +283,14 @@ describe("the status", () => {
 		const { result } = renderHook(() => useSyncStatus());
 		harness.start();
 		await syncNow();
-		await waitFor(() => expect(result.current).toEqual({ status: "error", pending: 1 }));
+		await waitFor(() =>
+			expect(result.current).toEqual({ status: "error", pending: 1, rejected: 0 })
+		);
 		msw.resetHandlers();
 		await syncNow();
-		await waitFor(() => expect(result.current).toEqual({ status: "idle", pending: 0 }));
+		await waitFor(() =>
+			expect(result.current).toEqual({ status: "idle", pending: 0, rejected: 0 })
+		);
 	});
 });
 

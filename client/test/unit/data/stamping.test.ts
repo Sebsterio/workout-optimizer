@@ -278,3 +278,33 @@ describe("persistent storage", () => {
 		expect(await db.programs.get(ID_A)).toBeDefined();
 	});
 });
+
+describe("two tabs editing the same record", () => {
+	it("alternating writes to one program: stamps strictly increase, and the last write is what is stored and queued", async () => {
+		const tab = openTab();
+		const stamps: string[] = [];
+		for (let i = 0; i < 6; i++) {
+			const database = i % 2 === 0 ? db : tab;
+			await saveProgram(ID_A, programData(`Edit ${i}`), database);
+			stamps.push((await db.programs.get(ID_A))!.hlc);
+		}
+		for (let i = 1; i < stamps.length; i++) expect(stamps[i]! > stamps[i - 1]!).toBe(true);
+		const stored = (await db.programs.get(ID_A))!;
+		expect(stored.data?.name).toBe("Edit 5");
+		expect((await db.outbox.get(`program:${ID_A}`))?.hlc).toBe(stored.hlc);
+		expect(await db.outbox.count()).toBe(1);
+	});
+
+	it("concurrent writes from both tabs to one log entry: the stored record and the outbox agree on the later stamp", async () => {
+		const tab = openTab();
+		const date = "2026-01-01";
+		await Promise.all([
+			saveLogEntry(date, FIELD_X, logData(date, FIELD_X, { intensity: 1 }), db),
+			saveLogEntry(date, FIELD_X, logData(date, FIELD_X, { intensity: 2 }), tab),
+		]);
+		const record = (await db.logEntries.get(`${date}:${FIELD_X}`))!;
+		expect((await db.outbox.get(`logEntry:${date}:${FIELD_X}`))?.hlc).toBe(record.hlc);
+		const both = await db.meta.get("clock");
+		expect(both?.value).toBe(record.hlc);
+	});
+});
