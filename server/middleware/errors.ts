@@ -53,8 +53,6 @@ function describe(err: unknown): Described {
 		const fields = paths.filter(Boolean).sort().join(", ");
 		return { status: 400, code: "bad_request", message: fields ? `Invalid fields: ${fields}` : "Invalid request data" };
 	}
-	// MongoDB rejects an invalid $regex (code 51091): bad input, not a server fault (the regex itself is #34).
-	if (e.code === 51091) return { status: 400, code: "bad_request", message: "Invalid request data" };
 	// express.json (body-parser): the errors it raises carry a `type`.
 	if (e.type === "entity.too.large") {
 		return { status: 413, code: "payload_too_large", message: "Request body too large" };

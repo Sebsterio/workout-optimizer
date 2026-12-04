@@ -35,10 +35,9 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	// An entry made signed in is sent to the server by the sync service, a moment after it is saved
 	await app.goTo("Tracker");
 	await tracker.expectVisible();
-	const beforeEntry = api.mark();
 	await tracker.addEntry({ field: "arms", level: "Hard" });
 	await tracker.expectEntry("arms");
-	expect((await api.waitFor("POST", "/api/sync", { after: beforeEntry })).status).toBe(200);
+	expect((await api.waitForPush((c) => c.type === "logEntry")).status).toBe(200);
 	await tracker.expectSync("synced");
 	expect(api.pushed().filter((c) => c.type === "logEntry").map((c) => c.data.fieldId)).toEqual(["standard-arms"]);
 
@@ -111,7 +110,7 @@ test("registering after editing offline uploads the edited program, and it is th
 	await account.expectWelcome(user.name);
 	await expect(app.alertText()).toHaveCount(0);
 	// Everything that was on the device went up: the edited copy among it
-	expect(api.pushed().some((c) => c.type === "program" && c.data?.name === copyName)).toBe(true);
+	expect((await api.waitForPush((c) => c.type === "program" && c.data?.name === copyName)).status).toBe(200);
 
 	// A second browser signs in and has the program
 	const second = await newContext();

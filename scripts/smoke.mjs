@@ -1,9 +1,11 @@
-// Smoke test for a running API: sign up, sign in (Better Auth, cookie session), create a log, add an entry, check that
-// sync returns it and that the session is read back. Cleans up afterwards by deleting the account with its password
-// (the server removes the log with it). Plain Node (global fetch), no dependencies.
+// Smoke test for a running API: sign up and in (Better Auth, cookie session), push a program and a log entry through
+// POST /api/sync and pull them back, publish the program to the library and list it, sign out (the session must stop
+// working), then sign in again and delete the account with its password (the server removes its data with it, the
+// published copy included). Plain Node (global fetch), no dependencies.
 //
 // Usage: start the server (`npm run dev` or `npm start`), then run `node scripts/smoke.mjs`.
-// Set BASE_URL to test another server (default http://localhost:5000).
+// Set BASE_URL to test another server (default http://localhost:5000), and APP_URL if the server's differs from
+// http://localhost:3000 (the Origin the server accepts).
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:5000").replace(/\/$/, "");
 // Unsafe methods need an Origin equal to the server's APP_URL (CSRF check); a browser sends it, fetch doesn't.
@@ -17,7 +19,37 @@ const user = {
 	email: `smoke-${stamp}@example.test`,
 	password: `smoke-${stamp}-pw`,
 };
-const entry = { dateStr: "2026-01-01", content: JSON.stringify({ smoke: stamp }) };
+
+// A hybrid logical clock stamp: 15-digit wall time, 5-digit counter, 16-hex node (shared/src/hlc.ts).
+const NODE = "00000000000005e0";
+const hlc = (counter) => `${String(Date.now()).padStart(15, "0")}:${String(counter).padStart(5, "0")}:${NODE}`;
+const programId = crypto.randomUUID();
+const fieldId = crypto.randomUUID();
+const programData = {
+	name: `Smoke ${stamp}`,
+	description: "Made by scripts/smoke.mjs",
+	fields: [
+		{
+			id: fieldId,
+			name: "Arms",
+			description: "",
+			icon: "arms",
+			levels: [{ id: "l1", label: "Light", intensity: 3, rest: 1 }],
+			params: [],
+		},
+	],
+};
+const logId = `2026-01-01:${fieldId}`;
+const changes = [
+	{ type: "program", id: programId, hlc: hlc(0), deleted: false, data: programData },
+	{
+		type: "logEntry",
+		id: logId,
+		hlc: hlc(1),
+		deleted: false,
+		data: { date: "2026-01-01", fieldId, intensity: 3, rest: 1, params: {} },
+	},
+];
 
 // The session cookie ("name=value"), kept from the last response that set one and sent on every request.
 let cookie = null;
@@ -32,8 +64,19 @@ async function call(method, path, body, expected) {
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
+	// Kept as a browser would: the last Set-Cookie per name wins and Max-Age=0 removes it (a retried sign-up
+	// transaction can set the session cookie twice, #126).
 	const setCookies = res.headers.getSetCookie();
-	if (setCookies.length) cookie = setCookies.map((c) => c.split(";")[0]).join("; ");
+	if (setCookies.length) {
+		const jar = new Map((cookie ?? "").split("; ").filter(Boolean).map((p) => [p.slice(0, p.indexOf("=")), p]));
+		for (const c of setCookies) {
+			const [pair] = c.split(";");
+			const name = pair.slice(0, pair.indexOf("="));
+			if (/Max-Age=0(;|$)/i.test(c)) jar.delete(name);
+			else jar.set(name, pair);
+		}
+		cookie = jar.size ? [...jar.values()].join("; ") : null;
+	}
 	const text = await res.text();
 	const allowed = [].concat(expected);
 	if (!allowed.includes(res.status)) {
@@ -50,11 +93,18 @@ async function step(name, fn) {
 
 async function cleanup() {
 	// Without a session (sign-up failed or was refused) there is nothing to remove; with one, even a failed sign-in
-	// leaves the sign-up's cookie, so the user is removed in both cases.
-	if (!signedUp || !cookie) return;
+	// leaves the sign-up's cookie, so the user is removed in both cases. After a sign-out, sign in again first.
+	if (!signedUp) return;
 	try {
-		await call("POST", "/api/auth/delete-user", { password: user.password }, 200);
-		console.log("ok   cleanup (account deleted with its log)");
+		const signIn = () => call("POST", "/api/auth/sign-in/email", { email: user.email, password: user.password }, 200);
+		if (!cookie) await signIn();
+		// A cookie that's no longer valid gets a 401: sign in once and try again.
+		const deleted = await call("POST", "/api/auth/delete-user", { password: user.password }, [200, 401]);
+		if (deleted === null || deleted?.success === undefined) {
+			await signIn();
+			await call("POST", "/api/auth/delete-user", { password: user.password }, 200);
+		}
+		console.log("ok   cleanup (account deleted with its data)");
 	} catch (e) {
 		console.error(`WARN cleanup failed, remove ${user.email} by hand: ${e.message}`);
 	}
@@ -63,7 +113,7 @@ async function cleanup() {
 let failed = false;
 try {
 	// Reachability only.
-	await step("GET /api/programs/public", () => call("GET", "/api/programs/public", undefined, 200));
+	await step("GET /api/health", () => call("GET", "/api/health", undefined, 200));
 
 	await step("sign up", () => call("POST", "/api/auth/sign-up/email", user, 200));
 	signedUp = true;
@@ -75,23 +125,35 @@ try {
 	);
 	if (!cookie) throw new Error("sign in: no session cookie set");
 
-	await step("create log", () =>
-		call("POST", "/api/log/create", { dateModified: new Date().toISOString(), PTs: [], entries: [] }, 201)
+	const pushed = await step("POST /api/sync (push a program and a log entry)", () =>
+		call("POST", "/api/sync", { cursor: 0, changes }, 200)
 	);
+	if (pushed.more) throw new Error("sync: more pages after a 2-change push");
 
-	await step("add entry", () =>
-		call("POST", "/api/log/entry", { ...entry, dateModified: new Date().toISOString() }, 200)
+	const pulled = await step("POST /api/sync (pull from cursor 0)", () =>
+		call("POST", "/api/sync", { cursor: 0, changes: [] }, 200)
 	);
+	const program = pulled.changes.find((c) => c.type === "program" && c.id === programId);
+	const entry = pulled.changes.find((c) => c.type === "logEntry" && c.id === logId);
+	if (!program || program.data?.name !== programData.name) throw new Error("sync: program not pulled back intact");
+	if (!entry || entry.data?.intensity !== 3) throw new Error("sync: log entry not pulled back intact");
+	console.log("ok   sync returned the program and the log entry");
 
-	const log = await step("sync", () => call("POST", "/api/log/sync", {}, 200));
-	const found = log?.entries?.find((e) => e.dateStr === entry.dateStr);
-	if (!found) throw new Error("sync: entry not in the returned log");
-	if (found.content !== entry.content) throw new Error("sync: entry content differs");
-	console.log("ok   sync returned the entry");
+	const published = await step("POST /api/library (publish)", () => call("POST", "/api/library", programData, 201));
+	const library = await step("GET /api/library", () => call("GET", "/api/library", undefined, 200));
+	if (!library.some((p) => p.id === published.id && p.name === programData.name))
+		throw new Error("library: the published program is not listed");
+	console.log("ok   library lists the published program");
 
 	const session = await step("get session", () => call("GET", "/api/auth/get-session", undefined, 200));
 	if (session?.user?.email !== user.email)
 		throw new Error(`get session: expected ${user.email}, got ${session?.user?.email}`);
+
+	await step("sign out", () => call("POST", "/api/auth/sign-out", {}, 200));
+	cookie = null; // the browser drops the cleared cookie
+	await step("sync without a session is refused", () =>
+		call("POST", "/api/sync", { cursor: 0, changes: [] }, 401)
+	);
 } catch (e) {
 	failed = true;
 	console.error(`FAIL ${e.message}`);

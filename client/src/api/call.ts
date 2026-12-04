@@ -37,7 +37,7 @@ const buildPath = (path: string, params: Record<string, unknown> = {}): string =
 		const value = params[name];
 		if (value === undefined || value === null)
 			throw new Error(`Missing path parameter "${name}" for ${path}`);
-		// "", "." and ".." would collapse the URL to another endpoint (e.g. DELETE /api/programs/. → DELETE /api/programs).
+		// "", "." and ".." would collapse the URL to another endpoint (e.g. a "." id would turn /api/things/:id into /api/things).
 		const text = String(value);
 		if (text === "" || text === "." || text === "..")
 			throw new Error(`Invalid path parameter "${name}" for ${path}`);

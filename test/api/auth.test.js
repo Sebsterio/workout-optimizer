@@ -237,6 +237,27 @@ describe("only the paths the app uses reach Better Auth", () => {
 		expect((await signIn({ email: user.email, password: user.password })).status).toBe(200);
 	});
 
+	it("a wrong method on an allowed path gets our JSON 404; Better Auth is not reached and no rate-limit row is written", async () => {
+		const user = await registerUser();
+		const before = await rateLimitRows();
+		const requests = [
+			api().get("/api/auth/sign-in/email"),
+			api().get("/api/auth/sign-up/email"),
+			api().put("/api/auth/sign-in/email").send({}),
+			api().get("/api/auth/sign-out"),
+			api().get("/api/auth/delete-user"),
+			api().post("/api/auth/get-session").send({}),
+		];
+		for (const req of requests) {
+			const res = await req.set("X-Forwarded-For", uniqueIp());
+			expect(res.status).toBe(404);
+			expect(res.headers["content-type"]).toMatch(/application\/json/);
+			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
+		}
+		expect(await rateLimitRows()).toBe(before);
+		expect((await getSession(user.token)).status).toBe(200);
+	});
+
 	// Express matches routes case-insensitively and with a trailing slash; only the exact paths reach Better Auth.
 	it("a used path in another case or with a trailing slash gets our JSON 404; no rate-limit row is written", async () => {
 		const before = await rateLimitRows();
@@ -367,7 +388,7 @@ describe("POST /api/auth/sign-out", () => {
 
 		expect(await collection("session").countDocuments()).toBe(0);
 		expect((await getSession(user.token)).body).toBeNull();
-		expect((await authed("post", "/api/log/sync", user.token).send({})).status).toBe(401);
+		expect((await authed("post", "/api/sync", user.token).send({})).status).toBe(401);
 	});
 
 	it("ends only that session: another sign-in of the same user stays valid", async () => {
@@ -428,7 +449,7 @@ describe("the session cookie", () => {
 		const user = await registerUser();
 		await collection("session").updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
 		expect((await getSession(user.token)).body).toBeNull();
-		const res = await authed("post", "/api/log/sync", user.token).send({});
+		const res = await authed("post", "/api/sync", user.token).send({});
 		expect(res.status).toBe(401);
 		expect(res.body).toEqual({ error: { code: "unauthorized", message: "Not signed in" } });
 	});
@@ -449,7 +470,7 @@ describe("the old token header", () => {
 		const user = await registerUser();
 		const sessionToken = decodeURIComponent(user.token.split("=")[1]).split(".")[0];
 		for (const value of [user.token, sessionToken, "not-a-jwt"]) {
-			const res = await api().post("/api/log/sync").set("x-auth-token", value).send({});
+			const res = await api().post("/api/sync").set("x-auth-token", value).send({});
 			expect(res.status).toBe(401);
 			expect(res.body).toEqual({ error: { code: "unauthorized", message: "Not signed in" } });
 		}
@@ -549,13 +570,13 @@ describe("Better Auth's collections and ids (a real server on an empty database)
 describe("hardening headers (#36)", () => {
 	// https://github.com/Sebsterio/workout-optimizer/issues/36 (fixed in M4 step 6)
 	it("#36: CORS does not answer Access-Control-Allow-Origin: * for an arbitrary origin", async () => {
-		const res = await api().get("/api/programs/public").set("Origin", "https://evil.example");
+		const res = await api().get("/api/library").set("Origin", "https://evil.example");
 		expect(res.headers["access-control-allow-origin"]).toBeUndefined();
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/36 (fixed in M4 step 6)
 	it("#36: responses carry X-Content-Type-Options: nosniff", async () => {
-		const res = await api().get("/api/programs/public");
+		const res = await api().get("/api/library");
 		expect(res.headers["x-content-type-options"]).toBe("nosniff");
 	});
 

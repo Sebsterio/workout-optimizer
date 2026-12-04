@@ -111,3 +111,5 @@ Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.t
     ADR 0020 says: "a pull reads the counter".
   - **The pull reads in batches** of 25 per collection, merged by revision, so it holds little more than one page.
   - **`POST /api/library` gets the 256 kB limit,** like `/api/sync`: a program that syncs can be published.
+- **Step 11 (#97)** removed the old `Log`, `Program` (`legacyPrograms`) and `ProgramsList` models and the old public
+  programs endpoint. The collections above are now the only ones the app writes, besides Better Auth's.

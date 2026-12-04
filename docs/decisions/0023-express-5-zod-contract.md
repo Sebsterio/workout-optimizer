@@ -110,3 +110,7 @@ Drafted in M4 step 7, before any handler is converted ([0028](0028-m4-integratio
 - **Changes to today's answers, as part of step 7:**
   - `POST /api/program/publish` needs a session, and the author name comes from the account (#32).
   - `POST /api/program/update` on a missing program answers `ErrorBody` `not_found` instead of an empty 404.
+
+## Addendum: the old endpoints are gone (2026-12-04, M4 step 11)
+The log, program, programs and programs-list endpoints are removed. The contract lists health, `POST /api/sync`,
+`GET /api/library` and `POST /api/library`; auth is Better Auth's own endpoints under `/api/auth/*`, outside the contract.

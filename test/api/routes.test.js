@@ -13,30 +13,15 @@ const COVERED = [
 	"ALL /api/auth/sign-out",
 	"ALL /api/auth/get-session",
 	"ALL /api/auth/delete-user",
-	"POST /api/log/create", // log.test.js
-	"POST /api/log/sync",
-	"DELETE /api/log",
-	"POST /api/log/entry",
-	"POST /api/program/create", // program.test.js
-	"POST /api/program/update",
-	"POST /api/program/publish",
-	"GET /api/programs/public", // programs.test.js
-	"POST /api/programs/sync",
-	"DELETE /api/programs/:id",
-	"DELETE /api/programs",
-	"POST /api/programs-list", // programs-list.test.js
-	"PUT /api/programs-list",
-	"POST /api/programs-list/sync",
-	"DELETE /api/programs-list",
-	"POST /api/sync", // sync.test.js (M4 step 9)
+	"POST /api/sync", // sync.test.js 
 	"GET /api/library", // library.test.js
 	"POST /api/library",
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 19 covered contract endpoints and Better Auth's 5 paths", () => {
+	it("has exactly the 4 contract endpoints (health, sync, library) and Better Auth's 5 paths", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(24);
+		expect(routes).toHaveLength(9);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });

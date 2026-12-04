@@ -24,11 +24,9 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await programs.expectListed("Standard program");
 
 	// Duplicate: the copy is saved on the device and the sync service sends it
-	const beforeDuplicate = api.mark();
 	await programs.duplicate("Standard program");
 	await programs.expectListed("Standard program (copy)");
-	expect((await api.waitFor("POST", "/api/sync", { after: beforeDuplicate })).status).toBe(200);
-	expect(api.pushed().some((c) => c.type === "program" && c.data?.name === "Standard program (copy)")).toBe(true);
+	expect((await api.waitForPush((c) => c.type === "program" && c.data?.name === "Standard program (copy)")).status).toBe(200);
 
 	// Rename and describe
 	await programs.edit("Standard program (copy)");
@@ -38,23 +36,25 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await editor.rename(copyName);
 	await editor.describe(description);
 	await expect(editor.saveButton).toBeEnabled();
-	const beforeSave = api.mark();
 	await editor.save();
 	await expect(editor.saveButton).toBeDisabled();
 	// The edit goes up with the next sync, to the absolute "/api/sync" (#44: the editor's nested URL once broke
 	// relative paths)
-	expect((await api.waitFor("POST", "/api/sync", { after: beforeSave })).status).toBe(200);
-	expect(api.pushed().some((c) => c.type === "program" && c.data?.name === copyName && c.data?.description === description)).toBe(true);
+	expect(
+		(await api.waitForPush((c) => c.type === "program" && c.data?.name === copyName && c.data?.description === description)).status
+	).toBe(200);
 
 	// Edit one field's description through the "Edit Field" modal
 	await editor.editField("arms");
 	await editor.fieldDescription().fill(armsNote);
-	const beforeFieldSave = api.mark();
 	await editor.saveField();
-	expect((await api.waitFor("POST", "/api/sync", { after: beforeFieldSave })).status).toBe(200);
 	expect(
-		api.pushed().some((c) => c.type === "program" && c.data?.fields.some((f) => f.name === "arms" && f.description === armsNote))
-	).toBe(true);
+		(
+			await api.waitForPush(
+				(c) => c.type === "program" && c.data?.fields.some((f) => f.name === "arms" && f.description === armsNote)
+			)
+		).status
+	).toBe(200);
 
 	// Reload: the program is read from the device's database
 	const beforeReload = api.mark();

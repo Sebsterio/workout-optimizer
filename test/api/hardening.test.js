@@ -66,27 +66,28 @@ describe("error handler", () => {
 		const escape = await request(app).get("/api/test/param/%E0%A4%A");
 		expect(escape.status).toBe(400);
 		expect(escape.body).toEqual({ error: { code: "bad_request", message: "Bad request" } });
-		const charset = await request(app).post("/api/log/create").set("content-type", "application/json; charset=klingon").send("{}");
+		const charset = await request(app).post("/api/library").set("content-type", "application/json; charset=klingon").send("{}");
 		expect(charset.status).toBe(415);
 		expect(charset.body).toEqual({ error: { code: "unsupported_media_type", message: "Unsupported media type" } });
 		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
 	});
 
 	it("malformed JSON is 400 bad_request and an oversize body is 413 payload_too_large", async () => {
-		const bad = await api().post("/api/log/create").set("content-type", "application/json").send("{not json");
+		const bad = await api().post("/api/library").set("content-type", "application/json").send("{not json");
 		expect(bad.status).toBe(400);
 		expect(bad.body).toEqual({ error: { code: "bad_request", message: "Invalid request body" } });
 
-		const big = await api().post("/api/log/create").send({ entries: [], padding: "x".repeat(200 * 1024) });
+		// An endpoint with the default limit (sync and the library allow more).
+		const big = await api().post("/api/auth/sign-in/email").send({ email: "a@example.test", password: "x".repeat(200 * 1024) });
 		expect(big.status).toBe(413);
 		expect(big.body).toEqual({ error: { code: "payload_too_large", message: "Request body too large" } });
 	});
 
 	it("a request without a body is handled like an empty one", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token);
+		const res = await authed("post", "/api/sync", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: entries", fields: ["entries"] } });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: changes, cursor", fields: ["changes", "cursor"] } });
 	});
 });
 
@@ -97,7 +98,7 @@ describe("unknown /api paths", () => {
 			expect(res.status).toBe(404);
 			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
 		}
-		const nested = await api().get("/api/log/does-not-exist");
+		const nested = await api().get("/api/sync/does-not-exist");
 		expect(nested.status).toBe(404);
 		expect(nested.body.error.code).toBe("not_found");
 	});
@@ -168,8 +169,8 @@ describe("request logging", () => {
 		expect((await signIn("wrong-password-123")).status).toBe(401);
 		// The session cookie goes out on a private request and comes back in a Set-Cookie header.
 		const sessionCookie = cookieHeader(ok);
-		const private_ = await request(app).post("/api/log/sync").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({});
-		expect(private_.status).not.toBe(401); // signed in (this user has no log, so the handler answers 404)
+		const private_ = await request(app).post("/api/sync").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({ cursor: 0, changes: [] });
+		expect(private_.status).toBe(200); // signed in
 		const out = await request(app).post("/api/auth/sign-out").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({});
 		expect(out.status).toBe(200);
 
@@ -181,7 +182,7 @@ describe("request logging", () => {
 		// It does log the request: method, url, status and the redacted headers.
 		const entry = cap.lines().find((l) => l.req?.url === "/api/auth/sign-in/email" && l.res?.statusCode === 200);
 		expect(entry).toMatchObject({ req: { method: "POST", headers: { authorization: "[Redacted]" } }, res: { statusCode: 200 } });
-		const cookied = cap.lines().find((l) => l.req?.url === "/api/log/sync" && l.res);
+		const cookied = cap.lines().find((l) => l.req?.url === "/api/sync" && l.res);
 		expect(cookied.req.headers.cookie).toBe("[Redacted]");
 		const signedOut = cap.lines().find((l) => l.req?.url === "/api/auth/sign-out" && l.res);
 		expect(signedOut.res.headers["set-cookie"]).toBe("[Redacted]");
