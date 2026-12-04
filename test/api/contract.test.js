@@ -182,6 +182,49 @@ describe("route inventory", () => {
 	});
 });
 
+describe("field paths never echo client-sent keys", () => {
+	const withRecord = shared.endpoint({
+		method: "POST",
+		path: "/api/test-record",
+		auth: "none",
+		request: { body: z.strictObject({ p: z.record(z.string().regex(/^[a-z]{1,5}$/), z.number()) }) },
+		response: { status: 200, body: null },
+	});
+	const app = express();
+	app.use(express.json());
+	createRoute(app, { appOrigin: ORIGIN, checkResponses: true })(withRecord, () => undefined);
+	app.use(errorHandler);
+
+	it("a rejected record key is named `*`; a valid key with a bad value is named as is", async () => {
+		const res = await request(app)
+			.post("/api/test-record")
+			.set("Origin", ORIGIN)
+			.send({ p: { "SECRET-KEY": 1, xxxxx: "x" } });
+		expect(res.status).toBe(400);
+		expect(res.body.error.fields).toEqual(["p.*", "p.xxxxx"]);
+		expect(res.text).not.toContain("SECRET");
+	});
+
+	it("a path segment longer than 40 characters is cut", async () => {
+		const key = "abcde";
+		const deep = shared.endpoint({
+			method: "POST",
+			path: "/api/test-long",
+			auth: "none",
+			request: { body: z.object({ m: z.record(z.string(), z.number()) }) },
+			response: { status: 200, body: null },
+		});
+		const app2 = express();
+		app2.use(express.json());
+		createRoute(app2, { appOrigin: ORIGIN, checkResponses: true })(deep, () => undefined);
+		app2.use(errorHandler);
+		const longKey = key + "Z".repeat(60);
+		const res = await request(app2).post("/api/test-long").set("Origin", ORIGIN).send({ m: { [longKey]: "x" } });
+		expect(res.status).toBe(400);
+		expect(res.body.error.fields).toEqual([`m.${longKey.slice(0, 40)}…`]);
+	});
+});
+
 describe("response check (development and tests)", () => {
 	const bad = shared.endpoint({
 		method: "GET",

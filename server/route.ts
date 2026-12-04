@@ -50,6 +50,8 @@ export interface RouteOptions {
 
 /** At most this many failing paths are named in a 400 (ErrorBody.fields). */
 const MAX_FIELDS = 20;
+/** A longer path segment is cut to this length. */
+const MAX_SEGMENT = 40;
 
 /** Builds the route() for an app. */
 export function createRoute(app: Express, { appOrigin, checkResponses }: RouteOptions): Route {
@@ -100,7 +102,12 @@ function parse(schema: z.ZodType | undefined, value: unknown, prefix: string, is
 	const result = schema.safeParse(value);
 	if (result.success) return result.data;
 	for (const issue of result.error.issues) {
-		const parts = [prefix, ...issue.path.map(String)].filter(Boolean);
+		// A path segment can be a key the client sent (a record key): a rejected key becomes `*`, and a long segment is
+		// cut, so `fields` names where the problem is without echoing what was sent.
+		const path = issue.path.map(String);
+		if (issue.code === "invalid_key" && path.length) path[path.length - 1] = "*";
+		const cut = path.map((s) => (s.length > MAX_SEGMENT ? `${s.slice(0, MAX_SEGMENT)}…` : s));
+		const parts = [prefix, ...cut].filter(Boolean);
 		issues.push(parts.length ? parts.join(".") : "body");
 	}
 	return undefined;

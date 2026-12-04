@@ -18,6 +18,17 @@ describe("call", () => {
 		expect(fn.mock.calls[0][1].method).toBe("DELETE");
 	});
 
+	it.each(["", ".", ".."])(
+		"refuses the path param %j, which would collapse the URL to another endpoint",
+		async (id) => {
+			const fn = stub(new Response(null, { status: 200 }));
+			await expect(call(endpoints.deleteProgram, { params: { id } })).rejects.toThrow(
+				/Invalid path parameter "id"/
+			);
+			expect(fn).not.toHaveBeenCalled();
+		}
+	);
+
 	it("throws when a path param is missing", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
 		await expect(call(endpoints.deleteProgram, {})).rejects.toThrow(/Missing path parameter "id"/);

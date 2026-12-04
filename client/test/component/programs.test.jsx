@@ -98,6 +98,8 @@ describe("Programs page, public list", () => {
 		expect(screen.getByRole("button", { name: "More" })).toBeVisible();
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(store.getState().error.msg).toBe("");
+		// One fetch per mount: an empty answer used to refetch in a loop.
+		expect(requests).toBe(1);
 	});
 
 	it("opens the program preview in the modal when View is clicked", async () => {

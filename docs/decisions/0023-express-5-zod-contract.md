@@ -98,8 +98,9 @@ Drafted in M4 step 7, before any handler is converted ([0028](0028-m4-integratio
   3. parse params, query and body (400 `bad_request` with `fields`);
   4. the handler.
 
-  The parsed values replace `req.params`, `req.query` and `req.body`, and the handler sees only those. In
-  development, the response is checked against `response.body`.
+  The handler receives the parsed values (and the session's user id) as its argument and returns the response body;
+  it never reads `req` (Express 5's `req.query` is a getter, so the values aren't written back onto `req`). Outside
+  production, the response is checked against `response.body`.
 - **Today's endpoints** are declared with the shapes today's client sends. That keeps step 7's behaviour change to
   #32, #33 and #44:
   - Request objects strip unknown keys (`z.object`), because today's client sends whole objects with UI flags.

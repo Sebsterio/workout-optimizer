@@ -43,10 +43,16 @@ export function register(route: Route): void {
 
 		// Get programs data
 		const programIds = programsList.saved;
-		// #34: the ids are interpolated into a $regex pattern. Retired in step 11 with this endpoint; the contract's id
-		// format (no regex metacharacters) is what makes it safe until then.
+		if (!programIds.length) return [];
+		// #34: the ids are interpolated into an unanchored $regex pattern (retired in step 11 with this endpoint). The
+		// contract's id format keeps regex metacharacters out of new lists, and the read is scoped to the user's own and
+		// public programs, so a saved id can't reach another user's private program (ADR 0023: queries are scoped).
 		const programIdsRegex = programIds.map((programId) => `(${programId})`).join("|");
-		const foundPrograms = await Program.find({ id: { $regex: programIdsRegex } });
+		const foundPrograms = await Program.find({
+			// eslint-disable-next-line no-restricted-syntax -- #34: the old programs sync, retired in step 11
+			id: { $regex: programIdsRegex },
+			$or: [{ userId }, { isPublic: true }],
+		});
 
 		// Sort found programs in same order as programsList; an id with no program answers null, as before step 7.
 		const sorted: (ReturnType<typeof toProgram> | "standard" | null)[] = programIds.map((id) => {

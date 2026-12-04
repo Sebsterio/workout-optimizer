@@ -37,7 +37,11 @@ const buildPath = (path: string, params: Record<string, unknown> = {}): string =
 		const value = params[name];
 		if (value === undefined || value === null)
 			throw new Error(`Missing path parameter "${name}" for ${path}`);
-		return encodeURIComponent(String(value));
+		// "", "." and ".." would collapse the URL to another endpoint (e.g. DELETE /api/programs/. → DELETE /api/programs).
+		const text = String(value);
+		if (text === "" || text === "." || text === "..")
+			throw new Error(`Invalid path parameter "${name}" for ${path}`);
+		return encodeURIComponent(text);
 	});
 
 export async function call<E extends Endpoint>(

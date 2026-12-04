@@ -81,6 +81,19 @@ describe("POST /api/programs/sync", () => {
 		expect(res.body[3]).toMatchObject({ id: "a", name: "Program a" });
 	});
 
+	// ADR 0023: every query is scoped to the session user. Found by the step 7 review.
+	it("another user's private program in the saved list syncs as null; a public one is returned", async () => {
+		const owner = await registerUser();
+		const user = await registerUser();
+		await make(owner.id, "private1");
+		await make(undefined, "pub1", { isPublic: true, author: "Guest" });
+		await ProgramsList.create({ userId: user.id, saved: ["private1", "pub1"], dateModified: DATE });
+		const res = await sync(user);
+		expect(res.status).toBe(200);
+		expect(res.body[0]).toBeNull();
+		expect(res.body[1]).toMatchObject({ id: "pub1", isPublic: true });
+	});
+
 	it("200 with an empty array for an empty saved list when the dates differ", async () => {
 		const user = await registerUser();
 		await ProgramsList.create({ userId: user.id, saved: [], dateModified: DATE });

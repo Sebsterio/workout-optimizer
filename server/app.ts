@@ -24,7 +24,7 @@ import * as program from "./routes/program.ts";
 import * as programs from "./routes/programs.ts";
 import * as programsList from "./routes/programs-list.ts";
 
-// Request bodies are JSON. Step 7 revisits the limit with sync batching.
+// Request bodies are JSON. POST /api/sync gets its own 256 kb limit in step 9 (ADR 0020 addendum).
 export const JSON_BODY_LIMIT = "100kb";
 
 // The CSP for the SPA: everything from this origin, plus Google Fonts (the stylesheet and the font files). Vite inlines
