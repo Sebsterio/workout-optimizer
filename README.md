@@ -112,8 +112,10 @@ npm run test:e2e:debug   # a visible browser that pauses before every step (Play
     `npm run test:e2e:debug -- test/e2e/logout.spec.js`.
   - `test/e2e/publish-browse.spec.js` runs its tests in order, each building on the one before. Run that file as a
     whole, not one of its tests alone.
-- Component tests render a page's container in jsdom with Testing Library, against the real Redux reducers, and mock
-  the API with MSW (`client/test/component/server.js`); a request no test declared fails the test.
+- Component tests render a page's container in jsdom with Testing Library, against the real data layer on
+  fake-indexeddb, and mock the API with MSW (`client/test/component/server.js`); a request no test declared fails the
+  test. The data-layer and sync-service tests (`client/test/unit/data/`, `client/test/unit/sync/`) run in the `data`
+  project, also on fake-indexeddb.
 - Every end-to-end test fails on a console error or warning, or an uncaught page error (`test/e2e/fixtures.js`). A
   known one is allowed per test with `test.use({ allowConsole: [{ pattern, issue }] })`, linking its issue.
 - `test/e2e/z-a11y.spec.js` runs axe (WCAG 2.2 AA) on each core page and pins the violations known today, each linked
