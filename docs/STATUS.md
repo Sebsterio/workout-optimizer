@@ -39,7 +39,13 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   password and clears our collections in one transaction. `BETTER_AUTH_SECRET` replaces `JWT_SECRET`; jsonwebtoken
   and bcryptjs are gone. The client uses Better Auth's client (`client/src/api/auth.ts`); no token is kept in
   client storage. Server logs (startup and Better Auth's) go through pino. Fixed: #36, #37 (sign-in), #39.
-  Facts verified on MongoDB are in ADR 0024's addendum. Follow-ups: #121, #122.
+  Facts verified on MongoDB are in ADR 0024's addendum. Follow-ups: #121, #122, #124, #125.
+  Step 9 (#95) is done: the sync data model (`programs`, `logEntries`, `settings`, `syncCounters`, `publicPrograms`;
+  `strict: "throw"`, unique `{ userId, id }`), `POST /api/sync` (a push transaction with the counter first, a 60 s
+  stamp clamp, duplicates and stale changes ignored, a snapshot pull in pages) and the public library at
+  `/api/library`, with the hybrid logical clock in `shared/src/hlc.ts`. Spike A's scenarios are API tests. The old
+  endpoints still serve today's client (their `Program` model now uses `legacyPrograms`). The flaky 401 after sign-up
+  (#126) was a test-helper bug, fixed in step 9. Follow-up: #128 (cap log-entry params).
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -92,14 +98,18 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Step 9 (#95): the data model and `POST /api/sync` on the server.
-- Session A and session B so far hit no usage-limit pause, so the retry watchdog wasn't tested.
+- Step 10 (#96): the client on Dexie and the sync service; Redux goes.
+- **The first usage-limit reset (session B, step 9):** the limit stopped the run between review rounds, so no
+  subagent was running and no request was waiting. After the reset the run resumed from the fix plan posted on PR #127
+  with nothing lost. The retry watchdog itself wasn't exercised.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command, and step 7's server layout and `APP_URL` in `.env.example`);
   - deleting the leftover spike folder `C:/wo-spike-toolchain`;
   - dropping the old `users` collection from the dev database (JWT-era accounts, abandoned by ADR 0013; Claude
-    doesn't delete dev data). `JWT_SECRET` can go from the root `.env`.
+    doesn't delete dev data). `JWT_SECRET` can go from the root `.env`;
+  - dropping the old `programs`, `logs` and `programs-lists` collections from the dev database (step 9). The new
+    sync records use the `programs` name, and old documents there can stop its unique index from being built.
 
 ## Open decisions (the user's)
 Flags from the prompt audits, left unedited:

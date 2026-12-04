@@ -61,6 +61,15 @@ export const ProgramData = z.strictObject({
 	fields: z.array(Field).max(30),
 });
 
+/** A published copy of a program: its own id, the author's display name and the publication time. */
+export const PublicProgram = z.strictObject({
+	...ProgramData.shape,
+	id: Uuid,
+	author: z.string(),
+	publishedAt: z.iso.datetime(),
+});
+export type PublicProgram = z.infer<typeof PublicProgram>;
+
 /** A log entry's date: the user's local calendar date. */
 export const LocalDate = z.iso.date(); // YYYY-MM-DD
 
@@ -153,7 +162,11 @@ export const SyncResponse = z.strictObject({
 	ignored: z.array(ChangeRef),
 	/** Every change after the request's cursor, in revision order, the client's own just-pushed changes included. */
 	changes: z.array(PulledChange),
-	/** The revision of the last change in `changes`, or the request's cursor when there are none. */
+	/**
+	 * The revision of the last change in `changes`, or the request's cursor when there are none. A cursor beyond the
+	 * user's counter (another account's, or from before a restore) starts again from 0, so this can be lower than the
+	 * cursor sent.
+	 */
 	cursor: Cursor,
 	/** More changes wait after `cursor`: the client asks again with `changes: []` until this is false. */
 	more: z.boolean(),

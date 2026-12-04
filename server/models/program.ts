@@ -20,6 +20,7 @@ const ProgramSchema = new Schema({
 	author: String,
 });
 
-const Program = mongoose.model("program", ProgramSchema);
+// Old data is abandoned (ADR 0013): step 9 moved this model off `programs`; step 11 deletes it.
+const Program = mongoose.model("program", ProgramSchema, "legacyPrograms");
 
 export default Program;

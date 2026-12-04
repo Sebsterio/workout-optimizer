@@ -14,6 +14,7 @@ import compression from "compression";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 
+import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@workout-optimizer/shared";
 import { toNodeHandler } from "better-auth/node";
 
 import { AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
@@ -22,12 +23,14 @@ import { createLogger, serializeRequest } from "./logger.ts";
 import { apiNotFound, errorHandler } from "./middleware/errors.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
+import * as library from "./routes/library.ts";
 import * as log from "./routes/log.ts";
 import * as program from "./routes/program.ts";
 import * as programs from "./routes/programs.ts";
 import * as programsList from "./routes/programs-list.ts";
+import * as syncRoute from "./routes/sync.ts";
 
-// Request bodies are JSON. POST /api/sync gets its own 256 kb limit in step 9 (ADR 0020 addendum).
+// Request bodies are JSON. POST /api/sync has its own, larger limit (SYNC_LIMITS.serverBodyLimitBytes; ADR 0020 addendum).
 export const JSON_BODY_LIMIT = "100kb";
 
 // The CSP for the SPA: everything from this origin, plus Google Fonts (the stylesheet and the font files). Vite inlines
@@ -120,6 +123,10 @@ export function createApp({
 		});
 	});
 
+	// Sync and publishing carry whole programs, so they get the larger limit. Their parser comes first; once it has
+	// parsed the body, the global one skips it.
+	const programPaths = [syncEndpoint.path, endpoints.publishToLibrary.path];
+	app.use(programPaths, express.json({ limit: SYNC_LIMITS.serverBodyLimitBytes }));
 	app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 	if (process.env.NODE_ENV === "production") {
@@ -130,7 +137,7 @@ export function createApp({
 
 	// Every endpoint of the contract goes through route() (Origin check, session, input parsing, response check).
 	const route = createRoute(app, { appOrigin, getAuth, checkResponses: process.env.NODE_ENV !== "production" });
-	for (const area of [health, log, program, programs, programsList]) area.register(route);
+	for (const area of [health, library, log, program, programs, programsList, syncRoute]) area.register(route);
 	routes?.(app);
 	app.use("/api", apiNotFound);
 
