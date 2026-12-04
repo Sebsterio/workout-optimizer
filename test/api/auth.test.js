@@ -237,6 +237,27 @@ describe("only the paths the app uses reach Better Auth", () => {
 		expect((await signIn({ email: user.email, password: user.password })).status).toBe(200);
 	});
 
+	it("a wrong method on an allowed path gets our JSON 404; Better Auth is not reached and no rate-limit row is written", async () => {
+		const user = await registerUser();
+		const before = await rateLimitRows();
+		const requests = [
+			api().get("/api/auth/sign-in/email"),
+			api().get("/api/auth/sign-up/email"),
+			api().put("/api/auth/sign-in/email").send({}),
+			api().get("/api/auth/sign-out"),
+			api().get("/api/auth/delete-user"),
+			api().post("/api/auth/get-session").send({}),
+		];
+		for (const req of requests) {
+			const res = await req.set("X-Forwarded-For", uniqueIp());
+			expect(res.status).toBe(404);
+			expect(res.headers["content-type"]).toMatch(/application\/json/);
+			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
+		}
+		expect(await rateLimitRows()).toBe(before);
+		expect((await getSession(user.token)).status).toBe(200);
+	});
+
 	// Express matches routes case-insensitively and with a trailing slash; only the exact paths reach Better Auth.
 	it("a used path in another case or with a trailing slash gets our JSON 404; no rate-limit row is written", async () => {
 		const before = await rateLimitRows();

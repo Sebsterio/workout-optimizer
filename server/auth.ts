@@ -34,6 +34,15 @@ export const CLIENT_IP_HEADER = "x-workout-optimizer-client-ip";
  */
 export const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/sign-out", "/get-session", "/delete-user"] as const;
 
+/** The one method the app uses on each of them. Any other method is answered with the JSON 404 before Better Auth sees it. */
+export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
+	"/sign-up/email": "POST",
+	"/sign-in/email": "POST",
+	"/sign-out": "POST",
+	"/get-session": "GET",
+	"/delete-user": "POST",
+};
+
 /**
  * A display name: shown to everyone as a published program's author. Better Auth stores the name as sent, so the
  * length bound applies to the raw string, and it must have something besides whitespace.
