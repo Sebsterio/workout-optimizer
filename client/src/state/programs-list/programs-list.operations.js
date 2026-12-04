@@ -1,8 +1,9 @@
-import axios from "axios";
+import { call } from "@/api/call";
+import { endpoints } from "@workout-optimizer/shared";
 
 import { getError } from "@/state/error/error.actions";
 
-import { getTokenConfig, isIncognito } from "../utils";
+import { isIncognito } from "../utils";
 
 import * as $ from "./programs-list.actions";
 import { getConvertedLocalProgramsList } from "./programs-list.utils";
@@ -14,10 +15,10 @@ export const createRemoteProgramsList = () => async (dispatch, getState) => {
 	dispatch($.creatingRemoteProgramsList());
 
 	try {
-		const data = JSON.stringify(getConvertedLocalProgramsList(getState));
-		const token = getTokenConfig(getState);
+		const body = getConvertedLocalProgramsList(getState);
+		const token = getState().user.token;
 
-		await axios.post("/api/programs-list", data, token);
+		await call(endpoints.createProgramsList, { body, token });
 
 		return dispatch($.remoteProgramsListCreated());
 	} catch (err) {
@@ -38,11 +39,10 @@ export const updateProgramsList = () => (dispatch, getState) => {
 
 	dispatch($.updatingRemoteProgramsList());
 
-	const data = JSON.stringify(getConvertedLocalProgramsList(getState));
-	const token = getTokenConfig(getState);
+	const body = getConvertedLocalProgramsList(getState);
+	const token = getState().user.token;
 
-	axios
-		.put("/api/programs-list", data, token)
+	call(endpoints.updateProgramsList, { body, token })
 		.then(() => dispatch($.remoteProgramsListUpdated()))
 		.catch((err) => {
 			dispatch($.updateRemoteProgramsListFail());
@@ -55,9 +55,8 @@ export const updateProgramsList = () => (dispatch, getState) => {
 // DELETE entire programs-list from db
 export const removeRemoteProgramsList = () => (dispatch, getState) => {
 	dispatch($.removingRemoteProgramsList());
-	const token = getTokenConfig(getState);
-	axios
-		.delete("/api/programs-list", token)
+	const token = getState().user.token;
+	call(endpoints.deleteProgramsList, { token })
 		.then(() => dispatch($.remoteProgramsListRemoved()))
 		.catch((err) => {
 			dispatch($.removeRemoteProgramsListFail());

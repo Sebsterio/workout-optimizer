@@ -1,0 +1,89 @@
+// One error handler for the whole API. Every failure answers { error: { code, message } } with a message that is ours;
+// stack traces, Mongoose and MongoDB messages stay in the log (with the request id) and never reach the client.
+// Validation failures (400) add `fields`: the failing paths, never the values.
+
+import type { ErrorCode } from "@workout-optimizer/shared";
+import type { NextFunction, Request, Response } from "express";
+
+/** An error a route raises on purpose: the status, a snake_case code and a message that is safe to show. */
+export class HttpError extends Error {
+	status: number;
+	code: ErrorCode;
+	fields?: string[];
+
+	constructor(status: number, code: ErrorCode, message: string, fields?: string[]) {
+		super(message);
+		this.name = "HttpError";
+		this.status = status;
+		this.code = code;
+		if (fields) this.fields = fields;
+	}
+}
+
+interface Described {
+	status: number;
+	code: ErrorCode;
+	message: string;
+	fields?: string[];
+}
+
+/** What the errors Mongoose, MongoDB, body-parser and Express raise have in common, as far as describe() reads. */
+interface LooseError {
+	name?: string;
+	path?: string;
+	errors?: Record<string, unknown>;
+	code?: unknown;
+	type?: unknown;
+	status?: unknown;
+	statusCode?: unknown;
+}
+
+const INTERNAL: Described = { status: 500, code: "internal", message: "Something went wrong" };
+
+function describe(err: unknown): Described {
+	if (err instanceof HttpError) {
+		const { status, code, message, fields } = err;
+		return fields ? { status, code, message, fields } : { status, code, message };
+	}
+	const e: LooseError = typeof err === "object" && err !== null ? err : {};
+	// Mongoose: input that does not fit the schema or cannot be cast to its type.
+	// The message names the failing fields (schema paths, ours), never the values or Mongoose's own text (ADR 0023).
+	if (e.name === "ValidationError" || e.name === "CastError") {
+		const paths = e.name === "ValidationError" ? Object.keys(e.errors ?? {}) : [e.path];
+		const fields = paths.filter(Boolean).sort().join(", ");
+		return { status: 400, code: "bad_request", message: fields ? `Invalid fields: ${fields}` : "Invalid request data" };
+	}
+	// MongoDB rejects an invalid $regex (code 51091): bad input, not a server fault (the regex itself is #34).
+	if (e.code === 51091) return { status: 400, code: "bad_request", message: "Invalid request data" };
+	// express.json (body-parser): the errors it raises carry a `type`.
+	if (e.type === "entity.too.large") {
+		return { status: 413, code: "payload_too_large", message: "Request body too large" };
+	}
+	const status = e.status ?? e.statusCode;
+	if (status === 415) return { status, code: "unsupported_media_type", message: "Unsupported media type" };
+	if (typeof e.type === "string" && status === 400) {
+		return { status: 400, code: "bad_request", message: "Invalid request body" };
+	}
+	// Other client errors raised by Express or its middleware (e.g. a malformed %-escape in a path) keep their 4xx.
+	if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 500) {
+		return status === 404
+			? { status, code: "not_found", message: "Not found" }
+			: { status, code: "bad_request", message: "Bad request" };
+	}
+	return INTERNAL;
+}
+
+/** The unknown-route handler for /api: registered after the API routes. */
+export function apiNotFound(_req: Request, _res: Response, next: NextFunction): void {
+	next(new HttpError(404, "not_found", "Not found"));
+}
+
+// Express recognises an error handler by its four parameters.
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
+	const { status, code, message, fields } = describe(err);
+	// pino-http logs the response once it ends: a 5xx at error level with this error (and the request id), so the
+	// handler doesn't log it again.
+	if (status >= 500) (res as Response & { err?: Error }).err = err as Error;
+	if (res.headersSent) return void req.socket.destroy();
+	res.status(status).json({ error: fields ? { code, message, fields } : { code, message } });
+}

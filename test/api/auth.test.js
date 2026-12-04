@@ -1,4 +1,4 @@
-// Characterization tests for server/routes/api/auth.js.
+// Characterization tests for server/routes/auth.ts.
 import { describe, expect, it } from "vitest";
 
 import { Log, Program, ProgramsList, User, api, authGuardTests, authed, jwt, registerUser, useDatabase } from "./helpers.js";
@@ -25,14 +25,16 @@ describe("GET /api/auth", () => {
 });
 
 describe("POST /api/auth/register", () => {
-	it("400 Missing fields when name, email or password is missing", async () => {
+	it("400 Invalid fields naming the missing one when name, email or password is missing", async () => {
 		const full = { name: "A", email: "a@example.test", password: "pw" };
 		for (const key of Object.keys(full)) {
 			const body = { ...full };
 			delete body[key];
 			const res = await api().post("/api/auth/register").send(body);
 			expect(res.status).toBe(400);
-			expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing fields" } });
+			expect(res.body).toEqual({
+				error: { code: "bad_request", message: `Invalid fields: ${key}`, fields: [key] },
+			});
 		}
 		expect(await User.countDocuments()).toBe(0);
 	});
@@ -58,23 +60,31 @@ describe("POST /api/auth/register", () => {
 		expect(await User.countDocuments()).toBe(1);
 	});
 
-	// #33: the email goes into the query unchecked, so an operator object matches any existing user.
-	it("403 User already exists for an operator object as email, once any user exists", async () => {
+	// #33 (fixed in M4 step 7): an operator object as email used to match any existing user; it is now a 400.
+	it("400 for an operator object as email, and nothing is created", async () => {
 		await registerUser();
 		const res = await api()
 			.post("/api/auth/register")
 			.send({ name: "X", email: { $ne: null }, password: "pw" });
-		expect(res.status).toBe(403);
-		expect(res.body).toEqual({ error: { code: "forbidden", message: "User already exists" } });
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email", fields: ["email"] } });
+		expect(await User.countDocuments()).toBe(1);
 	});
 });
 
 describe("POST /api/auth/login", () => {
-	it("400 Missing credentials without email or password", async () => {
-		for (const body of [{}, { email: "a@example.test" }, { password: "pw" }]) {
+	it("400 Invalid fields without email or password", async () => {
+		const cases = [
+			[{}, ["email", "password"]],
+			[{ email: "a@example.test" }, ["password"]],
+			[{ password: "pw" }, ["email"]],
+		];
+		for (const [body, fields] of cases) {
 			const res = await api().post("/api/auth/login").send(body);
 			expect(res.status).toBe(400);
-			expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing credentials" } });
+			expect(res.body).toEqual({
+				error: { code: "bad_request", message: `Invalid fields: ${fields.join(", ")}`, fields },
+			});
 		}
 	});
 
@@ -105,16 +115,18 @@ describe("POST /api/auth/login", () => {
 		expect(unknown.body.error.message).toBe(wrong.body.error.message);
 	});
 
-	it("an operator object as email logs in as the first user (NoSQL injection)", async () => {
+	// #33 (fixed in M4 step 7): the operator object used to log in as the first user (NoSQL injection).
+	it("an operator object as email does not log in", async () => {
 		const first = await registerUser({ name: "First" });
 		await registerUser({ name: "Second" });
 		const res = await api().post("/api/auth/login").send({ email: { $ne: null }, password: first.password });
-		expect(res.status).toBe(200);
-		expect(res.body.id).toBe(first.id);
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email", fields: ["email"] } });
+		expect(res.body.token).toBeUndefined();
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/33
-	it.fails("#33: an operator object as email is rejected with 400", async () => {
+	it("#33: an operator object as email is rejected with 400", async () => {
 		const first = await registerUser();
 		const res = await api().post("/api/auth/login").send({ email: { $ne: null }, password: first.password });
 		expect(res.status).toBe(400);
@@ -172,11 +184,13 @@ describe("hardening headers (#36)", () => {
 describe("POST /api/auth/delete", () => {
 	authGuardTests("post", "/api/auth/delete");
 
-	it("400 Missing credentials without a password", async () => {
+	it("400 Invalid fields without a password", async () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/auth/delete", user.token).send({});
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing credentials" } });
+		expect(res.body).toEqual({
+			error: { code: "bad_request", message: "Invalid fields: password", fields: ["password"] },
+		});
 	});
 
 	it("400 Invalid credentials for a wrong password; the user stays", async () => {

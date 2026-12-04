@@ -20,7 +20,8 @@ export default defineConfig({
 					environment: "node",
 					globalSetup: ["test/api/global-setup.js"],
 					// A dummy secret for signing test tokens; no .env is read.
-					env: { JWT_SECRET: "test-jwt-secret", LOG_LEVEL: "silent" },
+					// APP_URL is a dummy for the Origin check (the tests send this origin).
+					env: { JWT_SECRET: "test-jwt-secret", APP_URL: "http://localhost:5055", LOG_LEVEL: "silent" },
 					testTimeout: 20_000,
 					hookTimeout: 120_000,
 				},

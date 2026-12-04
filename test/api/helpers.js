@@ -1,6 +1,6 @@
 // Shared helpers for the API characterization tests.
 //
-// This is the only file that knows how the app is built (server/app.js exports an Express app). If M4 changes the
+// This is the only file that knows how the app is built (server/app.ts exports an Express app). If M4 changes the
 // server framework, change `api()` here and the tests stay as they are.
 //
 // The app and the tests both import Mongoose through the same module, so they share one Mongoose instance.
@@ -8,20 +8,37 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
-import app from "../../server/app.js";
-import Log from "../../server/models/log.js";
-import Program from "../../server/models/program.js";
-import ProgramsList from "../../server/models/programs-list.js";
-import User from "../../server/models/user.js";
+import app from "../../server/app.ts";
+import Log from "../../server/models/log.ts";
+import Program from "../../server/models/program.ts";
+import ProgramsList from "../../server/models/programs-list.ts";
+import User from "../../server/models/user.ts";
 
 export { app, jwt, Log, mongoose, Program, ProgramsList, User };
 
-/** A supertest agent for the app. */
-export const api = () => request(app);
+/** The app's origin (vitest.config.mjs sets APP_URL for the api project): the Origin every request sends. */
+export const APP_URL = process.env.APP_URL ?? "";
+export const ORIGIN = new URL(APP_URL).origin;
+
+const METHODS = ["get", "post", "put", "patch", "delete", "head", "options"];
+
+/**
+ * A supertest object for the app. Every request carries `Origin: ORIGIN`, as a browser's does (the server refuses
+ * unsafe methods without it). A test that needs another or no Origin can `.set("Origin", ...)` over it or `.unset("Origin")`.
+ */
+export const api = () => {
+	const agent = request(app);
+	return new Proxy(agent, {
+		get(target, prop) {
+			if (METHODS.includes(prop)) return (...args) => target[prop](...args).set("Origin", ORIGIN);
+			return Reflect.get(target, prop);
+		},
+	});
+};
 
 /**
  * The app's routes as "METHOD /path" strings, for the route inventory (routes.test.js). Reads the Express 5 router's
- * internals: `app.router.stack` layers, where a mounted router keeps its mount path in `layer.rawPath`.
+ * internals: `app.router.stack` layers (route() mounts each route on the app itself), where a mounted router, if there is one, keeps its mount path in `layer.rawPath`.
  */
 export function listRoutes() {
 	const routes = [];

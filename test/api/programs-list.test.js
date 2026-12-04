@@ -1,4 +1,4 @@
-// Characterization tests for server/routes/api/programs-list.js.
+// Characterization tests for server/routes/programs-list.ts.
 import { describe, expect, it } from "vitest";
 
 import { ProgramsList, authGuardTests, authed, registerUser, useDatabase } from "./helpers.js";
@@ -101,7 +101,8 @@ describe("POST /api/programs-list/sync", () => {
 		await ProgramsList.create({ userId: user.id, saved: ["a", "b"], dateModified: DATE });
 		const res = await authed("post", "/api/programs-list/sync", user.token).send({});
 		expect(res.status).toBe(200);
-		expect(res.body).toMatchObject({ userId: user.id, saved: ["a", "b"], dateModified: DATE });
+		expect(res.body).toEqual({ saved: ["a", "b"], dateModified: DATE });
+		expect(res.body).not.toHaveProperty("userId");
 	});
 
 	it("200 even when dateModifiedLocal equals the stored date (new Date().getTime ignores its argument)", async () => {

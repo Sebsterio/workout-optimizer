@@ -73,3 +73,40 @@ Facts checked on 2026-12-03:
   replace today's log, program and programs-list routes, and their M2 tests are retired with them. The public library
   routes keep their tests, ported to the contract.
 - The M2 helper that builds the app stays the only file that knows how the app is made.
+
+## Addendum: the contract shape (2026-12-04, approved on #93)
+Drafted in M4 step 7, before any handler is converted ([0028](0028-m4-integration-branch.md)). Code:
+`shared/src/contract.ts` and `shared/src/endpoints.ts`.
+
+- **One plain object per endpoint**, declared with `endpoint({ method, path, auth, request, response })`:
+  - `path` is absolute (`/api/...`) and uses Express 5 syntax; each `:name` has a schema in `request.params`.
+  - `auth` is `"required"` or `"none"`. With `"required"`, the handler gets the user id from the session and has no
+    way to read one from the request.
+  - `request` holds optional Zod schemas for `params`, `query` and `body`. With no `body` schema, a non-empty body
+    is a 400.
+  - `response` holds the success status and body schema only. `body: null` means an empty body. `orNoContent`
+    marks the three old sync endpoints, which may also answer 204.
+  - Errors aren't declared per endpoint: every error is `ErrorBody`.
+- **Errors:** `{ error: { code, message, fields? } }`. `code` is one of a closed list (`ErrorCode`). `fields` comes
+  only with a validation failure and lists the failing paths, dot-joined (`fields.2.name`), at most 20, never the
+  values.
+- **Types:** `ParamsOf`, `QueryOf`, `BodyOf` and `ResponseOf` infer from the object. `route(endpoint, handler)` on
+  the server and `call(endpoint, input)` on the client both take the same object.
+- **What `route()` does, in order:**
+  1. the `Origin` check on unsafe methods (403 `forbidden`; a missing `Origin` is also a 403);
+  2. the session check (401 `unauthorized`);
+  3. parse params, query and body (400 `bad_request` with `fields`);
+  4. the handler.
+
+  The handler receives the parsed values (and the session's user id) as its argument and returns the response body;
+  it never reads `req` (Express 5's `req.query` is a getter, so the values aren't written back onto `req`). Outside
+  production, the response is checked against `response.body`.
+- **Today's endpoints** are declared with the shapes today's client sends. That keeps step 7's behaviour change to
+  #32, #33 and #44:
+  - Request objects strip unknown keys (`z.object`), because today's client sends whole objects with UI flags.
+  - Old ids must match `^[A-Za-z0-9_-]{1,64}$`, which also stops #34's regex injection at the boundary.
+  - Dates are ISO strings or null.
+  - The new `POST /api/sync` rejects unknown keys (`z.strictObject`).
+- **Changes to today's answers, as part of step 7:**
+  - `POST /api/program/publish` needs a session, and the author name comes from the account (#32).
+  - `POST /api/program/update` on a missing program answers `ErrorBody` `not_found` instead of an empty 404.

@@ -512,3 +512,26 @@ when the history of a past change matters.
     "Log not found" as 400 on `/api/log/entry`, and an empty-body 404 on `/api/program/update`.
   - An invalid `$regex` from a saved id (#34) is MongoDB error 51091; the handler maps it to 400, without the
     database text.
+- 2026-12-04, step 7 design draft (#93), session A's planned stop:
+  - **Size check:** the record caps allow a program change of about 72 kb in ASCII, and about 215 kb in a 3-byte
+    script, because Zod's string limits count characters. That's past step 6's 100 kb JSON limit, so the draft gives
+    `/api/sync` its own 256 kb limit.
+  - Zod 4 nests discriminated unions (`type`, then `deleted`), so a tombstone with data and a live change without
+    data are both rejected by the schema alone.
+- 2026-12-04, step 7 (#93), session B. The user approved all 10 open questions on #93 as drafted. Forced or
+  surprising:
+  - **The edit guard blocks any command that names `.env`,** including one that only prints whether variables are
+    set. `APP_URL` was confirmed instead by the server starting under `npm run dev` (it refuses to start without it).
+  - **Contract parsing made some M2 tests pin dead shapes.** Tests that sent incomplete bodies (update without
+    `fields`, log create without `entries`) now get the contract's 400, so they send valid bodies; the rewrites are
+    listed in PR #120.
+  - **`syncPrograms` answers `null` for a saved id with no program.** The first draft of its response schema didn't
+    allow it; the schema now does, so behaviour is unchanged until step 11 retires the endpoint.
+  - **The empty public library (200 `[]`) exposed a refetch loop.** `programs-list-fetched.jsx` re-ran its fetch
+    whenever the list changed, and every `replaceCollection` makes a new array; the 404 used to break the loop. The
+    effect now runs once per mount.
+  - **The client's prettier import-order plugin parsed only JSX,** so `import type` in `call.ts` failed lint;
+    `importOrderParserPlugins` now includes `typescript`. The client tsconfig needs `allowImportingTsExtensions`
+    to typecheck shared's `.ts` imports.
+  - **dotenv 8's types don't resolve under `nodenext`;** `server/dotenv.d.ts` declares them until dotenv goes (step
+    12's dependency bumps).

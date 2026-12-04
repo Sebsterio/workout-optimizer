@@ -1,0 +1,103 @@
+// The endpoint contract (ADR 0023, addendum of 2026-12-04). Each endpoint is one plain object: method, path, auth, the
+// request schemas (params, query, body) and the success response. The server's route() and the client's call() read the
+// same object, so a request and its handler can't drift apart.
+// Approved on #93 (2026-12-04).
+
+import { z } from "zod";
+
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Unsafe methods: route() checks `Origin` against APP_URL for these (CSRF, second line after SameSite cookies). */
+export const UNSAFE_METHODS: ReadonlySet<Method> = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * - "required": the handler runs only with a signed-in user, and receives that user's id from the session (never from
+ *   the request). Anything else gets 401 `unauthorized`.
+ * - "none": public. The handler gets no user, even if the request has a session.
+ */
+export type Auth = "required" | "none";
+
+/** Any Zod schema. Request parts are objects; a response body can be any schema. */
+type Schema = z.ZodType;
+
+export interface Endpoint {
+	method: Method;
+	/** Express 5 path syntax, always absolute (`/api/...`, #44). `:name` segments must appear in `request.params`. */
+	path: `/api/${string}`;
+	auth: Auth;
+	request: {
+		params?: z.ZodObject;
+		query?: z.ZodObject;
+		/** Omitted: the endpoint takes no body, and route() rejects a non-empty one with 400. */
+		body?: Schema;
+	};
+	/**
+	 * The success answer only. Errors share one shape for every endpoint (ErrorBody), so they aren't declared here.
+	 * `body: null` means an empty body (e.g. 204, or today's bare 200/201).
+	 */
+	response: {
+		status: 200 | 201 | 204;
+		body: Schema | null;
+		/** The endpoint may also answer 204 with no body (today's three old sync endpoints, when nothing changed). */
+		orNoContent?: true;
+	};
+}
+
+/** Declares an endpoint and keeps its literal types, so route() and call() infer params, query, body and response. */
+export const endpoint = <const E extends Endpoint>(e: E): E => e;
+
+// ------------------------------------------------------------------------------------------------------------------
+// Inferred types for route() and call()
+
+type Infer<S> = S extends z.ZodType ? z.infer<S> : undefined;
+
+export type ParamsOf<E extends Endpoint> = Infer<E["request"]["params"]>;
+export type QueryOf<E extends Endpoint> = Infer<E["request"]["query"]>;
+export type BodyOf<E extends Endpoint> = Infer<E["request"]["body"]>;
+type SuccessBody<E extends Endpoint> = E["response"]["body"] extends z.ZodType ? z.infer<E["response"]["body"]> : undefined;
+export type ResponseOf<E extends Endpoint> = E["response"]["orNoContent"] extends true
+	? SuccessBody<E> | undefined
+	: SuccessBody<E>;
+
+// ------------------------------------------------------------------------------------------------------------------
+// Errors: one shape for every endpoint (step 6 built it; this adds `fields` for validation failures)
+
+export const ErrorCode = z.enum([
+	"bad_request", // 400: invalid input; `fields` lists the failing paths
+	"unauthorized", // 401: no session (auth: "required")
+	"forbidden", // 403: signed in but not allowed, or a cross-origin unsafe request (CSRF)
+	"not_found", // 404
+	"conflict", // 409
+	"payload_too_large", // 413
+	"unsupported_media_type", // 415
+	"too_many_requests", // 429 (Better Auth's limiter, step 8)
+	"internal", // 500
+	"unavailable", // 503 (health)
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+export const ErrorBody = z.object({
+	error: z.object({
+		code: ErrorCode,
+		message: z.string(),
+		/**
+		 * Validation failures only: the failing paths, dot-joined (`fields.2.name`, `query.limit`), at most 20. Paths
+		 * only, never the values that were sent.
+		 */
+		fields: z.array(z.string()).max(20).optional(),
+	}),
+});
+export type ErrorBody = z.infer<typeof ErrorBody>;
+
+// ------------------------------------------------------------------------------------------------------------------
+// Building blocks
+
+/** Client-generated record ids (ADR 0021): UUIDs, except the fixed ids `standard` and `settings`. */
+export const Uuid = z.uuid();
+
+/**
+ * A user id as the server sees it: Better Auth's id, a 24-hex-digit MongoDB ObjectId string. It never travels in a
+ * request: route() takes it from the session.
+ */
+export const UserId = z.string().regex(/^[0-9a-f]{24}$/);
+export type UserId = z.infer<typeof UserId>;

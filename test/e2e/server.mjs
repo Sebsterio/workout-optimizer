@@ -1,4 +1,4 @@
-// Starts the app for the end-to-end tests: an in-memory single-node MongoDB replica set (for transactions) and the production server (server/server.js), which serves the
+// Starts the app for the end-to-end tests: an in-memory single-node MongoDB replica set (for transactions) and the production server (server/server.ts), which serves the
 // client build. Playwright runs this as its webServer (playwright.config.mjs).
 //
 // No .env or secrets: every variable the server reads is set here, and dotenv never overrides a variable that is
@@ -41,6 +41,7 @@ process.env.MONGO_URI = mongod.getUri("e2e");
 process.env.JWT_SECRET = "e2e-jwt-secret"; // a dummy, not a secret
 process.env.NODE_ENV = "production";
 process.env.PORT = port;
+process.env.APP_URL = `http://localhost:${port}`; // the Origin the browser sends
 process.env.LOG_LEVEL = "warn"; // keep the Playwright output readable
 
 async function stop() {
@@ -50,4 +51,4 @@ async function stop() {
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 
-await import("../../server/server.js");
+await import("../../server/server.ts");

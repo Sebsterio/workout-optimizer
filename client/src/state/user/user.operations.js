@@ -1,4 +1,5 @@
-import axios from "axios";
+import { call } from "@/api/call";
+import { endpoints } from "@workout-optimizer/shared";
 
 // error
 import { clearError, getError } from "@/state/error/error.actions";
@@ -20,8 +21,6 @@ import {
 } from "@/state/programs/programs.operations";
 
 // other
-import { getConfig, getTokenConfig } from "../utils";
-
 // user
 import * as $ from "./user.actions";
 
@@ -31,11 +30,10 @@ import * as $ from "./user.actions";
 // If not registered, fresh start
 export const loadUser = () => (dispatch, getState) => {
 	dispatch($.userLoading());
-	const token = getTokenConfig(getState);
-	axios
-		.get("/api/auth", token)
-		.then((res) => {
-			dispatch($.userLoaded(res.data));
+	const token = getState().user.token;
+	call(endpoints.getUser, { token })
+		.then((result) => {
+			dispatch($.userLoaded(result));
 			dispatch(syncLog());
 			dispatch(syncPrograms());
 		})
@@ -56,10 +54,9 @@ export const loadUser = () => (dispatch, getState) => {
 export const register = (formData) => (dispatch) => {
 	dispatch(clearError());
 	dispatch($.userLoading());
-	axios
-		.post("/api/auth/register", JSON.stringify(formData), getConfig())
-		.then((res) => {
-			dispatch($.authSuccess(res.data));
+	call(endpoints.register, { body: formData })
+		.then((result) => {
+			dispatch($.authSuccess(result));
 			dispatch(createRemoteLog());
 			return dispatch(createRemoteProgramsList()); // blocking
 		})
@@ -76,10 +73,9 @@ export const register = (formData) => (dispatch) => {
 export const login = (formData) => (dispatch) => {
 	dispatch(clearError());
 	dispatch($.userLoading());
-	axios
-		.post("/api/auth/login", JSON.stringify(formData), getConfig())
-		.then((res) => {
-			dispatch($.authSuccess(res.data));
+	call(endpoints.login, { body: formData })
+		.then((result) => {
+			dispatch($.authSuccess(result));
 			dispatch(syncLog());
 			dispatch(syncPrograms());
 		})
@@ -106,12 +102,11 @@ export const logout = () => (dispatch) => {
 // Remove all user data from db
 export const closeAccount = (formData) => (dispatch, getState) => {
 	dispatch(clearError());
-	const token = getTokenConfig(getState);
+	const token = getState().user.token;
 	dispatch(removeRemoteLog(token));
 	dispatch(removeRemoteProgramsList(token));
 	dispatch(removeAllRemotePrivatePrograms(token));
-	axios
-		.post("api/auth/delete", JSON.stringify(formData), token)
+	call(endpoints.deleteAccount, { body: formData, token })
 		.then(() => dispatch(logout()))
 		.catch((err) => dispatch(getError(err, "CLOSE_ACCOUNT_FAIL")));
 };

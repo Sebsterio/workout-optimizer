@@ -29,6 +29,22 @@ export default defineConfig([
 		linterOptions: { reportUnusedDisableDirectives: "error" },
 		rules: {
 			"no-sequences": "off",
+			// #34 / ADR 0023: a RegExp built from a variable is how user input became a pattern. Only a literal string is allowed.
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector: "NewExpression[callee.name='RegExp'][arguments.0.type!='Literal']",
+					message: "new RegExp(x) with a non-literal pattern is forbidden (#34, ADR 0023).",
+				},
+				{
+					selector: "CallExpression[callee.name='RegExp'][arguments.0.type!='Literal']",
+					message: "RegExp(x) with a non-literal pattern is forbidden (#34, ADR 0023).",
+				},
+				{
+					selector: "Property[key.name='$regex'][value.type!='Literal'], Property[key.value='$regex'][value.type!='Literal']",
+					message: "A MongoDB $regex built from a variable is forbidden (#34, ADR 0023).",
+				},
+			],
 			"no-unused-vars": ["warn", unusedVarsOptions],
 		},
 	},

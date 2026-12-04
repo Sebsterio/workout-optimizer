@@ -10,7 +10,7 @@ import { ProgramsPage } from "./pages/programs.js";
 // (playwright.config.mjs doesn't reuse one).
 test.describe.configure({ mode: "serial" });
 
-test("the public list before anything is published: the API answers 404 and an alert says No programs found", async ({ page }) => {
+test("the public list before anything is published: the API answers 200 with an empty list and no alert shows", async ({ page }) => {
 	const api = new ApiLog(page);
 	const app = new App(page);
 	const account = new AccountPage(page);
@@ -22,11 +22,11 @@ test("the public list before anything is published: the API answers 404 and an a
 	await programs.expectOpen();
 	await programs.openPublic();
 
-	expect((await api.waitFor("GET", "/api/programs/public")).status).toBe(404);
+	expect((await api.waitFor("GET", "/api/programs/public")).status).toBe(200);
 	await expect(programs.moreButton()).toBeVisible();
 	await programs.expectNoRows();
-	// The 404 is shown to the user as an error alert
-	await expect(app.alertText()).toHaveText("No programs found");
+	// An empty library is not an error
+	await expect(app.alertText()).toHaveCount(0);
 });
 
 test("publish a program, find it under Public with its author, view it and save it", async ({ page }) => {
