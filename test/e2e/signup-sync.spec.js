@@ -75,8 +75,8 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 });
 
 // #42 (https://github.com/Sebsterio/workout-optimizer/issues/42): updating a program that has no remote copy yet is
-// meant to fall back to creating it, but axios rejects on 404 so the fallback never runs. This happens when a program
-// made offline is uploaded by registering.
+// meant to fall back to creating it, but the request rejects on 404 first, so the fallback never runs. This happens
+// when a program made offline is uploaded by registering.
 test("registering after editing offline: the program upload hits a 404 and is never created (#42)", async ({ page }) => {
 	const stamp = Date.now();
 	const user = { name: `Late ${stamp}`, email: `late-${stamp}@example.com`, password: "secret-pass-2" };
@@ -98,8 +98,9 @@ test("registering after editing offline: the program upload hits a 404 and is ne
 	await account.register(user);
 	expect((await api.waitFor("POST", "/api/auth/register")).status).toBe(200);
 	expect((await api.waitFor("POST", "/api/program/update")).status).toBe(404);
-	// The failure is silent: the 404 body has no message, so no alert is shown
+	// Since M4 step 7 the 404 is the contract's `not_found` error (approved on #93), so its message is shown; before,
+	// the 404 had no body and the failure was silent.
 	await account.expectWelcome(user.name);
-	await expect(app.alertText()).toHaveCount(0);
+	await expect(app.alertText()).toHaveText("Program not found");
 	expect(api.requested("POST", "/api/program/create")).toBe(0);
 });
