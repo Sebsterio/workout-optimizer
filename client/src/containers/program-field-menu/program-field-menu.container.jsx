@@ -1,13 +1,10 @@
-import { connect } from "react-redux";
-
-import { modifyProgram } from "@/state/programs/programs.operations";
+import { useModifyProgram } from "@/containers/program-menu/use-modify-program";
 
 import ProgramFieldMenu from "./program-field-menu";
 
-const mapDispatchToProps = (dispatch) => ({
-	modifyProgram: (data) => dispatch(modifyProgram(data)),
-});
+const ProgramFieldMenuContainer = (props) => {
+	const modifyProgram = useModifyProgram();
+	return <ProgramFieldMenu {...props} modifyProgram={modifyProgram} />;
+};
 
-const ProgramFieldMenuContainer = (props) => <ProgramFieldMenu {...props} />;
-
-export default connect(null, mapDispatchToProps)(ProgramFieldMenuContainer);
+export default ProgramFieldMenuContainer;

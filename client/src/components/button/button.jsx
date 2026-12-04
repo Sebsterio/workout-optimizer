@@ -1,14 +1,12 @@
-import { withRouter } from "react-router";
-
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 
 import "./button.scss";
 
 export const Button = (props) => {
-	const { text, children, handler, data, to, history } = props;
+	const { text, children, handler, data } = props;
 
 	const attributes = {
-		onClick: to ? () => history.push(to) : handler,
+		onClick: handler,
 		className: getClassNamesFromProps("button", props, ["active"]),
 		...getAttributesFromProps(props, ["disabled"]),
 	};
@@ -22,5 +20,3 @@ export const Button = (props) => {
 		</button>
 	);
 };
-
-export const LinkButton = withRouter(Button);

@@ -1,5 +1,4 @@
 import { connect } from "react-redux";
-import { withRouter } from "react-router-dom";
 
 import { closeModal } from "@/state/modal/modal.actions";
 import { activateProgram, saveFetchedProgram } from "@/state/programs/programs.operations";
@@ -20,4 +19,4 @@ const mapDispatchToProps = (dispatch, props) => ({
 
 const ProgramPreviewContainer = (props) => <ProgramPreview {...props} />;
 
-export default connect(mapStateToProps, mapDispatchToProps)(withRouter(ProgramPreviewContainer));
+export default connect(mapStateToProps, mapDispatchToProps)(ProgramPreviewContainer);

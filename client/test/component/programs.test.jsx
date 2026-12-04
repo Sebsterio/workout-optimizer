@@ -5,13 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import Programs from "@/containers/programs";
-
-import { makeStore, renderAt } from "./render.jsx";
-import { offline, withStandardProgram } from "./seed.js";
+import { getPath, makeStore, renderApp } from "./render.jsx";
+import { withStandardProgram } from "./seed.js";
 import { server } from "./server.js";
-
-const PATH = "/programs/:list?";
 
 // What the API returns for a public program: fields are a JSON string
 const remoteProgram = (id, name, author) => ({
@@ -27,7 +23,7 @@ describe("Programs page, private list", () => {
 	it("lists the saved programs with their actions; the only (standard) program can't be deleted", () => {
 		const store = makeStore();
 		withStandardProgram(store);
-		renderAt(Programs, { url: "/programs/private", path: PATH, store });
+		renderApp("/programs/private", { store });
 
 		expect(screen.getByRole("heading", { name: "Programs Page" })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
@@ -42,17 +38,26 @@ describe("Programs page, private list", () => {
 	it("redirects /programs to the private list", () => {
 		const store = makeStore();
 		withStandardProgram(store);
-		renderAt(Programs, { url: "/programs", path: PATH, store });
+		renderApp("/programs", { store });
 		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
+		expect(getPath()).toBe("/programs/private");
 	});
 
-	it("selects the program for editing when Edit is clicked", async () => {
+	it("opens the program's editor at /programs/<id>/edit when Edit is clicked", async () => {
 		const store = makeStore();
 		withStandardProgram(store);
-		offline(store);
-		renderAt(Programs, { url: "/programs/private", path: PATH, store });
+		renderApp("/programs/private", { store });
 		await userEvent.click(screen.getByRole("button", { name: "Edit" }));
-		expect(store.getState().programs.editing).toBe("standard");
+		expect(getPath()).toBe("/programs/standard/edit");
+		expect(screen.getByRole("heading", { name: "Edit Program" })).toBeVisible();
+	});
+
+	it("shows the not-found view for a list that doesn't exist", () => {
+		const store = makeStore();
+		withStandardProgram(store);
+		renderApp("/programs/shared", { store });
+		expect(screen.getByRole("heading", { name: "Page not found" })).toBeVisible();
+		expect(screen.queryByRole("heading", { name: "Programs Page" })).toBeNull();
 	});
 });
 
@@ -67,7 +72,7 @@ describe("Programs page, public list", () => {
 		);
 		const store = makeStore();
 		withStandardProgram(store);
-		renderAt(Programs, { url: "/programs/public", path: PATH, store });
+		renderApp("/programs/public", { store });
 
 		expect(await screen.findByText("Strength 5x5")).toBeVisible();
 		expect(screen.getByText("Bob")).toBeVisible();
@@ -84,7 +89,7 @@ describe("Programs page, public list", () => {
 		);
 		const store = makeStore();
 		withStandardProgram(store);
-		renderAt(Programs, { url: "/programs/public", path: PATH, store });
+		renderApp("/programs/public", { store });
 
 		await waitFor(() => expect(store.getState().error.msg).toBe("No programs found"));
 		expect(screen.getByRole("button", { name: "More" })).toBeVisible();
@@ -98,7 +103,7 @@ describe("Programs page, public list", () => {
 		);
 		const store = makeStore();
 		withStandardProgram(store);
-		renderAt(Programs, { url: "/programs/public", path: PATH, store });
+		renderApp("/programs/public", { store });
 
 		await userEvent.click(await screen.findByRole("button", { name: "View" }));
 		expect(store.getState().modal).toMatchObject({ isOpen: true, mode: "program" });

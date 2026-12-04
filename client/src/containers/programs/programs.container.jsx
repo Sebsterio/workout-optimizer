@@ -1,12 +1,10 @@
 import { connect } from "react-redux";
 
 import { clearError } from "@/state/error/error.actions";
-import { setEditedProgram } from "@/state/programs/programs.actions";
 
 import ProgramsPage from "./programs.page";
 
 const mapDispatchToProps = (dispatch) => ({
-	setEditedProgram: (data) => dispatch(setEditedProgram(data)),
 	clearError: () => dispatch(clearError()),
 });
 

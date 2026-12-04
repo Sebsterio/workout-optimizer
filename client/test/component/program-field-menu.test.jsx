@@ -26,7 +26,7 @@ const renderMenu = () => {
 	store.dispatch(addLocalSavedProgram(program));
 	const closeModal = () => {};
 	renderAt(() => <ProgramFieldMenu data={{ program, field }} closeModal={closeModal} />, {
-		url: "/edit-program",
+		url: "/programs/p1/edit",
 		store,
 	});
 	return store;
