@@ -53,7 +53,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   Step 11 (#97) is done: the log, program, programs and programs-list endpoints, their models (`Log`, `Program`,
   `ProgramsList`) and their M2 tests are gone; the contract lists health, sync and the library, and auth is Better
   Auth's. A wrong method on an allowed Better Auth path now gets the JSON 404 before Better Auth. The smoke script
-  uses the new API. Next: step 12 (#98).
+  uses the new API.
+  Step 12 (#98) is done: the client is TypeScript (no `.js`/`.jsx` left in `client/src`), `allowJs` is off and
+  `strict` holds in every workspace. #46's deferred dependencies are current or gone (compression bumped to 1.8.2).
+  Next: the final review of `main...m4`, then the m4 → main PR.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -82,9 +85,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     issue: none are left in Vitest (the old endpoints' #34, #35, #40, #41 and #65 were retired with them in step 11). The axe scans pin #114 (colour contrast, M4b) as a known violation. Fixed issues' tests are plain tests now.
   - CI runs `test` and `e2e` under `ci-pass`, with the MongoDB binary cached. `e2e` runs in Playwright's container
     image, tagged from the lockfile, so nothing is installed with apt. Docs-only PRs skip install-build, test and e2e.
-- **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
-  1 critical) and 79 in the client (14 low, 18 moderate, 42 high, 5 critical). `npm outdated` lists 12 root packages
-  (7 a major version behind) and 25 client packages (18 a major behind).
+- **Dependencies** (after M4 step 12): `npm audit` reports one finding, lodash (high) through the dev tools
+  `concurrently` 3.6.1 and the client's import-sort Prettier plugin; nothing that ships (#131, waits for approval).
+  `npm outdated` lists 7, all left for after M4: `concurrently` 3 → 10, `dotenv` 8 → 18, TypeScript 6 → 7,
+  `eslint-config-prettier` 9 → 10, the import-sort plugin 4 → 6, and two patch or minor updates.
 - **Repo:**
   - Public on GitHub, MIT license. Default branch is `main` (renamed from `master`).
   - Tags on the remote: `archive/theme-js-2024` (520de02), `archive/glass-ui-2024` (b87cd1e), `legacy-2020` (98af34e).
@@ -106,7 +110,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Step 11 (#97): retire the old endpoints, their models and their M2 tests.
+- The end of M4: the final review of `git diff main...m4` (reviewer, xhigh), then the PR m4 → main.
 - **The first usage-limit reset (session B, step 9):** the limit stopped the run between review rounds, so no
   subagent was running and no request was waiting. After the reset the run resumed from the fix plan posted on PR #127
   with nothing lost. The retry watchdog itself wasn't exercised.

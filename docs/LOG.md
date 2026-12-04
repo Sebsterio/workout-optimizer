@@ -613,3 +613,16 @@ when the history of a past change matters.
     now answers it with the JSON 404 before Better Auth (`AUTH_METHODS` in `server/auth.ts`).
   - `client/test/unit/call.test.js` used the removed endpoints; it declares a path-parameter endpoint of its own now.
   - The smoke script was run against a server on :5077 with an in-memory replica set and passed.
+  - The review found three tests still posting to removed paths (`/api/log/*`): the body-parser tests passed only
+    because the global parser runs before the 404, and the log-redaction test's `not.toBe(401)` passed whatever the
+    cookie did. They now use live endpoints; the 413 tests use sign-in, the only path left with the default limit.
+- 2026-12-04, step 12 (#98):
+  - The client went to TypeScript in five groups (migrator, one commit each, typecheck and tests after each).
+    `allowJs` and `checkJs` are gone from `tsconfig.base.json`; `strict` was already on everywhere.
+  - #46: compression 1.7.4 → 1.8.2 (its `on-headers` advisory, high). proxy-addr is 2.0.8; path-to-regexp is 8.4.2
+    under Express 5; minimatch is 11.0.10; `ws` and `node-forge` left with Create React App.
+  - `npm audit` still reports lodash (high) through `concurrently` 3.6.1 and the import-sort Prettier plugin, both dev
+    tools; not named in the M4 plan, so filed as #131 for approval. `dotenv` 8 → 18 isn't a blocker; left too.
+  - `test/api/crash.test.js` failed once in a full run: it joined every Set-Cookie of the sign-up answer, the #126
+    pattern (a retried sign-up transaction sets the session cookie twice). It and `auth.test.js` now use the shared
+    browser-style `cookieHeader` (`test/api/cookies.js`), which takes supertest and fetch responses.
