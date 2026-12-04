@@ -100,9 +100,11 @@ Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.t
   finds nothing. This was the privacy-safe choice; the user may switch it to anonymising (#122).
 - **Review of step 9:**
   - **A clamped stamp is clamped again, later, if a push is retried.** It could then win over a newer edit made in
-    between. So each record remembers the last 20 clamped stamps it was sent, accepted or not (`clamped`), and a
-    stamp it has seen is ignored. Stamps within the 60 s drift are stored as sent, so comparing them is already
-    deterministic.
+    between. So each record remembers, per device (the stamp's node), the highest clamped stamp it was sent, accepted
+    or not (`clamped`). A change from that device at or below it is ignored: a device's stamps only increase, so it's
+    a retry or older than the device's own later edit. Stamps within the 60 s drift are stored as sent, so comparing
+    them is already deterministic. (Round 1 kept a list of the last 20 stamps; round 2 found it missed a change
+    dropped within one request and could be overrun.)
   - **Two changes to one record in one request** are ordered by the stamps the client sent. Their clamped stamps can
     tie, so the stored stamp never goes backwards.
   - **A cursor beyond the user's counter** (another account's, or from before a restore) starts again from 0, as

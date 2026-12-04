@@ -99,7 +99,9 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 
 ## Next step
 - Step 10 (#96): the client on Dexie and the sync service; Redux goes.
-- Session A and session B so far hit no usage-limit pause, so the retry watchdog wasn't tested.
+- **The first usage-limit reset (session B, step 9):** the limit stopped the run between review rounds, so no
+  subagent was running and no request was waiting. After the reset the run resumed from the fix plan posted on PR #127
+  with nothing lost. The retry watchdog itself wasn't exercised.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command, and step 7's server layout and `APP_URL` in `.env.example`);

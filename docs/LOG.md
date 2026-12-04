@@ -574,3 +574,10 @@ when the history of a past change matters.
     full API runs passed, against 1 of 3 before.
   - **Prettier at the root has no config:** run it as `npx prettier --config client/.prettierrc.js`. The test files
     aren't prettier-formatted, so don't run it on them.
+- 2026-12-04, step 9's review, round 2: the list of the last 20 clamped stamps still let a retry win. It missed an older
+  change dropped within one request, and 21 clamped edits in one push overran it. It was replaced by the highest
+  clamped stamp per device (ADR 0021 addendum). A cursor beyond the counter now resets to 0. That changes a comment in
+  the contract approved on #93 and ADR 0020's addendum; noted on #93 and #96.
+- 2026-12-04, **the first usage-limit stop in session B:** the 5-hour limit cut the run off during step 9's review
+  fixes, which hadn't started. The fix plan was posted on PR #127 first. After the reset the run resumed from that
+  plan with nothing lost; no subagent was running at the time.

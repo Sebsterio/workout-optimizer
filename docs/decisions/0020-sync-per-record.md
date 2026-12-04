@@ -125,6 +125,8 @@ Drafted in M4 step 7, for steps 9 and 10. Code: `shared/src/sync.ts`.
   - Every record object rejects unknown keys.
 - **Cursor:** the user's revision counter, an integer. 0 means from the start. The client stores it and never does
   arithmetic on it.
+  - Added in M4 step 9 (review of #127): a cursor beyond the user's counter (another account's, or from before a
+    restore) starts again from 0, so the answer's cursor can be lower than the one sent. The client accepts it.
 - **Request and response:**
   - In: `{ cursor, changes }`.
   - Out: `{ accepted, ignored, changes, cursor, more }`.

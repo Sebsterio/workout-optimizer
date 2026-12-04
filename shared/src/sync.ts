@@ -162,7 +162,11 @@ export const SyncResponse = z.strictObject({
 	ignored: z.array(ChangeRef),
 	/** Every change after the request's cursor, in revision order, the client's own just-pushed changes included. */
 	changes: z.array(PulledChange),
-	/** The revision of the last change in `changes`, or the request's cursor when there are none. */
+	/**
+	 * The revision of the last change in `changes`, or the request's cursor when there are none. A cursor beyond the
+	 * user's counter (another account's, or from before a restore) starts again from 0, so this can be lower than the
+	 * cursor sent.
+	 */
 	cursor: Cursor,
 	/** More changes wait after `cursor`: the client asks again with `changes: []` until this is false. */
 	more: z.boolean(),

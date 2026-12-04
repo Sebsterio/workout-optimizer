@@ -73,8 +73,19 @@ export async function sync(
 	return { accepted, ignored, ...page };
 }
 
-/** How many clamped stamps a record remembers, so that a retried push of one is recognised (see push()). */
-const CLAMPED_MEMORY = 20;
+/**
+ * A clamped stamp is clamped again on a retry, to a later time, and could then win over a newer edit. So a record
+ * remembers, per device (the stamp's node), the highest clamped stamp it was sent, accepted or not. A device's stamps
+ * only increase, so a change from that device at or below it is a retry, or older than the device's own later edit:
+ * either way it's ignored. The memory holds one stamp per device that ever ran fast.
+ */
+const nodeOf = (hlc: string) => hlc.slice(-16);
+const rememberClamped = (hlc: string) => ({ $max: { [`clamped.${nodeOf(hlc)}`]: hlc } });
+
+interface Stored {
+	hlc?: string;
+	clamped?: Record<string, string>;
+}
 
 async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	const accepted: ChangeRef[] = [];
@@ -91,63 +102,51 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		if (!counter) throw new Error("sync counter upsert returned nothing");
 		const firstRev = counter.rev - changes.length + 1;
 		const now = Date.now();
+		// Each record as it was before this request.
+		const before = new Map<string, Stored | null>();
 		// Records already written by this request: the stamp the client sent and the one stored.
 		const written = new Map<string, { sent: string; stored: string }>();
 
 		for (const [i, change] of changes.entries()) {
-			const ref: ChangeRef = {
-				type: change.type,
-				id: change.id,
-				hlc: change.hlc,
-			};
+			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
 			const Record = MODELS[change.type];
 			const filter = { userId: user, id: change.id };
 			const key = `${change.type}:${change.id}`;
 			const clamped = clampHlc(change.hlc, now);
-			const wasClamped = clamped !== change.hlc;
-			const earlier = written.get(key);
+			const remember = clamped !== change.hlc ? rememberClamped(change.hlc) : undefined;
 
+			if (!before.has(key)) {
+				before.set(key, (await Record.findOne(filter, { hlc: 1, clamped: 1 }, { session, lean: true })) as Stored | null);
+			}
+			const stored = before.get(key);
+			const highest = stored?.clamped?.[nodeOf(change.hlc)];
+			if (highest !== undefined && change.hlc <= highest) {
+				ignored.push(ref);
+				continue;
+			}
+
+			const earlier = written.get(key);
 			let hlc: string;
 			if (earlier) {
 				// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can
 				// tie on the wall time, so the stored stamp never goes backwards.
-				if (change.hlc <= earlier.sent) {
-					ignored.push(ref);
-					continue;
-				}
 				hlc = clamped > earlier.stored ? clamped : earlier.stored;
+				if (change.hlc <= earlier.sent) hlc = "";
 			} else {
-				const stored = await Record.findOne(
-					filter,
-					{ hlc: 1, clamped: 1 },
-					{ session, lean: true }
-				);
-				// A clamped stamp is clamped again on a retry, to a later time, and could then win over a newer edit. So a
-				// record remembers the clamped stamps it has seen (accepted or not), and a stamp it has seen is ignored.
-				const seen = stored?.clamped?.includes(change.hlc) ?? false;
-				if (seen || !isNewer(clamped, stored?.hlc)) {
-					if (wasClamped && !seen) {
-						await Record.updateOne(filter, rememberClamped(change.hlc), {
-							session,
-						});
-					}
-					ignored.push(ref);
-					continue;
-				}
-				hlc = clamped;
+				hlc = isNewer(clamped, stored?.hlc) ? clamped : "";
+			}
+			if (!hlc) {
+				// The record exists (it was stored, or written earlier in this request).
+				if (remember) await Record.updateOne(filter, remember, { session });
+				ignored.push(ref);
+				continue;
 			}
 
 			const rev = firstRev + i;
-			const set = change.deleted
-				? { hlc, rev, deleted: true }
-				: { hlc, rev, deleted: false, data: change.data };
+			const set = change.deleted ? { hlc, rev, deleted: true } : { hlc, rev, deleted: false, data: change.data };
 			await Record.updateOne(
 				filter,
-				{
-					$set: set,
-					...(change.deleted ? { $unset: { data: 1 } } : {}),
-					...(wasClamped ? rememberClamped(change.hlc) : {}),
-				},
+				{ $set: set, ...(change.deleted ? { $unset: { data: 1 } } : {}), ...remember },
 				{ upsert: true, session }
 			);
 			written.set(key, { sent: change.hlc, stored: hlc });
@@ -156,10 +155,6 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	});
 	return { accepted, ignored };
 }
-
-const rememberClamped = (hlc: string) => ({
-	$push: { clamped: { $each: [hlc], $slice: -CLAMPED_MEMORY } },
-});
 
 /** Records are read in batches of this many per collection, so a page never holds more than it sends. */
 const PULL_BATCH = 25;

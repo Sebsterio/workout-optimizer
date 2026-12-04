@@ -1158,4 +1158,48 @@ describe("POST /api/sync: clamped stamps", () => {
 			now.mockRestore();
 		}
 	});
+
+	// Review round 2 of #127: a retry of a whole request, after another device's newer edit.
+	async function retryAfterNewerEdit(user, t, now, changes) {
+		now.mockReturnValue(t);
+		const first = await post(user, { cursor: 0, changes });
+		expect(first.status).toBe(200);
+		// Device B pulls, and 70 s later makes a newer edit of the same record.
+		now.mockReturnValue(t + 70_000);
+		const b = shared.createClock("bbbbbbbbbbbbbbbb", () => t + 70_000);
+		for (const c of first.body.changes) b.receive(c.hlc);
+		const y = logChange(day(0), FIELD, b.tick(), { intensity: 9 });
+		expect((await post(user, { cursor: 0, changes: [y] })).body.accepted).toEqual([refOf(y)]);
+		// A's answer was lost: it sends the same request again.
+		now.mockReturnValue(t + 80_000);
+		const retry = await post(user, { cursor: 0, changes });
+		expect(retry.body.accepted).toEqual([]);
+		expect(retry.body.ignored).toEqual(changes.map(refOf));
+		expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: y.hlc, data: expect.objectContaining({ intensity: 9 }) })]);
+	}
+
+	it("a retried request whose older clamped edit was dropped in favour of a newer one leaves a newer edit alone", async () => {
+		const user = await registerUser();
+		const t = Date.now();
+		const now = vi.spyOn(Date, "now");
+		try {
+			const x2 = logChange(day(0), FIELD, stampAt(t + 3_600_005, 0, FAST), { intensity: 2 });
+			const x1 = logChange(day(0), FIELD, stampAt(t + 3_600_000, 3, FAST), { intensity: 1 });
+			await retryAfterNewerEdit(user, t, now, [x2, x1]);
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	it("a retried request with 21 clamped edits of one record leaves a newer edit alone", async () => {
+		const user = await registerUser();
+		const t = Date.now();
+		const now = vi.spyOn(Date, "now");
+		try {
+			const edits = Array.from({ length: 21 }, (_, i) => logChange(day(0), FIELD, stampAt(t + 3_600_000 + i, 0, FAST), { intensity: i % 10 }));
+			await retryAfterNewerEdit(user, t, now, edits);
+		} finally {
+			now.mockRestore();
+		}
+	});
 });

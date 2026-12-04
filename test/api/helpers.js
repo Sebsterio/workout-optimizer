@@ -93,10 +93,6 @@ export function uniqueIp() {
 }
 
 /**
- * The cookies a response sets, as a `Cookie` request header value ("name=value; name2=value2"). Expired cookies
- * (Max-Age=0, what sign-out sends) are left out.
- */
-/**
  * The Cookie header a browser would send after this response: one value per name, the last Set-Cookie wins, and
  * Max-Age=0 removes it. Better Auth runs sign-up in a MongoDB transaction that the driver retries on a transient error
  * (a lock timeout under load), so a sign-up's answer can set the session cookie twice: first for the attempt that was
