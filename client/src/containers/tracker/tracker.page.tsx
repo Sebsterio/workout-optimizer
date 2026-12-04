@@ -1,5 +1,6 @@
 import { useLogEntries } from "@/data/log";
 import { useCurrentProgram } from "@/data/programs";
+import type { LogEntryData } from "@workout-optimizer/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import getDateInfo from "@/utils/date";
@@ -10,14 +11,14 @@ import { Day, Side, TrackerTable } from "./components";
 // every rest that reaches into the table.
 const MAX_REST_DAYS = 14;
 
-const TrackerPage = ({ cellSize }) => {
+const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 	const [cols, setCols] = useState(0); // N of cols loaded
 	const [firstDayRendered, setFirstDayRendered] = useState(0); // leftmost col
 
-	const tableRef = useRef();
+	const tableRef = useRef<HTMLDivElement>(null);
 
 	// Put "today" col in the middle
-	const centerTable = (cols) => {
+	const centerTable = (cols: number) => {
 		const pastCols = (cols - 1) / 2;
 		setFirstDayRendered(-pastCols);
 	};
@@ -26,11 +27,13 @@ const TrackerPage = ({ cellSize }) => {
 		// TODO: set in Options
 		document.documentElement.style.setProperty("--cell-size", cellSize + "px");
 
+		const table = tableRef.current;
+		if (!table) return;
+
 		// Render enough columns to overflow table
 		// NOTE: don't extract (useEffect warning)
 		const fillTable = () => {
-			const { offsetWidth } = tableRef.current;
-			let cols = Math.ceil(offsetWidth / cellSize) + 2;
+			let cols = Math.ceil(table.offsetWidth / cellSize) + 2;
 			if (cols % 2 === 0) cols++;
 
 			setCols(cols);
@@ -51,7 +54,7 @@ const TrackerPage = ({ cellSize }) => {
 	const toDate = getDateInfo(new Date(), firstDayRendered + Math.max(cols, 1) - 1).date;
 	const loaded = useLogEntries(fromDate, toDate);
 	// While the range changes (scrolling) keep showing the last result instead of an empty table
-	const lastLoaded = useRef([]);
+	const lastLoaded = useRef<LogEntryData[]>([]);
 	if (loaded) lastLoaded.current = loaded;
 	const entries = loaded ?? lastLoaded.current;
 
@@ -60,7 +63,7 @@ const TrackerPage = ({ cellSize }) => {
 		[entries]
 	);
 	const byField = useMemo(() => {
-		const map = new Map();
+		const map = new Map<string, LogEntryData[]>();
 		for (const entry of entries) map.set(entry.fieldId, [...(map.get(entry.fieldId) ?? []), entry]);
 		return map;
 	}, [entries]);

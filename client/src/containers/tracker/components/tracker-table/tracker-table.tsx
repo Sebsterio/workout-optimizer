@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 
 import "./tracker-table.scss";
 
@@ -6,7 +7,21 @@ import "./tracker-table.scss";
 // due to tableSide having {position: sticky};
 // TODO: use {transform: translate} on tableContent
 
-const TrackerTable = ({ sideColumn, children, tableRef, setFirstDayRendered, cellSize }) => {
+interface TrackerTableProps {
+	sideColumn: ReactNode;
+	children?: ReactNode;
+	tableRef: RefObject<HTMLDivElement | null>;
+	setFirstDayRendered: Dispatch<SetStateAction<number>>;
+	cellSize: number;
+}
+
+const TrackerTable = ({
+	sideColumn,
+	children,
+	tableRef,
+	setFirstDayRendered,
+	cellSize,
+}: TrackerTableProps) => {
 	const TABLE_X_PADDING = 15 * cellSize;
 	const SCROLL_X_THRESHOLD = cellSize;
 	const SCROLL_X_THRESHOLD_NEAR_EDGE = 300;
@@ -17,8 +32,9 @@ const TrackerTable = ({ sideColumn, children, tableRef, setFirstDayRendered, cel
 
 	// After first render, center scroll
 	useEffect(() => {
-		const { offsetWidth, scrollWidth } = tableRef.current;
-		tableRef.current.scrollLeft = (scrollWidth - offsetWidth) / 2;
+		const table = tableRef.current;
+		if (!table) return;
+		table.scrollLeft = (table.scrollWidth - table.offsetWidth) / 2;
 		setHasRendered(true);
 	}, [hasRendered, tableRef]);
 
@@ -26,15 +42,15 @@ const TrackerTable = ({ sideColumn, children, tableRef, setFirstDayRendered, cel
 
 	// "Shift" cols by 1 &&
 	// jump-scroll by 1 col width to appear static in relation cols
-	const fakeScroll = (sign, space) => {
+	const fakeScroll = (sign: number, space: number) => {
 		const stepsToShift = sign * Math.abs(Math.ceil(space / cellSize));
 		setFirstDayRendered((firstDayRendered) => firstDayRendered + stepsToShift * 1);
-		tableRef.current.scrollLeft -= stepsToShift * cellSize;
+		if (tableRef.current) tableRef.current.scrollLeft -= stepsToShift * cellSize;
 	};
 
 	// "Shift" cols by a number of steps &&
 	// adjust fakePadding to keep tableContent within visible part of table
-	const moveContent = (sign, buffer) => {
+	const moveContent = (sign: number, buffer: number) => {
 		const stepsToShift = sign * (Math.abs(Math.ceil(buffer / cellSize)) + 1);
 		setFirstDayRendered((firstDayRendered) => firstDayRendered + stepsToShift);
 		setPaddingLeft(paddingLeft + stepsToShift * cellSize);
@@ -42,6 +58,7 @@ const TrackerTable = ({ sideColumn, children, tableRef, setFirstDayRendered, cel
 	};
 
 	const handleScroll = () => {
+		if (!tableRef.current) return;
 		const { scrollLeft, offsetWidth, scrollWidth } = tableRef.current;
 		const scrollRight = scrollWidth - offsetWidth - scrollLeft;
 

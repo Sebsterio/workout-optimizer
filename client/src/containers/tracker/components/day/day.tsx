@@ -1,11 +1,21 @@
 import { getRestLevel, restLookbackDays } from "@/data/log-utils";
+import type { Field } from "@/data/program-fields";
+import type { LogEntryData } from "@workout-optimizer/shared";
 
 import getDateInfo from "@/utils/date";
 
 import { Column, Entry } from "../index";
 
 // `byCell` holds the log entries on screen by id (`<date>:<fieldId>`), `byField` the same by field.
-const Day = ({ fields, day, byCell, byField }) => {
+interface DayProps {
+	fields: Field[];
+	/** Days from today. */
+	day: number;
+	byCell: Map<string, LogEntryData>;
+	byField: Map<string, LogEntryData[]>;
+}
+
+const Day = ({ fields, day, byCell, byField }: DayProps) => {
 	const { weekDay, monthDay, date } = getDateInfo(new Date(), day);
 
 	return (

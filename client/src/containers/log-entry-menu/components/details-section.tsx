@@ -1,11 +1,27 @@
+import type { Field } from "@/data/program-fields";
+
 import { Input, Row } from "@/components";
+import type { InputProps } from "@/components/input/input";
+
+type InputTarget = Parameters<InputProps["handler"]>[1];
 
 // Only finite numbers are saved ("1e999" is Infinity, which can't be stored or synced)
-const finiteNumber = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+const finiteNumber = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 // One input per param of the field: a number, or a checkbox. An entry has one value per param.
-export const DetailsSection = ({ field, isFuture, values, setValues }) => {
-	const update = (param, value, { checked }) => {
+type Param = Field["params"][number];
+
+interface DetailsSectionProps {
+	field: Field;
+	isFuture: boolean;
+	/** One value per param, by param id. */
+	values: Record<string, number | boolean>;
+	setValues: (values: Record<string, number | boolean>) => void;
+}
+
+export const DetailsSection = ({ field, isFuture, values, setValues }: DetailsSectionProps) => {
+	const update = (param: Param, value: string, target: InputTarget) => {
+		const checked = target instanceof HTMLInputElement && target.checked;
 		const newValue = param.type === "checkbox" ? checked : finiteNumber(value);
 		setValues({ ...values, [param.id]: newValue });
 	};

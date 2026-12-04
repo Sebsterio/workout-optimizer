@@ -1,10 +1,19 @@
+import type { ModalData, ModalMode } from "@/contexts/modal";
+import type { Field } from "@/data/program-fields";
+
 import Icon from "@/components/icon";
 
 import { getFieldIcon } from "@/assets/icons/field-icons";
 
 import "./tracker-field.scss";
 
-export const TrackerField = ({ programId, field, openModal }) => {
+export interface TrackerFieldProps {
+	programId: string;
+	field: Field;
+	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
+}
+
+export const TrackerField = ({ programId, field, openModal }: TrackerFieldProps) => {
 	const { icon, name } = field;
 
 	let nameClass = "tracker-field__name";

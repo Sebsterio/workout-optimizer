@@ -1,6 +1,15 @@
+import type { ReactNode } from "react";
+
 import "./column.scss";
 
-const Column = ({ head, body, isToday, isSide }) => {
+interface ColumnProps {
+	head: ReactNode[];
+	body: ReactNode[];
+	isToday?: boolean;
+	isSide?: boolean;
+}
+
+const Column = ({ head, body, isToday, isSide }: ColumnProps) => {
 	let classes = "tracker-column";
 	if (isToday) classes += " tracker-column--today";
 	if (isSide) classes += " tracker-column--side";

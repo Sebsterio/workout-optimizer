@@ -1,4 +1,7 @@
+import type { Field } from "@/data/program-fields";
+import type { LogEntryData } from "@workout-optimizer/shared";
 import { useState } from "react";
+import type { MouseEvent } from "react";
 
 import { Button, Heading, Menu, Row, Separator, Stack, Text, TextInput } from "@/components";
 import { fromLocalDate } from "@/utils/date";
@@ -10,10 +13,33 @@ import { DetailsSection, LevelsSection } from "./components";
 // The sync accepts notes up to this long (shared/src/sync.ts)
 const MAX_NOTES = 1000;
 
-const startingValue = (param, source, isFuture) => {
+/** What a tracker cell hands to the menu: the cell's field and date, what it holds now, and the entry to copy from. */
+export interface LogEntryCell {
+	date: string;
+	dateOffset: number;
+	field: Field;
+	entry?: LogEntryData;
+	template?: LogEntryData;
+}
+
+type Values = Record<string, number | boolean>;
+
+const startingValue = (
+	param: Field["params"][number],
+	source: LogEntryData | undefined,
+	isFuture: boolean
+): number | boolean => {
 	if (param.label === "done") return isFuture ? false : (source?.params[param.id] ?? true);
 	return source?.params[param.id] ?? param.default ?? (param.type === "checkbox" ? false : 0);
 };
+
+interface LogEntryMenuProps {
+	cellData: LogEntryCell;
+	saveEntry: (data: LogEntryData) => void;
+	deleteEntry: () => void;
+	closeModal: () => void;
+	pickDate: () => void;
+}
 
 const LogEntryMenu = ({
 	cellData: { date, field, dateOffset, entry, template },
@@ -21,27 +47,27 @@ const LogEntryMenu = ({
 	deleteEntry,
 	closeModal,
 	pickDate,
-}) => {
+}: LogEntryMenuProps) => {
 	const { name, description } = field;
 	const entryExists = !!entry;
 	const source = template ?? entry;
 	const isFuture = dateOffset > 0;
 
 	const [notes, setNotes] = useState(source?.notes ?? "");
-	const [values, setValues] = useState(() =>
+	const [values, setValues] = useState<Values>(() =>
 		Object.fromEntries(field.params.map((p) => [p.id, startingValue(p, source, isFuture)]))
 	);
 	const [intensity, setIntensity] = useState(source?.intensity ?? 0);
 	const [rest, setRest] = useState(source?.rest ?? 0);
 
 	// Level buttons pass their own intensity and rest and save at once; "Save" keeps the custom values
-	const handleSubmit = (e, newIntensity, newRest) => {
+	const handleSubmit = (e: MouseEvent, newIntensity?: number, newRest?: number) => {
 		e.preventDefault();
-		const data = {
+		const data: LogEntryData = {
 			date,
 			fieldId: field.id,
-			intensity: newIntensity >= 0 ? newIntensity : intensity,
-			rest: newRest >= 0 ? newRest : rest,
+			intensity: newIntensity !== undefined && newIntensity >= 0 ? newIntensity : intensity,
+			rest: newRest !== undefined && newRest >= 0 ? newRest : rest,
 			params: values,
 		};
 		if (notes.length) data.notes = notes;

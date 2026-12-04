@@ -1,8 +1,20 @@
+import type { ModalData, ModalMode } from "@/contexts/modal";
 import { getCompletion, getDetailsString } from "@/data/log-utils";
+import type { RestLevel } from "@/data/log-utils";
+import type { CSSProperties } from "react";
+
+import type { LogEntryCell } from "@/containers/log-entry-menu/log-entry-menu";
 
 import { getIntensity, getRestLevelStyles } from "./entry.utils";
 
 import "./entry.scss";
+
+export interface EntryProps extends Omit<LogEntryCell, "template"> {
+	restLevel: RestLevel | null;
+	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
+	isPickingDate: boolean;
+	datePicked: (cell: ModalData) => void;
+}
 
 const Entry = ({
 	date,
@@ -13,7 +25,7 @@ const Entry = ({
 	openModal,
 	isPickingDate,
 	datePicked,
-}) => {
+}: EntryProps) => {
 	const intensity = entry?.intensity;
 
 	const handleClick = () => {
@@ -23,9 +35,9 @@ const Entry = ({
 
 	// Entry element (main container)
 	let entryClass = "entry";
-	let entryStyles = {};
+	let entryStyles: CSSProperties = {};
 	if (isPickingDate) entryClass += " entry--selecting";
-	if (intensity >= 0) entryClass += " entry--activity";
+	if (intensity !== undefined && intensity >= 0) entryClass += " entry--activity";
 	else if (restLevel) {
 		entryClass += ` entry--recovery`;
 		entryStyles = getRestLevelStyles(restLevel);
@@ -41,7 +53,7 @@ const Entry = ({
 	return (
 		<div className={entryClass} style={entryStyles} onClick={handleClick}>
 			{/* Intensity marker */}
-			{intensity >= 0 && <div className={intensityClass} />}
+			{intensity !== undefined && intensity >= 0 && <div className={intensityClass} />}
 
 			{/* Details string */}
 			{details && (

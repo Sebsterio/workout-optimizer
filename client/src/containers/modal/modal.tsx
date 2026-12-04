@@ -2,6 +2,7 @@ import type { ModalData, ModalMode } from "@/contexts/modal";
 import type { PublicProgram } from "@workout-optimizer/shared";
 
 import LogEntryMenu from "@/containers/log-entry-menu";
+import type { LogEntryCell } from "@/containers/log-entry-menu/log-entry-menu";
 import ProgramFieldMenu from "@/containers/program-field-menu";
 import type { ProgramFieldMenuData } from "@/containers/program-field-menu/program-field-menu.container";
 import { ProgramPreview } from "@/containers/program-preview";
@@ -32,7 +33,9 @@ const Modal = ({ mode, data, isOpen, closeModal }: ModalProps) => {
 		<div className="modal">
 			<div className="modal__bg" onClick={closeModal}></div>
 			<div className="modal__card">
-				{mode === "log-entry" && <LogEntryMenu cellData={data} closeModal={closeModal} />}
+				{mode === "log-entry" && (
+					<LogEntryMenu cellData={data as LogEntryCell} closeModal={closeModal} />
+				)}
 				{mode === "program-field" && (
 					<ProgramFieldMenu data={data as ProgramFieldMenuData} closeModal={closeModal} />
 				)}
