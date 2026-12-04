@@ -68,9 +68,10 @@ describe("Route table", () => {
 
 	it("Done goes back to the previous page when there is one", async () => {
 		globalThis.history.replaceState({ idx: 2 }, "");
-		renderApp(["/", "/programs/private", "/programs/p1/edit"], { store: withProgram() });
+		// The previous page differs from the fallback (/programs/private), so this tells going back from the fallback.
+		renderApp(["/", "/statistics", "/programs/p1/edit"], { store: withProgram() });
 		await userEvent.click(screen.getByRole("button", { name: "Done" }));
-		expect(getPath()).toBe("/programs/private");
+		expect(getPath()).toBe("/statistics");
 	});
 });
 

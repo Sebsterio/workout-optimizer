@@ -98,8 +98,13 @@ describe("Program editor, public program", () => {
 		renderApp("/programs/pub/edit", { store, start: false });
 		// The not-found view must never flash while the id changes
 		let sawNotFound = false;
-		const observer = new globalThis.MutationObserver(() => {
-			if (screen.queryByText("Page not found")) sawNotFound = true;
+		// Check every added node, not the live page, so a view that appears and goes within one task still counts.
+		const observer = new globalThis.MutationObserver((records) => {
+			for (const record of records) {
+				for (const node of record.addedNodes) {
+					if (node.textContent?.includes("Page not found")) sawNotFound = true;
+				}
+			}
 		});
 		observer.observe(globalThis.document.body, {
 			childList: true,
