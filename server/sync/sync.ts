@@ -1,15 +1,14 @@
 // POST /api/sync (ADR 0020 and its addendum): push the client's changes in one transaction, then pull everything after
 // its cursor. Last write wins per record, by hybrid logical clock stamp.
-
 import {
-	SYNC_LIMITS,
-	clampHlc,
-	isNewer,
 	type Change,
 	type ChangeRef,
 	type PulledChange,
+	SYNC_LIMITS,
 	type SyncRequest,
 	type SyncResponse,
+	clampHlc,
+	isNewer,
 } from "@workout-optimizer/shared";
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
@@ -38,13 +37,22 @@ const isDuplicateKey = (err: unknown): boolean =>
 /** A live log entry's id is its natural key, `<date>:<fieldId>`. */
 function checkLogEntryIds(changes: Change[]): void {
 	changes.forEach((change, i) => {
-		if (change.type === "logEntry" && !change.deleted && change.id !== `${change.data.date}:${change.data.fieldId}`) {
-			throw new HttpError(400, "bad_request", `Invalid fields: changes.${i}.id`, [`changes.${i}.id`]);
+		if (
+			change.type === "logEntry" &&
+			!change.deleted &&
+			change.id !== `${change.data.date}:${change.data.fieldId}`
+		) {
+			throw new HttpError(400, "bad_request", `Invalid fields: changes.${i}.id`, [
+				`changes.${i}.id`,
+			]);
 		}
 	});
 }
 
-export async function sync(userId: string, { cursor, changes }: SyncRequest): Promise<SyncResponse> {
+export async function sync(
+	userId: string,
+	{ cursor, changes }: SyncRequest
+): Promise<SyncResponse> {
 	checkLogEntryIds(changes);
 	const user = new mongoose.Types.ObjectId(userId);
 
@@ -65,6 +73,9 @@ export async function sync(userId: string, { cursor, changes }: SyncRequest): Pr
 	return { accepted, ignored, ...page };
 }
 
+/** How many clamped stamps a record remembers, so that a retried push of one is recognised (see push()). */
+const CLAMPED_MEMORY = 20;
+
 async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	const accepted: ChangeRef[] = [];
 	const ignored: ChangeRef[] = [];
@@ -78,69 +89,152 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			{ upsert: true, returnDocument: "after", session, lean: true }
 		);
 		if (!counter) throw new Error("sync counter upsert returned nothing");
-		const lastRev = counter.rev;
-		const firstRev = lastRev - changes.length + 1;
+		const firstRev = counter.rev - changes.length + 1;
+		const now = Date.now();
+		// Records already written by this request: the stamp the client sent and the one stored.
+		const written = new Map<string, { sent: string; stored: string }>();
 
 		for (const [i, change] of changes.entries()) {
-			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
-			const hlc = clampHlc(change.hlc, Date.now());
+			const ref: ChangeRef = {
+				type: change.type,
+				id: change.id,
+				hlc: change.hlc,
+			};
 			const Record = MODELS[change.type];
 			const filter = { userId: user, id: change.id };
-			const stored = await Record.findOne(filter, { hlc: 1 }, { session, lean: true });
-			if (!isNewer(hlc, stored?.hlc)) {
-				ignored.push(ref);
-				continue;
+			const key = `${change.type}:${change.id}`;
+			const clamped = clampHlc(change.hlc, now);
+			const wasClamped = clamped !== change.hlc;
+			const earlier = written.get(key);
+
+			let hlc: string;
+			if (earlier) {
+				// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can
+				// tie on the wall time, so the stored stamp never goes backwards.
+				if (change.hlc <= earlier.sent) {
+					ignored.push(ref);
+					continue;
+				}
+				hlc = clamped > earlier.stored ? clamped : earlier.stored;
+			} else {
+				const stored = await Record.findOne(
+					filter,
+					{ hlc: 1, clamped: 1 },
+					{ session, lean: true }
+				);
+				// A clamped stamp is clamped again on a retry, to a later time, and could then win over a newer edit. So a
+				// record remembers the clamped stamps it has seen (accepted or not), and a stamp it has seen is ignored.
+				const seen = stored?.clamped?.includes(change.hlc) ?? false;
+				if (seen || !isNewer(clamped, stored?.hlc)) {
+					if (wasClamped && !seen) {
+						await Record.updateOne(filter, rememberClamped(change.hlc), {
+							session,
+						});
+					}
+					ignored.push(ref);
+					continue;
+				}
+				hlc = clamped;
 			}
+
 			const rev = firstRev + i;
+			const set = change.deleted
+				? { hlc, rev, deleted: true }
+				: { hlc, rev, deleted: false, data: change.data };
 			await Record.updateOne(
 				filter,
-				change.deleted
-					? { $set: { hlc, rev, deleted: true }, $unset: { data: 1 } }
-					: { $set: { hlc, rev, deleted: false, data: change.data } },
+				{
+					$set: set,
+					...(change.deleted ? { $unset: { data: 1 } } : {}),
+					...(wasClamped ? rememberClamped(change.hlc) : {}),
+				},
 				{ upsert: true, session }
 			);
+			written.set(key, { sent: change.hlc, stored: hlc });
 			accepted.push(ref);
 		}
 	});
 	return { accepted, ignored };
 }
 
+const rememberClamped = (hlc: string) => ({
+	$push: { clamped: { $each: [hlc], $slice: -CLAMPED_MEMORY } },
+});
+
+/** Records are read in batches of this many per collection, so a page never holds more than it sends. */
+const PULL_BATCH = 25;
+
 async function pull(user: mongoose.Types.ObjectId, cursor: number) {
 	const { pullMaxChanges, pullMaxBytes } = SYNC_LIMITS;
-	const found: PulledChange[] = [];
+	let page = { changes: [] as PulledChange[], cursor, more: false };
 	await mongoose.connection.transaction(
 		async (session: ClientSession) => {
-			found.length = 0;
-			// One after another: a session runs one operation at a time.
-			const lists: PulledChange[][] = [];
-			for (const type of TYPES) {
+			// A cursor beyond the counter (another account's, or from before a restore) would skip everything up to it:
+			// the client starts again from 0.
+			const counter = await SyncCounter.findOne(
+				{ userId: user },
+				{ rev: 1 },
+				{ session, lean: true }
+			);
+			const from = cursor > (counter?.rev ?? 0) ? 0 : cursor;
+
+			// A merge by revision of the three collections, each read in batches. One query at a time: a session runs
+			// one operation at a time.
+			const after = Object.fromEntries(TYPES.map((t) => [t, from])) as Record<
+				Change["type"],
+				number
+			>;
+			const buffers = Object.fromEntries(TYPES.map((t) => [t, []])) as unknown as Record<
+				Change["type"],
+				PulledChange[]
+			>;
+			const done = new Set<Change["type"]>();
+			const refill = async (type: Change["type"]) => {
 				const records = await MODELS[type]
-					.find({ userId: user, rev: { $gt: cursor } }, { _id: 0, id: 1, hlc: 1, rev: 1, deleted: 1, data: 1 }, { session })
+					.find(
+						{ userId: user, rev: { $gt: after[type] } },
+						{ _id: 0, id: 1, hlc: 1, rev: 1, deleted: 1, data: 1 },
+						{ session }
+					)
 					.sort({ rev: 1 })
-					.limit(pullMaxChanges + 1)
+					.limit(PULL_BATCH)
 					.lean();
-				lists.push(
-					records.map(({ id, hlc, rev, deleted, data }) => {
-						const base = { type, id, hlc, deleted, rev };
-						return (deleted ? base : { ...base, data }) as PulledChange;
-					})
-				);
+				buffers[type] = records.map(({ id, hlc, rev, deleted, data }) => {
+					const base = { type, id, hlc, deleted, rev };
+					return (deleted ? base : { ...base, data }) as PulledChange;
+				});
+				if (records.length < PULL_BATCH) done.add(type);
+				if (records.length > 0) after[type] = records[records.length - 1]!.rev;
+			};
+			for (const type of TYPES) await refill(type);
+
+			const changes: PulledChange[] = [];
+			let bytes = 0;
+			let more = false;
+			for (;;) {
+				// An empty buffer is always a finished collection (it's refilled as soon as it empties).
+				let next: Change["type"] | undefined;
+				for (const type of TYPES) {
+					const head = buffers[type][0];
+					if (head && (!next || head.rev < buffers[next][0]!.rev)) next = type;
+				}
+				if (!next) break;
+				if (changes.length >= pullMaxChanges || (changes.length > 0 && bytes > pullMaxBytes)) {
+					more = true;
+					break;
+				}
+				const change = buffers[next].shift()!;
+				changes.push(change);
+				bytes += Buffer.byteLength(JSON.stringify(change));
+				if (buffers[next].length === 0 && !done.has(next)) await refill(next);
 			}
-			found.push(...lists.flat().sort((a, b) => a.rev - b.rev));
+			page = {
+				changes,
+				cursor: changes.length > 0 ? changes[changes.length - 1]!.rev : from,
+				more,
+			};
 		},
 		{ readConcern: { level: "snapshot" } }
 	);
-
-	const changes: PulledChange[] = [];
-	let bytes = 0;
-	for (const change of found) {
-		if (changes.length >= pullMaxChanges || (changes.length > 0 && bytes > pullMaxBytes)) break;
-		changes.push(change);
-		bytes += Buffer.byteLength(JSON.stringify(change));
-	}
-	return {
-		changes,
-		cursor: changes.length > 0 ? changes[changes.length - 1]!.rev : cursor,
-		more: found.length > changes.length,
-	};
+	return page;
 }

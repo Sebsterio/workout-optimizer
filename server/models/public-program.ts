@@ -7,7 +7,8 @@ const schema = new mongoose.Schema(
 		authorId: { type: mongoose.Schema.Types.ObjectId, required: true },
 		author: { type: String, required: true },
 		name: { type: String, required: true },
-		description: { type: String, required: true },
+		// `required` would refuse "", which the contract allows.
+		description: { type: String, default: "" },
 		fields: { type: mongoose.Schema.Types.Mixed, required: true },
 		publishedAt: { type: Date, required: true },
 	},

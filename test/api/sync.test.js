@@ -369,6 +369,10 @@ describe("spike A scenarios", () => {
 				expect(rb.accepted).toHaveLength(1);
 				await a.pull();
 				expect(a.live("logEntry")).toHaveLength(2);
+				// One counter for the user, and two distinct revisions (review of #127).
+				const counters = await raw("syncCounters").find({ userId: new mongoose.Types.ObjectId(user.id) }).toArray();
+				expect(counters.map((c) => c.rev)).toEqual([2]);
+				expect([...new Set(a.received.map((c) => c.rev))].sort()).toEqual([1, 2]);
 			}
 		});
 	});
@@ -535,8 +539,23 @@ describe("POST /api/sync: push and pull", () => {
 
 	it("with nothing after the cursor, the answer's cursor is the request's", async () => {
 		const user = await registerUser();
+		const d = createDevice(user, { now: at(0) });
+		await pushOnly(user, [logChange(day(0), FIELD, d.stamp())]);
+		const res = await post(user, { cursor: 1, changes: [] });
+		expect(res.body).toEqual({ accepted: [], ignored: [], changes: [], cursor: 1, more: false });
+	});
+
+	// ADR 0020: a pull reads the counter. A cursor beyond it (another account's, or from before a restore) would
+	// otherwise skip every revision up to it for good (review of #127).
+	it("a cursor beyond the user's counter starts again from 0", async () => {
+		const user = await registerUser();
+		expect((await post(user, { cursor: 41, changes: [] })).body).toEqual({ accepted: [], ignored: [], changes: [], cursor: 0, more: false });
+		const d = createDevice(user, { now: at(0) });
+		const change = logChange(day(0), FIELD, d.stamp());
+		await pushOnly(user, [change]);
 		const res = await post(user, { cursor: 41, changes: [] });
-		expect(res.body).toEqual({ accepted: [], ignored: [], changes: [], cursor: 41, more: false });
+		expect(res.body.changes.map((c) => c.hlc)).toEqual([change.hlc]);
+		expect(res.body.cursor).toBe(1);
 	});
 
 	it("assigns revisions in change order, and an ignored change leaves a gap", async () => {
@@ -1055,5 +1074,88 @@ describe("test helpers", () => {
 		];
 		for (const change of changes) expect(shared.Change.safeParse(change).success).toBe(true);
 		expect(shared.SyncRequest.safeParse({ cursor: 0, changes }).success).toBe(true);
+	});
+});
+
+// ------------------------------------------------------------------------------------------------------------------
+// Clamped stamps (review of #127): a clamped stamp is clamped again, later, on a retry
+
+describe("POST /api/sync: clamped stamps", () => {
+	const FAST = "aaaaaaaaaaaaaaaa";
+
+	it("a retried push of a clamped stamp is ignored: it doesn't overwrite a newer edit from another device", async () => {
+		const user = await registerUser();
+		const t = Date.now();
+		const now = vi.spyOn(Date, "now");
+		try {
+			// Device A's clock is 1 hour fast.
+			now.mockReturnValue(t);
+			const x = logChange(day(0), FIELD, stampAt(t + 3_600_000, 0, FAST), { intensity: 1 });
+			const first = await post(user, { cursor: 0, changes: [x] });
+			expect(first.body.accepted).toEqual([refOf(x)]);
+
+			// Device B pulls it, and 70 s later makes a newer edit.
+			now.mockReturnValue(t + 70_000);
+			const b = shared.createClock("bbbbbbbbbbbbbbbb", () => t + 70_000);
+			b.receive(first.body.changes[0].hlc);
+			const y = logChange(day(0), FIELD, b.tick(), { intensity: 2 });
+			expect((await post(user, { cursor: 0, changes: [y] })).body.accepted).toEqual([refOf(y)]);
+
+			// A's first answer was lost: it sends X again.
+			now.mockReturnValue(t + 80_000);
+			const retry = await post(user, { cursor: 0, changes: [x] });
+			expect(retry.body.accepted).toEqual([]);
+			expect(retry.body.ignored).toEqual([refOf(x)]);
+			expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: y.hlc, rev: 2, data: expect.objectContaining({ intensity: 2 }) })]);
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	it("a retried push of a clamped stamp that was ignored stays ignored", async () => {
+		const user = await registerUser();
+		const t = Date.now();
+		const now = vi.spyOn(Date, "now");
+		try {
+			now.mockReturnValue(t);
+			// Stored first: a stamp at the clamp limit.
+			const kept = logChange(day(0), FIELD, stampAt(t + 60_000, 5, "cccccccccccccccc"), { intensity: 1 });
+			await pushOnly(user, [kept]);
+			// An hour fast, but clamped below the stored stamp: ignored.
+			const x = logChange(day(0), FIELD, stampAt(t + 3_600_000, 0, FAST), { intensity: 2 });
+			expect((await post(user, { cursor: 0, changes: [x] })).body.ignored).toEqual([refOf(x)]);
+			// Later, its clamp would pass the stored stamp; it's still the same change, so it stays ignored.
+			now.mockReturnValue(t + 30_000);
+			const retry = await post(user, { cursor: 0, changes: [x] });
+			expect(retry.body.ignored).toEqual([refOf(x)]);
+			expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: kept.hlc, data: expect.objectContaining({ intensity: 1 }) })]);
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	it("two clamped edits of one record in one request keep their order: the later sent stamp wins", async () => {
+		const user = await registerUser();
+		const t = Date.now();
+		const now = vi.spyOn(Date, "now");
+		try {
+			now.mockReturnValue(t);
+			// Clamped, both get the same wall time, and the older one has the larger counter.
+			const older = logChange(day(0), FIELD, stampAt(t + 3_600_000, 3, FAST), { intensity: 1 });
+			const newer = logChange(day(0), FIELD, stampAt(t + 3_600_005, 0, FAST), { intensity: 2 });
+			const forward = await post(user, { cursor: 0, changes: [older, newer] });
+			expect(forward.body.accepted).toEqual([refOf(older), refOf(newer)]);
+			expect(forward.body.changes).toEqual([expect.objectContaining({ data: expect.objectContaining({ intensity: 2 }) })]);
+
+			const other = day(1);
+			const a = logChange(other, FIELD, stampAt(t + 3_600_005, 0, FAST), { intensity: 3 });
+			const b = logChange(other, FIELD, stampAt(t + 3_600_000, 3, FAST), { intensity: 4 });
+			const backward = await post(user, { cursor: 0, changes: [a, b] });
+			expect(backward.body.accepted).toEqual([refOf(a)]);
+			expect(backward.body.ignored).toEqual([refOf(b)]);
+			expect(backward.body.changes.find((c) => c.id.startsWith(other)).data.intensity).toBe(3);
+		} finally {
+			now.mockRestore();
+		}
 	});
 });

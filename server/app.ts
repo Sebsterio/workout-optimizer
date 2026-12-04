@@ -14,7 +14,7 @@ import compression from "compression";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 
-import { SYNC_LIMITS, sync as syncEndpoint } from "@workout-optimizer/shared";
+import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@workout-optimizer/shared";
 import { toNodeHandler } from "better-auth/node";
 
 import { AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
@@ -123,8 +123,10 @@ export function createApp({
 		});
 	});
 
-	// The sync endpoint's parser comes first; once it has parsed the body, the global one skips it.
-	app.use(syncEndpoint.path, express.json({ limit: SYNC_LIMITS.serverBodyLimitBytes }));
+	// Sync and publishing carry whole programs, so they get the larger limit. Their parser comes first; once it has
+	// parsed the body, the global one skips it.
+	const programPaths = [syncEndpoint.path, endpoints.publishToLibrary.path];
+	app.use(programPaths, express.json({ limit: SYNC_LIMITS.serverBodyLimitBytes }));
 	app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 	if (process.env.NODE_ENV === "production") {

@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../server/app.ts";
 import { deleteUserData } from "../../server/auth.ts";
 import { createLogger } from "../../server/logger.ts";
+import PublicProgram from "../../server/models/public-program.ts";
 import { Log, ORIGIN, Program, ProgramsList, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 import { LIBRARY, createDevice, day, logChange, programChange, programData, settingsChange } from "./sync-helpers.js";
 
@@ -283,6 +284,24 @@ describe("POST /api/auth/delete-user", () => {
 		}
 		expect(await holdings(user)).toEqual(before);
 		expect((await api().get("/api/auth/get-session").set("Cookie", user.token)).body.user.id).toBe(user.id);
+	});
+
+	// Review of #127: the published copies are now cleared last, after the sync records.
+	it("is one transaction with the sync data too: when the published copies fail to delete, every collection keeps its documents", async () => {
+		const user = await registerUser();
+		await seed(user);
+		await seedSync(user);
+		const before = { old: await holdings(user), sync: await syncHoldings(user) };
+		expect(before.sync).toEqual({ programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 });
+		const spy = vi.spyOn(PublicProgram, "deleteMany").mockRejectedValue(new Error("boom"));
+		try {
+			const res = await api().post(DELETE).set("Cookie", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
+			expect(spy).toHaveBeenCalled();
+			expect(res.status).toBe(500);
+		} finally {
+			spy.mockRestore();
+		}
+		expect({ old: await holdings(user), sync: await syncHoldings(user) }).toEqual(before);
 	});
 });
 

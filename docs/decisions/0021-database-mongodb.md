@@ -98,3 +98,14 @@ Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.t
   keeps its field ids.
 - **Account deletion also deletes the user's published copies** (`publicPrograms` by `authorId`), so the #39 scan
   finds nothing. This was the privacy-safe choice; the user may switch it to anonymising (#122).
+- **Review of step 9:**
+  - **A clamped stamp is clamped again, later, if a push is retried.** It could then win over a newer edit made in
+    between. So each record remembers the last 20 clamped stamps it was sent, accepted or not (`clamped`), and a
+    stamp it has seen is ignored. Stamps within the 60 s drift are stored as sent, so comparing them is already
+    deterministic.
+  - **Two changes to one record in one request** are ordered by the stamps the client sent. Their clamped stamps can
+    tie, so the stored stamp never goes backwards.
+  - **A cursor beyond the user's counter** (another account's, or from before a restore) starts again from 0, as
+    ADR 0020 says: "a pull reads the counter".
+  - **The pull reads in batches** of 25 per collection, merged by revision, so it holds little more than one page.
+  - **`POST /api/library` gets the 256 kB limit,** like `/api/sync`: a program that syncs can be published.

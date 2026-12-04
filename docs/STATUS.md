@@ -44,7 +44,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   `strict: "throw"`, unique `{ userId, id }`), `POST /api/sync` (a push transaction with the counter first, a 60 s
   stamp clamp, duplicates and stale changes ignored, a snapshot pull in pages) and the public library at
   `/api/library`, with the hybrid logical clock in `shared/src/hlc.ts`. Spike A's scenarios are API tests. The old
-  endpoints still serve today's client (their `Program` model now uses `legacyPrograms`). Flaky-test lead: #126.
+  endpoints still serve today's client (their `Program` model now uses `legacyPrograms`). The flaky 401 after sign-up
+  (#126) was a test-helper bug, fixed in step 9. Follow-up: #128 (cap log-entry params).
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -104,7 +105,9 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     `client/dist`, the lint command, and step 7's server layout and `APP_URL` in `.env.example`);
   - deleting the leftover spike folder `C:/wo-spike-toolchain`;
   - dropping the old `users` collection from the dev database (JWT-era accounts, abandoned by ADR 0013; Claude
-    doesn't delete dev data). `JWT_SECRET` can go from the root `.env`.
+    doesn't delete dev data). `JWT_SECRET` can go from the root `.env`;
+  - dropping the old `programs`, `logs` and `programs-lists` collections from the dev database (step 9). The new
+    sync records use the `programs` name, and old documents there can stop its unique index from being built.
 
 ## Open decisions (the user's)
 Flags from the prompt audits, left unedited:

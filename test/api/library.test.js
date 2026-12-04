@@ -169,3 +169,27 @@ describe("POST /api/library", () => {
 		expect(shared.endpoints.publishToLibrary.response.body.safeParse(res.body).success).toBe(true);
 	});
 });
+
+// Review of #127.
+describe("POST /api/library: what a synced program may hold, it may publish", () => {
+	it("publishes a program with an empty description", async () => {
+		const user = await registerUser();
+		const res = await authed("post", LIBRARY, user.token).send(programData({ description: "" }));
+		expect(res.status).toBe(201);
+		const [published] = (await api().get(LIBRARY)).body;
+		expect(published).toMatchObject({ id: res.body.id, description: "" });
+	});
+
+	it("takes a body over the global 100 kB limit, as /api/sync does", async () => {
+		const user = await registerUser();
+		// 3 bytes a character in UTF-8: about 180 kB, within the schema's caps.
+		const body = programData({
+			description: "あ".repeat(2000),
+			fields: Array.from({ length: 30 }, () => fieldData(randomUUID(), { name: "あ".repeat(50), description: "あ".repeat(1000) })),
+		});
+		const size = Buffer.byteLength(JSON.stringify(body));
+		expect(size).toBeGreaterThan(100_000);
+		expect(size).toBeLessThan(shared.SYNC_LIMITS.serverBodyLimitBytes);
+		expect((await authed("post", LIBRARY, user.token).send(body)).status).toBe(201);
+	});
+});

@@ -8,4 +8,6 @@ export const recordFields = {
 	rev: { type: Number, required: true },
 	deleted: { type: Boolean, required: true },
 	data: { type: mongoose.Schema.Types.Mixed },
+	/** The last clamped stamps this record was sent (server/sync/sync.ts), so a retried push of one is ignored. */
+	clamped: { type: [String], default: undefined },
 };
