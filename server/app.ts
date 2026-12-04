@@ -1,8 +1,9 @@
 // Builds the Express app. Importing this file has no side effects beyond Mongoose's strictQuery setting: it doesn't
 // load .env, connect to MongoDB or listen. server/server.ts does those, and tests import the app directly.
 //
-// Order matters: logging, security headers and body parsing first, then the API routes, the JSON 404 for unknown
-// /api paths, the SPA fallback (production), and the one error handler last.
+// Order matters: the client-IP header, logging and security headers first, then Better Auth (which reads its own
+// request bodies, so it comes before express.json()), body parsing, the API routes, the JSON 404 for unknown /api
+// paths, the SPA fallback (production), and the one error handler last.
 
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -13,11 +14,13 @@ import compression from "compression";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 
-import { parseAppUrl, parseTrustProxyHops } from "./config.ts";
+import { toNodeHandler } from "better-auth/node";
+
+import { CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
+import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
 import { createLogger, serializeRequest } from "./logger.ts";
 import { apiNotFound, errorHandler } from "./middleware/errors.ts";
 import { createRoute } from "./route.ts";
-import * as auth from "./routes/auth.ts";
 import * as health from "./routes/health.ts";
 import * as log from "./routes/log.ts";
 import * as program from "./routes/program.ts";
@@ -52,6 +55,8 @@ export interface AppOptions {
 	trustProxyHops?: number;
 	/** The app's own origin; default `new URL(APP_URL).origin`. */
 	appOrigin?: string;
+	/** Default BETTER_AUTH_SECRET. */
+	authSecret?: string;
 	routes?: (app: Express) => void;
 }
 
@@ -64,12 +69,22 @@ export function createApp({
 	logger = createLogger(),
 	trustProxyHops = parseTrustProxyHops(process.env.TRUST_PROXY_HOPS),
 	appOrigin = parseAppUrl(process.env.APP_URL),
+	authSecret = parseAuthSecret(process.env.BETTER_AUTH_SECRET),
 	routes,
 }: AppOptions = {}): Express {
 	const app = express();
+	const getAuth = createAuthProvider({ appOrigin, secret: authSecret });
 
 	// A hop count, never `true`: with `true` a client could pick its own req.ip through X-Forwarded-For.
 	app.set("trust proxy", trustProxyHops);
+
+	// Better Auth reads the client IP from this header only. It is always overwritten with req.ip, so a client-sent
+	// value never survives (ADR 0024).
+	app.use((req, _res, next) => {
+		if (req.ip) req.headers[CLIENT_IP_HEADER] = req.ip;
+		else delete req.headers[CLIENT_IP_HEADER];
+		next();
+	});
 
 	// -------------- Middleware -------------
 
@@ -84,6 +99,14 @@ export function createApp({
 	);
 	app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES } }));
 	// No CORS middleware: the client is served from the same origin (the Vite dev server proxies /api).
+
+	// Better Auth: sign-up, sign-in, sign-out, the session and account deletion (ADR 0024). Before express.json().
+	let authHandler: ReturnType<typeof toNodeHandler> | undefined;
+	app.all("/api/auth/{*any}", (req, res, next) => {
+		authHandler ??= toNodeHandler(getAuth());
+		authHandler(req, res).catch(next);
+	});
+
 	app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 	if (process.env.NODE_ENV === "production") {
@@ -93,8 +116,8 @@ export function createApp({
 	// --------------- Routing ---------------
 
 	// Every endpoint of the contract goes through route() (Origin check, session, input parsing, response check).
-	const route = createRoute(app, { appOrigin, checkResponses: process.env.NODE_ENV !== "production" });
-	for (const area of [health, auth, log, program, programs, programsList]) area.register(route);
+	const route = createRoute(app, { appOrigin, getAuth, checkResponses: process.env.NODE_ENV !== "production" });
+	for (const area of [health, log, program, programs, programsList]) area.register(route);
 	routes?.(app);
 	app.use("/api", apiNotFound);
 

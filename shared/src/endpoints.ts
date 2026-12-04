@@ -3,7 +3,7 @@
 // - #33: invalid input is a 400 with field paths, before any handler runs;
 // - #32: publishing needs a session, and the author name comes from the account;
 // - #44: every path is absolute.
-// Their fate: Better Auth replaces the auth endpoints in step 8 (its own client, outside this contract), and
+// Their fate: Better Auth replaced the auth endpoints in step 8 (its own client, outside this contract), and
 // POST /api/sync replaces the log, program, programs-list and programs-sync endpoints in step 11.
 //
 // Request objects use z.object (unknown keys are stripped), because today's client sends extra keys (e.g. a whole
@@ -44,7 +44,6 @@ const LogEntry = z.object({
 	/** A JSON string of the entry's stats per field. */
 	content: z.string().max(20_000),
 });
-const Session = z.object({ token: z.string(), id: z.string(), name: z.string() });
 
 // ------------------------------------------------------------------------------------------------------------------
 
@@ -56,39 +55,8 @@ export const health = endpoint({
 	response: { status: 200, body: z.object({ status: z.literal("ok") }) },
 });
 
-// Auth, JWT (replaced by Better Auth in step 8) -----------------------------------------------------------------------
-
-export const getUser = endpoint({
-	method: "GET",
-	path: "/api/auth",
-	auth: "required",
-	request: {},
-	response: { status: 200, body: z.object({ id: z.string(), name: z.string() }) },
-});
-
-export const register = endpoint({
-	method: "POST",
-	path: "/api/auth/register",
-	auth: "none",
-	request: { body: z.object({ name: Name, email: z.email(), password: z.string().min(1).max(200) }) },
-	response: { status: 200, body: Session },
-});
-
-export const login = endpoint({
-	method: "POST",
-	path: "/api/auth/login",
-	auth: "none",
-	request: { body: z.object({ email: z.email(), password: z.string().min(1).max(200) }) },
-	response: { status: 200, body: Session },
-});
-
-export const deleteAccount = endpoint({
-	method: "POST",
-	path: "/api/auth/delete",
-	auth: "required",
-	request: { body: z.object({ password: z.string().min(1).max(200) }) },
-	response: { status: 200, body: null },
-});
+// Auth: Better Auth's own endpoints under /api/auth/* (step 8, ADR 0024), outside this contract. The client uses
+// Better Auth's client for them.
 
 // Log (retired in step 11) ---------------------------------------------------------------------------------------------
 

@@ -2,7 +2,6 @@ import { endpoints } from "@workout-optimizer/shared";
 
 import { HttpError } from "../middleware/errors.ts";
 import Program from "../models/program.ts";
-import User from "../models/user.ts";
 import type { Route } from "../route.ts";
 import { toDate } from "./convert.ts";
 
@@ -28,12 +27,10 @@ export function register(route: Route): void {
 
 	// ------------------ Publish program -------------------
 
-	route(endpoints.publishProgram, async ({ userId, body }) => {
+	route(endpoints.publishProgram, async ({ user, body }) => {
 		const { name, description, dateModified, fields } = body;
 
-		// #32: the author is the signed-in account's name, never a client-supplied one.
-		const user = await User.findById(userId).select("name");
-		if (!user) throw new HttpError(400, "bad_request", "User does not exist");
+		// #32: the author is the signed-in account's name (from the session), never a client-supplied one.
 
 		const publicProgram = new Program({
 			author: user.name,
