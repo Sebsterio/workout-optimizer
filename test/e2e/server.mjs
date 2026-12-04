@@ -38,7 +38,7 @@ const mongod = await MongoMemoryReplSet.create({
 });
 
 process.env.MONGO_URI = mongod.getUri("e2e");
-process.env.JWT_SECRET = "e2e-jwt-secret"; // a dummy, not a secret
+process.env.BETTER_AUTH_SECRET = "e2e-better-auth-secret-0123456789-abcdef"; // a dummy, not a secret (32+ characters)
 process.env.NODE_ENV = "production";
 process.env.PORT = port;
 process.env.APP_URL = `http://localhost:${port}`; // the Origin the browser sends

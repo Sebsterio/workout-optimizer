@@ -20,10 +20,11 @@ test("log out clears the session and local data; going offline afterwards starts
 	const requestsBefore = api.requests.length;
 	await account.logOut();
 
-	// Back to the three choices, no header, and no request was made for it
+	// Back to the three choices and no header; the only request is the one that ends the session on the server
 	await account.expectChoices();
 	await app.expectHeaderGone();
-	expect(api.requests.length).toBe(requestsBefore);
+	expect((await api.waitFor("POST", "/api/auth/sign-out")).status).toBe(200);
+	expect(api.requests.slice(requestsBefore)).toEqual([{ method: "POST", path: "/api/auth/sign-out" }]);
 
 	// Reload: still logged out
 	await page.reload();
