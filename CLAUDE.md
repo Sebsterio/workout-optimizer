@@ -90,8 +90,9 @@ that hold only what you need to act on (findings with `path:line`), not file con
 
 ## Environment
 Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
-Worktrees: create them by hand at `C:/…` paths (the Agent tool's `isolation: "worktree"` fails on the drive-letter case),
-and push from one with `git push origin <branch>`: the push guard reads the main checkout's branch.
+Worktrees and any other scratch folders: create them by hand, only in the project's parent folder
+(`C:/Users/sebst/Dev/PROJECTS/`, e.g. `../wo-<name>`), never directly under `C:/` or elsewhere (the Agent tool's
+`isolation: "worktree"` fails on the drive-letter case). Push from one with `git push origin <branch>`: the push guard reads the main checkout's branch.
 
 ## Conventions
 - Branch prefixes: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, followed by a short kebab-case name. One concern per PR.
