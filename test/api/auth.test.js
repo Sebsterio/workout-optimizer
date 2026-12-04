@@ -111,6 +111,133 @@ describe("POST /api/auth/sign-up/email", () => {
 	});
 });
 
+describe("sign-up display name (at most 100 characters, as the old contract had it)", () => {
+	const NAME_ERROR = "Name must be 1 to 100 characters";
+	const body = (name) => ({ name, email: "n@example.test", password: "secret-pw-1" });
+
+	it("400 for a name of 101 characters; nothing is created", async () => {
+		const res = await signUp(body("a".repeat(101)));
+		expect(res.status).toBe(400);
+		expect(res.body.message).toBe(NAME_ERROR);
+		expect(res.headers["set-cookie"]).toBeUndefined();
+		expect(await collection("user").countDocuments()).toBe(0);
+		expect(await collection("account").countDocuments()).toBe(0);
+	});
+
+	it("400 for an empty or whitespace-only name; nothing is created", async () => {
+		for (const name of ["", " ", "   \t\n "]) {
+			const res = await signUp(body(name));
+			expect(res.status).toBe(400);
+			expect(res.body.message).toBe(NAME_ERROR);
+		}
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	it("200 for a name of exactly 100 characters", async () => {
+		const name = "a".repeat(100);
+		const res = await signUp(body(name));
+		expect(res.status).toBe(200);
+		expect(res.body.user.name).toBe(name);
+		expect(await collection("user").countDocuments()).toBe(1);
+	});
+
+	it("a missing or non-string name still gets Better Auth's own VALIDATION_ERROR", async () => {
+		for (const name of [undefined, 42, { $ne: null }, ["a"]]) {
+			const res = await signUp(body(name));
+			expect(res.status).toBe(400);
+			expect(res.body.code).toBe("VALIDATION_ERROR");
+			expect(res.body.message).toContain("body.name");
+		}
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+});
+
+describe("request bodies on Better Auth's paths (JSON only, at most 100 kb)", () => {
+	const TOO_LARGE = { error: { code: "payload_too_large", message: "Request body too large" } };
+	const UNSUPPORTED = { error: { code: "unsupported_media_type", message: "Unsupported media type" } };
+
+	it("a sign-up JSON body over 100 kb is 413 payload_too_large (our ErrorBody); no user is created", async () => {
+		const big = JSON.stringify({ name: "A", email: "big@example.test", password: "secret-pw-1", padding: "x".repeat(200 * 1024) });
+		const res = await api().post("/api/auth/sign-up/email").set("X-Forwarded-For", uniqueIp()).set("content-type", "application/json").send(big);
+		expect(res.status).toBe(413);
+		expect(res.body).toEqual(TOO_LARGE);
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	it("a JSON body just under the limit is read as before", async () => {
+		const res = await signUp({ name: "A", email: "ok@example.test", password: "secret-pw-1", padding: "x".repeat(90 * 1024) });
+		expect(res.status).toBe(200);
+	});
+
+	it("a text/plain body is 415 unsupported_media_type; nothing is created", async () => {
+		const text = JSON.stringify({ name: "A", email: "t@example.test", password: "secret-pw-1" });
+		const res = await api().post("/api/auth/sign-up/email").set("X-Forwarded-For", uniqueIp()).type("text/plain").send(text);
+		expect(res.status).toBe(415);
+		expect(res.body).toEqual(UNSUPPORTED);
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	it("an application/x-www-form-urlencoded body is 415 unsupported_media_type; nothing is created", async () => {
+		const res = await api()
+			.post("/api/auth/sign-up/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.type("form")
+			.send({ name: "A", email: "f@example.test", password: "secret-pw-1" });
+		expect(res.status).toBe(415);
+		expect(res.body).toEqual(UNSUPPORTED);
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	it("a JSON sign-in still works", async () => {
+		const user = await registerUser();
+		const res = await signIn({ email: user.email, password: user.password });
+		expect(res.status).toBe(200);
+		expect(res.body.user.id).toBe(user.id);
+		expect(cookieHeader(res)).toContain(SESSION_COOKIE);
+	});
+
+	it("a body-less request (get-session, sign-out) still works", async () => {
+		const user = await registerUser();
+		expect((await getSession(user.token)).body.user.id).toBe(user.id);
+		const out = await authed("post", "/api/auth/sign-out", user.token).set("X-Forwarded-For", uniqueIp());
+		expect(out.status).toBe(200);
+	});
+});
+
+describe("only the paths the app uses reach Better Auth", () => {
+	const rateLimitRows = () => collection("rateLimit").countDocuments();
+
+	it("GET /api/auth/ok, POST update-user and change-password, and a long unknown path get our JSON 404; no rate-limit row is written", async () => {
+		const user = await registerUser();
+		const before = await rateLimitRows();
+		const requests = [
+			api().get("/api/auth/ok"),
+			authed("post", "/api/auth/update-user", user.token).send({ name: "Changed" }),
+			authed("post", "/api/auth/change-password", user.token).send({ currentPassword: user.password, newPassword: "another-pw-1" }),
+			api().get(`/api/auth/${"x".repeat(2000)}`),
+			api().post("/api/auth/nothing/here").send({}),
+		];
+		for (const req of requests) {
+			const res = await req.set("X-Forwarded-For", uniqueIp());
+			expect(res.status).toBe(404);
+			expect(res.headers["content-type"]).toMatch(/application\/json/);
+			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
+		}
+		expect(await rateLimitRows()).toBe(before);
+		// Nothing was changed by the unused endpoints.
+		expect((await getSession(user.token)).body.user.name).toBe(user.name);
+		expect((await signIn({ email: user.email, password: user.password })).status).toBe(200);
+	});
+
+	it("the used paths are forwarded: a request to each writes its rate-limit row", async () => {
+		const ip = uniqueIp();
+		const before = await rateLimitRows();
+		const res = await api().get("/api/auth/get-session").set("X-Forwarded-For", ip);
+		expect(res.status).toBe(200);
+		expect(await rateLimitRows()).toBe(before + 1);
+	});
+});
+
 describe("POST /api/auth/sign-in/email", () => {
 	it("200 with a cookie that opens a session for the user", async () => {
 		const user = await registerUser({ name: "Ann" });

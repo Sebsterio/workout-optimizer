@@ -1,14 +1,31 @@
 // Account deletion (M4 step 8, ADR 0024, #39): POST /api/auth/delete-user asks for the password, clears our own
 // collections in one transaction (beforeDelete), then Better Auth deletes the user, its sessions and its accounts.
+import { Writable } from "node:stream";
+import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
-import { Log, Program, ProgramsList, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import { createApp } from "../../server/app.ts";
+import { deleteUserData } from "../../server/auth.ts";
+import { createLogger } from "../../server/logger.ts";
+import { Log, ORIGIN, Program, ProgramsList, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
 
 const DELETE = "/api/auth/delete-user";
 const collection = (name) => mongoose.connection.db.collection(name);
 const oid = (id) => new mongoose.Types.ObjectId(id);
+
+/** A logger writing JSON lines into memory. */
+function capturedLogger(level = "info") {
+	const chunks = [];
+	const stream = new Writable({
+		write(chunk, _enc, cb) {
+			chunks.push(chunk.toString());
+			cb();
+		},
+	});
+	return { logger: createLogger({ level, stream }), lines: () => chunks.join("").split("\n").filter(Boolean).map((l) => JSON.parse(l)) };
+}
 
 /** A log, a program and a programs list for the user, and a second sign-in (so there are two sessions). */
 async function seed(user) {
@@ -145,20 +162,76 @@ describe("POST /api/auth/delete-user", () => {
 		expect(await leftovers(bystander)).toMatchObject({ user: 1, session: 2, account: 1, logs: 1, programs: 1, "programs-lists": 1 });
 	});
 
-	it("is one transaction: when the last collection fails, nothing was deleted and the user stays", async () => {
+	it("is one transaction: when the last collection fails, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
 		const user = await registerUser();
 		await seed(user);
 		const before = await holdings(user);
+		const cap = capturedLogger();
+		const app = createApp({ logger: cap.logger });
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 		// The programs list is cleared last: its failure must roll back the log and the programs already deleted.
-		const spy = vi.spyOn(ProgramsList, "deleteMany").mockRejectedValue(new Error("boom"));
+		const spy = vi.spyOn(ProgramsList, "deleteMany").mockRejectedValue(new Error("boom: secret internals"));
 		try {
-			const res = await authed("post", DELETE, user.token).send({ password: user.password });
-			expect(res.status).toBeGreaterThanOrEqual(500);
+			const res = await request(app).post(DELETE).set("Origin", ORIGIN).set("Cookie", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
 			expect(spy).toHaveBeenCalled();
+			// Not Better Auth's own error, so its answer is ours: the JSON 500 with no internals.
+			expect(res.status).toBe(500);
+			expect(res.headers["content-type"]).toMatch(/application\/json/);
+			expect(res.body).toEqual({ error: { code: "internal", message: "Something went wrong" } });
+			expect(res.text).not.toContain("boom");
+			// Logged through pino at error level, with the request id; nothing went to console.error.
+			const logged = cap.lines().filter((l) => l.level === 50 && String(l.err?.message).includes("boom: secret internals"));
+			expect(logged.length).toBeGreaterThan(0);
+			expect(logged[0].req.id).toEqual(expect.any(String));
+			expect(consoleError).not.toHaveBeenCalled();
 		} finally {
 			spy.mockRestore();
+			consoleError.mockRestore();
 		}
 		expect(await holdings(user)).toEqual(before);
 		expect((await api().get("/api/auth/get-session").set("Cookie", user.token)).body.user.id).toBe(user.id);
+	});
+});
+
+describe("afterDelete (a row written between our deletion and Better Auth's)", () => {
+	// The race, staged deterministically: the first deleteUserData transaction (beforeDelete) commits, and then, before
+	// Better Auth deletes the user, "another session" writes a program for the user. Only the second run, in afterDelete,
+	// can remove it.
+	it("removes a row another session wrote after the first deletion", async () => {
+		const user = await registerUser();
+		await seed(user);
+		const original = mongoose.connection.transaction.bind(mongoose.connection);
+		let calls = 0;
+		const spy = vi.spyOn(mongoose.connection, "transaction").mockImplementation(async (fn, options) => {
+			calls += 1;
+			const result = await original(fn, options);
+			if (calls === 1) await Program.create({ userId: user.id, id: "raced", name: "Raced", fields: "[]" });
+			return result;
+		});
+		try {
+			const res = await authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
+			expect(res.status).toBe(200);
+			// Both hooks ran our deletion: before and after Better Auth's.
+			expect(calls).toBe(2);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(await Program.countDocuments({ userId: user.id })).toBe(0);
+		expect(await holdings(user)).toEqual({ user: 0, sessions: 0, accounts: 0, logs: 0, programs: 0, lists: 0 });
+		expect(await leftovers(user)).toEqual({});
+	});
+
+	it("deleteUserData is idempotent: a second call, or one for a user with nothing, does not fail and leaves others alone", async () => {
+		const user = await registerUser();
+		const other = await registerUser();
+		await seed(user);
+		await seed(other);
+		await deleteUserData(user.id);
+		expect((await holdings(user)).programs + (await holdings(user)).logs + (await holdings(user)).lists).toBe(0);
+		await expect(deleteUserData(user.id)).resolves.toBeUndefined();
+		await expect(deleteUserData(oid(String(new mongoose.Types.ObjectId())).toString())).resolves.toBeUndefined();
+		// Our collections only: the account itself is Better Auth's to delete.
+		expect(await holdings(user)).toMatchObject({ user: 1, accounts: 1, logs: 0, programs: 0, lists: 0 });
+		expect(await holdings(other)).toEqual({ user: 1, sessions: 2, accounts: 1, logs: 1, programs: 1, lists: 1 });
 	});
 });

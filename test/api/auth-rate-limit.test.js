@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { CLIENT_IP_HEADER } from "../../server/auth.ts";
-import { ORIGIN, api, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import { Log, ORIGIN, api, authed, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
 
@@ -70,6 +70,29 @@ describe("sign-up", () => {
 		expect(statuses).toEqual([200, 200, 200, 429, 429]);
 		// The refused ones created nothing.
 		expect(await mongoose.connection.db.collection("user").countDocuments()).toBe(3);
+	});
+});
+
+describe("delete-user", () => {
+	it("is limited like sign-in: wrong-password attempts from one IP get 429 from the 4th within 10 s; nothing is deleted", async () => {
+		const user = await registerUser();
+		await Log.create({ userId: user.id, entries: [] });
+		const ip = uniqueIp();
+		const statuses = [];
+		for (let i = 0; i < 6; i++) {
+			const res = await authed("post", "/api/auth/delete-user", user.token).set("X-Forwarded-For", ip).send({ password: "wrong-password" });
+			statuses.push(res.status);
+			if (res.status === 429) expect(res.body).toEqual(TOO_MANY);
+		}
+		expect(statuses).toEqual([400, 400, 400, 429, 429, 429]);
+		// Even the right password is refused while limited, and another IP is not limited.
+		const limited = await authed("post", "/api/auth/delete-user", user.token).set("X-Forwarded-For", ip).send({ password: user.password });
+		expect(limited.status).toBe(429);
+		expect(await mongoose.connection.db.collection("user").countDocuments()).toBe(1);
+		expect(await mongoose.connection.db.collection("account").countDocuments()).toBe(1);
+		expect(await Log.countDocuments({ userId: user.id })).toBe(1);
+		const other = await authed("post", "/api/auth/delete-user", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: "wrong-password" });
+		expect(other.status).toBe(400);
 	});
 });
 
