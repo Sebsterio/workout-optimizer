@@ -28,8 +28,16 @@ function describe(err) {
 	if (err?.type === "entity.too.large") {
 		return { status: 413, code: "payload_too_large", message: "Request body too large" };
 	}
-	if (typeof err?.type === "string" && err.status >= 400 && err.status < 500) {
+	const status = err?.status ?? err?.statusCode;
+	if (status === 415) return { status, code: "unsupported_media_type", message: "Unsupported media type" };
+	if (typeof err?.type === "string" && status === 400) {
 		return { status: 400, code: "bad_request", message: "Invalid request body" };
+	}
+	// Other client errors raised by Express or its middleware (e.g. a malformed %-escape in a path) keep their 4xx.
+	if (Number.isInteger(status) && status >= 400 && status < 500) {
+		return status === 404
+			? { status, code: "not_found", message: "Not found" }
+			: { status, code: "bad_request", message: "Bad request" };
 	}
 	return INTERNAL;
 }
@@ -43,11 +51,9 @@ export function apiNotFound(_req, _res, next) {
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
 	const { status, code, message } = describe(err);
-	const log = req.log;
-	if (log) {
-		if (status >= 500) log.error({ err }, "request failed");
-		else log.info({ status, code }, "request rejected");
-	}
+	// pino-http logs the response once it ends: a 5xx at error level with this error (and the request id), so the
+	// handler doesn't log it again.
+	if (status >= 500) res.err = err;
 	if (res.headersSent) return req.socket.destroy();
 	res.status(status).json({ error: { code, message } });
 }

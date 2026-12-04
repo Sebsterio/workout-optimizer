@@ -13,6 +13,14 @@ const REDACT_PATHS = [
 	"req.body.password",
 ];
 
+/**
+ * pino-http's request serializer: the URL without its query string, and no `query`, so a token or password sent in a
+ * query string (e.g. a reset link) never reaches the log.
+ */
+export function serializeRequest(req) {
+	return { ...req, url: req.url?.split("?")[0], query: undefined };
+}
+
 /** Creates a logger. `stream` is for tests that capture the output; the default is stdout. */
 export function createLogger({ level = process.env.LOG_LEVEL || "info", stream } = {}) {
 	return pino({ level, redact: { paths: REDACT_PATHS, censor: "[Redacted]" } }, stream);

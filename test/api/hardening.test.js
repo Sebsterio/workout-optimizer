@@ -34,6 +34,7 @@ describe("error handler", () => {
 		app.get("/api/test/reject", async () => {
 			throw new Error(SECRET);
 		});
+		app.get("/api/test/param/:p", (_req, res) => res.json({}));
 		app.get("/api/test/http", () => {
 			throw new HttpError(409, "conflict", "Already there");
 		});
@@ -52,9 +53,23 @@ describe("error handler", () => {
 		}
 		expect((await request(app).get("/api/test/http")).body).toEqual({ error: { code: "conflict", message: "Already there" } });
 		// The detail is in the log, with the request id.
-		const failed = cap.lines().find((l) => l.err?.message === SECRET);
-		expect(failed).toBeDefined();
-		expect(failed.req.id).toEqual(expect.any(String));
+		// The detail is logged once per failed request, at error level, with the request id.
+		const failed = cap.lines().filter((l) => l.err?.message === SECRET);
+		expect(failed).toHaveLength(2);
+		expect(failed[0].level).toBe(50);
+		expect(failed[0].req.id).toEqual(expect.any(String));
+	});
+
+	it("client errors raised by Express keep their 4xx: a malformed %-escape is 400, an unknown charset 415", async () => {
+		const cap = capturedLogger();
+		const app = createApp({ logger: cap.logger, routes });
+		const escape = await request(app).get("/api/test/param/%E0%A4%A");
+		expect(escape.status).toBe(400);
+		expect(escape.body).toEqual({ error: { code: "bad_request", message: "Bad request" } });
+		const charset = await request(app).post("/api/auth/login").set("content-type", "application/json; charset=klingon").send("{}");
+		expect(charset.status).toBe(415);
+		expect(charset.body).toEqual({ error: { code: "unsupported_media_type", message: "Unsupported media type" } });
+		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
 	});
 
 	it("malformed JSON is 400 bad_request and an oversize body is 413 payload_too_large", async () => {
@@ -158,6 +173,13 @@ describe("request logging", () => {
 		// It does log the request: method, url, status and the redacted headers.
 		const entry = cap.lines().find((l) => l.req?.url === "/api/auth/login" && l.res);
 		expect(entry).toMatchObject({ req: { method: "POST", headers: { authorization: "[Redacted]", cookie: "[Redacted]" } }, res: { statusCode: 200 } });
+	});
+
+	it("logs the path without its query string", async () => {
+		const cap = capturedLogger();
+		await request(createApp({ logger: cap.logger })).get("/api/nope?password=query-secret&token=query-token");
+		expect(cap.text()).not.toMatch(/query-secret|query-token/);
+		expect(cap.lines().find((l) => l.req)?.req.url).toBe("/api/nope");
 	});
 
 	it("redacts a password field and Set-Cookie wherever the logger sees them", () => {

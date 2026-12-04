@@ -13,7 +13,7 @@ import compression from "compression";
 import pinoHttp from "pino-http";
 
 import { parseTrustProxyHops } from "./config.js";
-import { createLogger } from "./logger.js";
+import { createLogger, serializeRequest } from "./logger.js";
 import { apiNotFound, errorHandler } from "./middleware/errors.js";
 import authRoutes from "./routes/api/auth.js";
 import healthRoutes from "./routes/api/health.js";
@@ -60,7 +60,15 @@ export function createApp({
 
 	// -------------- Middleware -------------
 
-	app.use(pinoHttp({ logger, genReqId: () => randomUUID() }));
+	app.use(
+		pinoHttp({
+			logger,
+			genReqId: () => randomUUID(),
+			serializers: { req: serializeRequest },
+			// A server fault at error level, everything else (4xx included) at info.
+			customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : "info"),
+		})
+	);
 	app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES } }));
 	// No CORS middleware: the client is served from the same origin (the Vite dev server proxies /api).
 	app.use(express.json({ limit: JSON_BODY_LIMIT }));
