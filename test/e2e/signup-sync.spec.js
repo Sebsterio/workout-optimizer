@@ -1,11 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { App } from "./pages/app.js";
 import { AccountPage } from "./pages/account.js";
 import { ApiLog } from "./pages/network.js";
 import { ProgramsPage } from "./pages/programs.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("sign up, sync an entry, reload, and see it from a second browser", async ({ page, browser }) => {
+test("sign up, sync an entry, reload, and see it from a second browser", async ({ page, browser, watch }) => {
 	const stamp = Date.now();
 	const user = { name: `Sync ${stamp}`, email: `sync-${stamp}@example.com`, password: "secret-pass-1" };
 
@@ -54,6 +54,7 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	const second = await browser.newContext();
 	try {
 		const page2 = await second.newPage();
+		watch(page2);
 		const api2 = new ApiLog(page2);
 		const app2 = new App(page2);
 		const account2 = new AccountPage(page2);

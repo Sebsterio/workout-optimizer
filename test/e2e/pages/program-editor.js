@@ -1,12 +1,11 @@
 import { expect } from "@playwright/test";
-import { labelledInput } from "./fields.js";
 
 export class ProgramEditor {
 	constructor(page) {
 		this.page = page;
 		this.heading = page.getByRole("heading", { name: "Edit Program" });
-		this.nameInput = labelledInput(page, "Program Name:");
-		this.descriptionInput = labelledInput(page, "Description:");
+		this.nameInput = page.getByLabel("Program Name:", { exact: true });
+		this.descriptionInput = page.getByLabel("Description:", { exact: true });
 		this.saveButton = page.getByRole("button", { name: "Save", exact: true });
 		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
@@ -61,7 +60,7 @@ export class ProgramEditor {
 
 	// Inside the "Edit Field" modal (Description tab)
 	fieldDescription() {
-		return labelledInput(this.page.locator(".modal"), "description");
+		return this.page.locator(".modal").getByLabel("description", { exact: true });
 	}
 
 	async cancelField() {

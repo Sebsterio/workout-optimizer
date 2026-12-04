@@ -2,7 +2,10 @@
 // - api:  characterization tests for the Express API (test/api), against an in-memory MongoDB.
 // - unit: client unit tests (client/test/unit), resolving the client's `@/` alias (client/vite.config.js) to
 //         client/src.
+// - component: React component tests (client/test/component) in jsdom with Testing Library; network calls are mocked
+//         with MSW (client/test/component/setup.js).
 import { fileURLToPath } from "node:url";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 const clientSrc = fileURLToPath(new URL("./client/src/", import.meta.url));
@@ -31,6 +34,21 @@ export default defineConfig({
 					name: "unit",
 					include: ["test/unit/**/*.test.js"],
 					environment: "node",
+				},
+			},
+			{
+				root: "./client",
+				plugins: [react()],
+				resolve: {
+					alias: [{ find: /^@\//, replacement: clientSrc }],
+				},
+				test: {
+					name: "component",
+					include: ["test/component/**/*.test.{js,jsx}"],
+					environment: "jsdom",
+					setupFiles: ["./test/component/setup.js"],
+					css: false,
+					restoreMocks: true,
 				},
 			},
 		],

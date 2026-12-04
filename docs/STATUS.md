@@ -14,6 +14,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   Step 2 (#88) is done: Vite 8 replaces Create React App (dev on :3000 proxying `/api`, output `client/dist`, the
   `@/` alias for `client/src`); the root `eslint.config.js` (ESLint 10, typescript-eslint) lints every workspace, and
   stylelint 18 lints the client's styles; the client is ESM.
+  Step 3 (#89) is done: React 19.3 (`createRoot`, StrictMode) with react-redux 9; enzyme and react-transition-group
+  are gone; a Vitest `component` project (jsdom, Testing Library 16, MSW 3) tests each core page's container; every
+  e2e test fails on console errors or page errors (`test/e2e/fixtures.js`); axe scans each core page
+  (`test/e2e/z-a11y.spec.js`). Fixed: #66 (labels), #115 (scroll regions). Pinned for M4b: #114 (colour contrast).
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -31,11 +35,13 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   that closes it.
 - **Build:** on Node 26.14, one root `npm ci`, `npm run typecheck`, `npm run lint` and `npm run client-build` (Vite)
   pass, locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`, also through the :3000 proxy.
-- **Tests** (characterization, M2; commands in the README "Testing" section):
+- **Tests** (from M2, extended in M4; commands in the README "Testing" section):
   - Vitest, `npm test`:
     - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 7.0.48;
-    - client unit tests, `client/test/unit`.
-  - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks.
+    - client unit tests, `client/test/unit`;
+    - component tests, `client/test/component` (jsdom, Testing Library, MSW; M4 step 3).
+  - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks, axe scans
+    of each core page, and a console fixture that fails a test on any console error or page error.
   - Expected-fail tests (Vitest `it.fails`, Playwright `test.fail()`) name and link every open bug and security
     issue: #32–#44, #54, #65, #66.
   - CI runs `test` and `e2e` under `ci-pass`, with the MongoDB binary cached. `e2e` runs in Playwright's container
@@ -64,7 +70,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Session A continues with step 3 (#89): React 19, component tests, MSW and axe scans.
+- Session A continues with step 4 (#90): React Router 8 (closes #54).
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command);
