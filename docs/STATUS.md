@@ -6,7 +6,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M3 (stack decisions) is done, prompt audit included (#79). M4 is next; its unattended-run setup is done.
+- **Milestone:** M3 (stack decisions) is done, prompt audit included (#79). M4 is next; its unattended-run setup is in review.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -47,20 +47,15 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   which nothing needs. Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
-- **M4 run setup** ([ADR 0028](decisions/0028-m4-integration-branch.md)), done on 2026-12-03:
-  - the integration branch `m4` and its ruleset (`.github/rulesets/m4.json`) are live;
-  - guard hooks for merges, pushes and guardrail edits, with tests; the user-level copies are installed;
+- **M4 run setup** ([ADR 0028](decisions/0028-m4-integration-branch.md)), in review:
+  - guard hooks for merges, pushes and guardrail edits, with tests;
   - the `m4-run` runbook skill;
-  - CI: lint, typecheck, test-guard and hooks jobs, and a run on every push to `m4`;
-  - "Plan review additions" on #87–#98, from a fresh-context review of the plan;
-  - live checks passed: a push to `m4` and a write to `.github/` are blocked, an app-code PR into `main` is
-    refused, and a docs-only PR into `m4` merged with CI green on the `m4` push run. The guardrail-path refusal
-    on a real PR is covered by tests only (#104).
+  - CI: lint, typecheck, test-guard and hooks jobs;
+  - "Plan review additions" on #87–#98, from a fresh-context review of the plan.
 
 ## Next step
-- The user applies the runbook fix on #104 (step 7 of the step loop: read the head SHA in its own command, then
-  merge alone), by PR into `m4`. Then the user launches session A (steps 1–6) from the command in the M4 run
-  setup summary: Windows Terminal, `CLAUDE_CODE_RETRY_WATCHDOG=1`, `/autocompact 400K` and the `/goal` text.
+- The user merges the setup PRs and creates the `m4` ruleset. Claude then creates `m4`, installs the user-level hooks
+  and checks them live. After that, the user launches session A (steps 1–6) with the command from the setup PR.
 - Waiting on the user: deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)
