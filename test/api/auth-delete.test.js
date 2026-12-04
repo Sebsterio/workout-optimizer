@@ -194,6 +194,33 @@ describe("POST /api/auth/delete-user", () => {
 });
 
 describe("afterDelete (a row written between our deletion and Better Auth's)", () => {
+	// Best effort (review of #123): the account is already gone when afterDelete runs, so its failure is logged and the
+	// deletion still answers 200 (with the cookie-clearing Set-Cookie), not a 500 that looks like a failed deletion.
+	it("a failing second pass is logged through pino, and the deletion still answers 200", async () => {
+		const user = await registerUser();
+		await seed(user);
+		const cap = capturedLogger();
+		const app = createApp({ logger: cap.logger });
+		const original = mongoose.connection.transaction.bind(mongoose.connection);
+		let calls = 0;
+		const spy = vi.spyOn(mongoose.connection, "transaction").mockImplementation(async (fn, options) => {
+			calls += 1;
+			if (calls === 2) throw new Error("boom: second pass");
+			return original(fn, options);
+		});
+		try {
+			const res = await request(app).post(DELETE).set("Origin", ORIGIN).set("Cookie", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
+			expect(res.status).toBe(200);
+			expect(String(res.headers["set-cookie"])).toMatch(/session_token=;/);
+			expect(calls).toBe(2);
+			const logged = cap.lines().filter((l) => l.level === 50 && String(l.err?.message).includes("boom: second pass"));
+			expect(logged).toHaveLength(1);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(await leftovers(user)).toEqual({});
+	});
+
 	// The race, staged deterministically: the first deleteUserData transaction (beforeDelete) commits, and then, before
 	// Better Auth deletes the user, "another session" writes a program for the user. Only the second run, in afterDelete,
 	// can remove it.

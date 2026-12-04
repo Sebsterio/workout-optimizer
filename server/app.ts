@@ -107,6 +107,8 @@ export function createApp({
 	const authJson = express.json({ limit: JSON_BODY_LIMIT });
 	let authHandler: ReturnType<typeof toNodeHandler> | undefined;
 	app.all(authPaths, (req, res, next) => {
+		// Express matches paths case-insensitively and with a trailing slash; Better Auth gets the exact paths only.
+		if (!authPaths.includes(req.path)) return next();
 		const hasBody = Number(req.headers["content-length"] ?? 0) > 0 || req.headers["transfer-encoding"] !== undefined;
 		if (hasBody && !req.is("application/json")) {
 			return next(Object.assign(new Error("Unsupported media type"), { status: 415 }));

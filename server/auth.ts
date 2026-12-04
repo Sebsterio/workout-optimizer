@@ -32,8 +32,14 @@ export const CLIENT_IP_HEADER = "x-workout-optimizer-client-ip";
  */
 export const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/sign-out", "/get-session", "/delete-user"] as const;
 
-/** A display name, as the old contract had it: shown to everyone as a published program's author. */
-const DisplayName = z.string().trim().min(1).max(100);
+/**
+ * A display name: shown to everyone as a published program's author. Better Auth stores the name as sent, so the
+ * length bound applies to the raw string, and it must have something besides whitespace.
+ */
+const DisplayName = z
+	.string()
+	.max(100)
+	.refine((name) => name.trim().length > 0);
 
 export interface AuthOptions {
 	/** The app's own origin: Better Auth's base URL and its only trusted origin. */
@@ -75,7 +81,13 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			deleteUser: {
 				enabled: true,
 				beforeDelete: async (user) => deleteUserData(user.id),
-				afterDelete: async (user) => deleteUserData(user.id),
+				// Best effort: the account is already gone here, so a failure is logged instead of failing the request (the
+				// client would show a failed deletion and lose the cookie-clearing answer).
+				afterDelete: async (user) => {
+					await deleteUserData(user.id).catch((err: unknown) =>
+						logger.error({ err, component: "better-auth" }, "afterDelete: clearing user data again failed")
+					);
+				},
 			},
 		},
 		rateLimit: {

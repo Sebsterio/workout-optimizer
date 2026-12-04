@@ -133,6 +133,14 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 		expect(await collection("user").countDocuments()).toBe(0);
 	});
 
+	// Better Auth stores the name as sent, so the bound applies to the raw string (review of #123).
+	it("400 for a short name padded past 100 characters with spaces; nothing is created", async () => {
+		const res = await signUp(body(`Ann${" ".repeat(200)}`));
+		expect(res.status).toBe(400);
+		expect(res.body.message).toBe(NAME_ERROR);
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
 	it("200 for a name of exactly 100 characters", async () => {
 		const name = "a".repeat(100);
 		const res = await signUp(body(name));
@@ -227,6 +235,17 @@ describe("only the paths the app uses reach Better Auth", () => {
 		// Nothing was changed by the unused endpoints.
 		expect((await getSession(user.token)).body.user.name).toBe(user.name);
 		expect((await signIn({ email: user.email, password: user.password })).status).toBe(200);
+	});
+
+	// Express matches routes case-insensitively and with a trailing slash; only the exact paths reach Better Auth.
+	it("a used path in another case or with a trailing slash gets our JSON 404; no rate-limit row is written", async () => {
+		const before = await rateLimitRows();
+		for (const path of ["/API/AUTH/GET-SESSION", "/api/auth/Get-Session", "/api/auth/GET-session", "/api/auth/get-session/"]) {
+			const res = await api().get(path).set("X-Forwarded-For", uniqueIp());
+			expect(res.status).toBe(404);
+			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
+		}
+		expect(await rateLimitRows()).toBe(before);
 	});
 
 	it("the used paths are forwarded: a request to each writes its rate-limit row", async () => {
