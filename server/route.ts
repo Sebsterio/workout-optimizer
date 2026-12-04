@@ -17,7 +17,7 @@ import {
 	type ResponseOf,
 } from "@workout-optimizer/shared";
 
-import { sessionUserId } from "./middleware/auth.ts";
+import { sessionUser, type Auth, type SessionUser } from "./auth.ts";
 import { HttpError } from "./middleware/errors.ts";
 
 /** What a handler receives. `userId` is set only for `auth: "required"`, and only from the session. */
@@ -26,6 +26,8 @@ export interface RouteInput<E extends Endpoint> {
 	query: QueryOf<E>;
 	body: BodyOf<E>;
 	userId: E["auth"] extends "required" ? string : undefined;
+	/** The signed-in user (id and display name), for `auth: "required"`. */
+	user: E["auth"] extends "required" ? SessionUser : undefined;
 }
 
 /**
@@ -46,6 +48,8 @@ export interface RouteOptions {
 	appOrigin: string;
 	/** Check each answer against the contract (development and tests; off in production to save the cost). */
 	checkResponses: boolean;
+	/** Better Auth, for the session. */
+	getAuth: () => Auth;
 }
 
 /** At most this many failing paths are named in a 400 (ErrorBody.fields). */
@@ -54,7 +58,7 @@ const MAX_FIELDS = 20;
 const MAX_SEGMENT = 40;
 
 /** Builds the route() for an app. */
-export function createRoute(app: Express, { appOrigin, checkResponses }: RouteOptions): Route {
+export function createRoute(app: Express, { appOrigin, checkResponses, getAuth }: RouteOptions): Route {
 	return (endpoint, handler) => {
 		const { method, path, auth, request, response } = endpoint;
 
@@ -64,8 +68,8 @@ export function createRoute(app: Express, { appOrigin, checkResponses }: RouteOp
 				throw new HttpError(403, "forbidden", "Cross-origin request refused");
 			}
 
-			// 2. The session.
-			const userId = auth === "required" ? sessionUserId(req) : undefined;
+			// 2. The session (Better Auth's cookie).
+			const user = auth === "required" ? await sessionUser(getAuth, req) : undefined;
 
 			// 3. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
 			const issues: string[] = [];
@@ -77,7 +81,7 @@ export function createRoute(app: Express, { appOrigin, checkResponses }: RouteOp
 			if (issues.length) throw badRequest(issues);
 
 			// 4. The handler.
-			const result = await handler({ params, query, body, userId } as RouteInput<typeof endpoint>);
+			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<typeof endpoint>);
 
 			if (result === undefined && response.orNoContent) return void res.status(204).end();
 			if (response.body === null) {

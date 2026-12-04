@@ -48,8 +48,46 @@ export function watchConsole(page, allowConsole = []) {
 	return () => expect(problems, "unexpected console output or page errors").toEqual([]);
 }
 
+// Better Auth limits sign-up and sign-in to 3 per 10 s per client IP (ADR 0024), and every browser in a run comes from
+// 127.0.0.1, so the specs would trip it. The server trusts one proxy hop and reads the client IP from X-Forwarded-For
+// (as behind Cloud Run), so each browser context announces its own made-up IP (10.x.y.z, a counter; the database is new
+// for every run, so it is unique enough). The header goes on the app's own /api/ requests only: as an extra HTTP header
+// on every request it would also go to other origins (Google Fonts), whose CORS preflight rejects it.
+let nextIp = 0;
+const uniqueIp = () => {
+	nextIp += 1;
+	return `10.${(nextIp >> 16) & 255}.${(nextIp >> 8) & 255}.${nextIp & 255}`;
+};
+
+async function giveOwnClientIp(context, baseURL) {
+	const ip = uniqueIp();
+	const origin = new URL(baseURL).origin;
+	await context.route(
+		(url) => url.origin === origin && url.pathname.startsWith("/api/"),
+		(route) => route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": ip } })
+	);
+}
+
 export const test = base.extend({
 	allowConsole: [[], { option: true }],
+
+	// Every test's own context (the `page` fixture's) gets its own client IP.
+	context: async ({ context, baseURL }, use) => {
+		await giveOwnClientIp(context, baseURL);
+		await use(context);
+	},
+
+	// For specs that need a second browser: a context with its own client IP too. Closed at the end of the test.
+	newContext: async ({ browser, baseURL }, use) => {
+		const contexts = [];
+		await use(async () => {
+			const context = await browser.newContext({ baseURL });
+			await giveOwnClientIp(context, baseURL);
+			contexts.push(context);
+			return context;
+		});
+		for (const context of contexts) await context.close();
+	},
 
 	// Hands specs a way to watch extra pages: `const assertClean = watch(page2)`; the fixture asserts them all at the end.
 	watch: async ({ allowConsole }, use) => {

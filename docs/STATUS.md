@@ -34,6 +34,12 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   directly by Node 26. The client calls the API through `client/src/api/call.ts` (fetch; axios removed) with absolute
   paths. ESLint forbids a non-literal `RegExp`. The public library answers 200 `[]` when empty. Fixed: #32, #33, #44.
   The sync wire format (`shared/src/sync.ts`) is approved for steps 9–10.
+  Step 8 (#94) is done: Better Auth 1.7.29 (`server/auth.ts`) at `/api/auth/*` with httpOnly cookie sessions in
+  MongoDB, rate limits stored in MongoDB, the client IP from `req.ip` only, and account deletion that asks for the
+  password and clears our collections in one transaction. `BETTER_AUTH_SECRET` replaces `JWT_SECRET`; jsonwebtoken
+  and bcryptjs are gone. The client uses Better Auth's client (`client/src/api/auth.ts`); no token is kept in
+  client storage. Server logs (startup and Better Auth's) go through pino. Fixed: #36, #37 (sign-in), #39.
+  Facts verified on MongoDB are in ADR 0024's addendum. Follow-ups: #121, #122.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -59,7 +65,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks, axe scans
     of each core page, and a console fixture that fails a test on any console error or page error.
   - Expected-fail tests (Vitest `it.fails`, Playwright `test.fail()`) name and link every open bug and security
-    issue: #34–#37, #39–#43, #65. The axe scans pin #114 (colour contrast, M4b) as a known violation. Fixed issues' tests are plain tests now.
+    issue: #34, #35, #40–#43, #65. The axe scans pin #114 (colour contrast, M4b) as a known violation. Fixed issues' tests are plain tests now.
   - CI runs `test` and `e2e` under `ci-pass`, with the MongoDB binary cached. `e2e` runs in Playwright's container
     image, tagged from the lockfile, so nothing is installed with apt. Docs-only PRs skip install-build, test and e2e.
 - **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
@@ -71,7 +77,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
 - **Secrets:** no live credentials in history. The old `config/default.json` in commit 951ac44 was treated as exposed;
   `JWT_SECRET` is rotated and the old database deleted or re-passworded
   ([ADR 0012](decisions/0012-repo-housekeeping-and-secrets.md)).
-- **Local environment:** the root `.env` holds `MONGO_URI`, `JWT_SECRET` and `APP_URL` (the server starts with it); `client/.env` holds `ESLINT_USE_FLAT_CONFIG`,
+- **Local environment:** the root `.env` holds `MONGO_URI`, `APP_URL` and `BETTER_AUTH_SECRET` (the server starts with them; values not read); `client/.env` holds `ESLINT_USE_FLAT_CONFIG`,
   which nothing needs. Values were not read. `MONGO_URI` connects to the new dev database (#16), whose URI names no database, so data goes to
   the default `test` database. It holds one public program left from the M1 check: "M1 check program" by Guest.
 
@@ -86,13 +92,14 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Step 8 (#94): Better Auth with cookie sessions, rate limits and account deletion. It needs `BETTER_AUTH_SECRET` in
-  the root `.env` (not yet confirmed; Claude never reads `.env`).
+- Step 9 (#95): the data model and `POST /api/sync` on the server.
 - Session A and session B so far hit no usage-limit pause, so the retry watchdog wasn't tested.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command, and step 7's server layout and `APP_URL` in `.env.example`);
-  - deleting the leftover spike folder `C:/wo-spike-toolchain`.
+  - deleting the leftover spike folder `C:/wo-spike-toolchain`;
+  - dropping the old `users` collection from the dev database (JWT-era accounts, abandoned by ADR 0013; Claude
+    doesn't delete dev data). `JWT_SECRET` can go from the root `.env`.
 
 ## Open decisions (the user's)
 Flags from the prompt audits, left unedited:

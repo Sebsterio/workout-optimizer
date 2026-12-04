@@ -1,76 +1,24 @@
 // #38: a failing route handler used to take the whole server down. This runs the real server/server.ts in a child process,
 // the way production does.
-import { spawn } from "node:child_process";
-import { createServer } from "node:net";
-import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, inject, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
+import { startServer, useChildServer } from "./child-server.js";
 
-function freePort() {
-	return new Promise((resolve, reject) => {
-		const server = createServer();
-		server.once("error", reject);
-		server.listen(0, "127.0.0.1", () => {
-			const { port } = server.address();
-			server.close(() => resolve(port));
-		});
-	});
-}
+useChildServer();
 
-let child;
-afterEach(() => {
-	if (child && child.exitCode === null) child.kill();
-	child = undefined;
-});
-
-/** Starts `node server/server.ts` against its own database and resolves once it has listened and connected. */
-async function startServer() {
-	const port = await freePort();
-	// The URI carries the replica set name as a query (mongodb://host:port/?replicaSet=...); put the database in the path.
-	const mongoUri = inject("mongoUri").replace(/\/?(\?|$)/, "/crash-test$1");
-	let output = "";
-	child = spawn(process.execPath, ["server/server.ts"], {
-		cwd: root,
-		env: { ...process.env, MONGO_URI: mongoUri, PORT: String(port), JWT_SECRET: "test-jwt-secret", NODE_ENV: "test" },
-		stdio: ["ignore", "pipe", "pipe"],
-	});
-	const exited = new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
-	child.stdout.on("data", (d) => (output += d));
-	child.stderr.on("data", (d) => (output += d));
-
-	const ready = new Promise((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error(`server did not start. Output:\n${output}`)), 30_000);
-		const check = setInterval(() => {
-			if (output.includes("Server started") && output.includes("MongoDB Connected...")) {
-				clearTimeout(timer);
-				clearInterval(check);
-				resolve();
-			}
-		}, 50);
-		exited.then(() => {
-			clearTimeout(timer);
-			clearInterval(check);
-			reject(new Error(`server exited early. Output:\n${output}`));
-		});
-	});
-	await ready;
-	return { base: `http://127.0.0.1:${port}`, exited };
-}
-
-/** Registers a user and sends the request that used to crash the server: a program with no name or fields. */
+/** Signs up through Better Auth and sends the request that used to crash the server: a program with no name or fields. */
 async function sendBadProgram(base) {
 	const email = `crash-${Date.now()}@example.test`;
-	const reg = await fetch(`${base}/api/auth/register`, {
+	const reg = await fetch(`${base}/api/auth/sign-up/email`, {
 		method: "POST",
 		headers: { "content-type": "application/json", origin: process.env.APP_URL },
-		body: JSON.stringify({ name: "Crash", email, password: "pw" }),
+		body: JSON.stringify({ name: "Crash", email, password: "password-crash" }),
 	});
 	expect(reg.status).toBe(200);
-	const { token } = await reg.json();
+	const cookie = reg.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 	return fetch(`${base}/api/program/create`, {
 		method: "POST",
-		headers: { "content-type": "application/json", origin: process.env.APP_URL, "x-auth-token": token },
+		headers: { "content-type": "application/json", origin: process.env.APP_URL, cookie },
 		body: JSON.stringify({}),
 		signal: AbortSignal.timeout(10_000),
 	});
@@ -80,7 +28,7 @@ describe("POST /api/program/create without name and fields", () => {
 	// https://github.com/Sebsterio/workout-optimizer/issues/38 (fixed in M4 step 6; this used to crash the process)
 	it("#38: answers a JSON 400 without internals and the server stays up", async () => {
 		// A failure to start the server throws here and fails the test.
-		const { base, exited } = await startServer();
+		const { base, exited } = await startServer({ database: "crash-test" });
 		const res = await sendBadProgram(base);
 		expect(res.status).toBe(400);
 		const body = await res.json();

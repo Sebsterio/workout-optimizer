@@ -2,7 +2,7 @@
 import { setCurrentStandardProgram } from "@/state/programs/programs.actions";
 import { authSuccess, skipAuth } from "@/state/user/user.actions";
 
-export const signedIn = (store, user = { token: "tok", name: "Ann", id: "u1" }) =>
+export const signedIn = (store, user = { name: "Ann", id: "u1" }) =>
 	store.dispatch(authSuccess(user));
 
 export const offline = (store) => store.dispatch(skipAuth());

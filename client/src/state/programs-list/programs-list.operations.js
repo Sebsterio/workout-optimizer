@@ -16,9 +16,8 @@ export const createRemoteProgramsList = () => async (dispatch, getState) => {
 
 	try {
 		const body = getConvertedLocalProgramsList(getState);
-		const token = getState().user.token;
 
-		await call(endpoints.createProgramsList, { body, token });
+		await call(endpoints.createProgramsList, { body });
 
 		return dispatch($.remoteProgramsListCreated());
 	} catch (err) {
@@ -40,9 +39,8 @@ export const updateProgramsList = () => (dispatch, getState) => {
 	dispatch($.updatingRemoteProgramsList());
 
 	const body = getConvertedLocalProgramsList(getState);
-	const token = getState().user.token;
 
-	call(endpoints.updateProgramsList, { body, token })
+	call(endpoints.updateProgramsList, { body })
 		.then(() => dispatch($.remoteProgramsListUpdated()))
 		.catch((err) => {
 			dispatch($.updateRemoteProgramsListFail());
@@ -53,10 +51,9 @@ export const updateProgramsList = () => (dispatch, getState) => {
 // ------------------- removeRemoteProgramsList ------------------------
 
 // DELETE entire programs-list from db
-export const removeRemoteProgramsList = () => (dispatch, getState) => {
+export const removeRemoteProgramsList = () => (dispatch) => {
 	dispatch($.removingRemoteProgramsList());
-	const token = getState().user.token;
-	call(endpoints.deleteProgramsList, { token })
+	call(endpoints.deleteProgramsList)
 		.then(() => dispatch($.remoteProgramsListRemoved()))
 		.catch((err) => {
 			dispatch($.removeRemoteProgramsListFail());

@@ -62,11 +62,11 @@ describe("Account page", () => {
 	it("posts the login form and keeps the server's error message when the login fails", async () => {
 		let body;
 		server.use(
-			http.post("*/api/auth/login", async ({ request }) => {
+			http.post("*/api/auth/sign-in/email", async ({ request }) => {
 				body = await request.json();
 				return HttpResponse.json(
-					{ error: { code: "bad_request", message: "Invalid credentials" } },
-					{ status: 400 }
+					{ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid credentials" },
+					{ status: 401 }
 				);
 			})
 		);

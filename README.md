@@ -21,11 +21,19 @@ Copy-Item .env.example .env
 | File | Variable | Required | Meaning |
 |---|---|---|---|
 | `.env` | `MONGO_URI` | yes | MongoDB connection string |
-| `.env` | `JWT_SECRET` | yes | Secret for signing auth tokens; any long random string |
+| `.env` | `BETTER_AUTH_SECRET` | yes | Secret Better Auth uses to sign session cookies and encrypt its data; at least 32 random characters (see below) |
+| `.env` | `APP_URL` | yes | The origin the browser uses for the app: `http://localhost:3000` in development (the Vite dev server), the public `https://` address in production. The server accepts state-changing requests only from this origin, and marks the session cookie `Secure` when it starts with `https:` |
 | `.env` | `PORT` | no | API port, default `5000` |
 | `.env` | `NODE_ENV` | no | Set to `production` to serve the built client (see below) |
 | `.env` | `LOG_LEVEL` | no | pino log level for the server's JSON logs, default `info` (`silent` turns them off) |
 | `.env` | `TRUST_PROXY_HOPS` | no | Number of proxies in front of the app, default `1`; the server won't start with an invalid value |
+
+Make a `BETTER_AUTH_SECRET` with either of these, and paste the output into `.env` (never commit it or share it):
+
+```powershell
+openssl rand -base64 32
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
 
 ### Install and run
 

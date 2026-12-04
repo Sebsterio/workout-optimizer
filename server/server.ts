@@ -9,16 +9,21 @@ import mongoose from "mongoose";
 dotenv.config({ path: path.join(import.meta.dirname, "..", ".env") });
 
 // Imported dynamically because static imports are hoisted above the dotenv call.
-const { default: app } = await import("./app.ts");
+const { createApp } = await import("./app.ts");
+const { createLogger } = await import("./logger.ts");
+
+// One pino logger for startup and requests, so Cloud Logging parses every line.
+const logger = createLogger();
+const app = createApp({ logger });
 
 mongoose
 	.connect(process.env.MONGO_URI as string)
-	.then(() => console.log("MongoDB Connected..."))
-	.catch((err) => console.log(err));
+	.then(() => logger.info("MongoDB connected"))
+	.catch((err: unknown) => logger.error({ err }, "MongoDB connection failed"));
 
 const port = process.env.PORT || 5000;
 
 app.listen(Number(port), (err?: Error) => {
 	if (err) throw err;
-	console.log(`Server started on PORT ${port}`);
+	logger.info({ port: Number(port) }, `Server started on port ${port}`);
 });
