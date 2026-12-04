@@ -114,3 +114,16 @@ Built in M4 step 8 (#94) with Better Auth 1.7.29. Code: `server/auth.ts`. The "t
 - **Sign-up with a taken email** answers 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (the accepted exception above).
   Sign-in answers 401 `INVALID_EMAIL_OR_PASSWORD` both for an unknown email and for a wrong password (#37).
 - **Logs:** Better Auth's own messages go through pino at warn level and above, as message text only.
+- **Hardening from the step 8 review:**
+  - `app.ts` forwards only the five paths the app uses (`AUTH_PATHS`: sign-up, sign-in, sign-out, get-session,
+    delete-user). Better Auth writes a rate-limit row for every request it sees, so any other path gets our JSON 404.
+  - Bodies are JSON within the API's 100 kb limit (413), and a non-JSON body gets 415. Better Auth itself reads any
+    size.
+  - A display name is 1 to 100 characters. Better Auth checks only that it's a string.
+  - `/delete-user` is limited to 3 per 10 s, like sign-in, because it checks a password.
+  - `onAPIError.throw`: errors that aren't Better Auth's own reach our error handler, so they get pino logs and the
+    JSON 500.
+  - `afterDelete` runs `deleteUserData` again, which catches a row another session wrote in between. If Better Auth's
+    deletion fails after ours, the data is gone but the account stays; deleting again completes it.
+  - Sign-out that fails (offline, server error) keeps the user signed in with an error. The httpOnly cookie can only
+    be ended by the server.
