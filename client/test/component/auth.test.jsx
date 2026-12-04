@@ -20,6 +20,10 @@ import { field, startAccount, user } from "./seed.js";
 import { server } from "./server.js";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
+// A sign-in or sign-up runs on after its visible effect (the sync, the starter program); a test must not end before the
+// form closes, or the flow hits the next test's closed database and shows an alert after the environment is gone.
+const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ });
+
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 
 let stop;
@@ -279,6 +283,7 @@ describe("Sign up", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Register" }));
 
 		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		await formClosed();
 		expect(await getMode()).toBe("account");
 	});
 });
@@ -358,6 +363,7 @@ describe("An expired session, and signing in as another user", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
 		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		await formClosed();
 		expect(await db.programs.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 	});
@@ -368,6 +374,7 @@ describe("An expired session, and signing in as another user", () => {
 		await signInAs("u2", "Bob");
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		await formClosed();
 		expect(confirm).not.toHaveBeenCalled();
 		expect(await db.programs.get(P1)).toBeUndefined();
 		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
@@ -383,6 +390,7 @@ describe("An expired session, and signing in as another user", () => {
 			/^\d+ changes? from the previous account (hasn't|haven't) been sent and will be lost/
 		);
 		await waitFor(() => expect(signOutRequests).toHaveLength(1));
+		await formClosed();
 		expect(await db.programs.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 		expect(screen.queryByRole("heading", { name: /Welcome/ })).toBeNull();
@@ -394,6 +402,7 @@ describe("An expired session, and signing in as another user", () => {
 		await signInAs("u2", "Bob");
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		await formClosed();
 		expect(await db.programs.get(P1)).toBeUndefined();
 	});
 });
@@ -484,6 +493,7 @@ describe("data never crosses accounts", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		await formClosed();
 		expect(fake.records.has(`program:${P1}`)).toBe(false);
 		expect(
 			fake
