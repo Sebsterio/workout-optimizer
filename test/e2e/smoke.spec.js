@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 
 // Harness check: the production build is served and a fresh browser lands on the Account page.

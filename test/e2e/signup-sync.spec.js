@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { App } from "./pages/app.js";
 import { AccountPage } from "./pages/account.js";
 import { ApiLog } from "./pages/network.js";

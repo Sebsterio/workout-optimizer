@@ -68,7 +68,14 @@ const TrackerTable = ({ sideColumn, children, tableRef, setFirstDayRendered, cel
 	// ------------------------- Render --------------------------
 
 	return (
-		<div className="tracker-table" ref={tableRef} onScroll={handleScroll}>
+		<div
+			className="tracker-table"
+			ref={tableRef}
+			onScroll={handleScroll}
+			role="region"
+			aria-label="Tracker table"
+			tabIndex={0}
+		>
 			<div className="tracker-table__side">{sideColumn}</div>
 
 			<div className="tracker-table__fake-padding" style={{ width: paddingLeft + "px" }}></div>

@@ -41,3 +41,17 @@ describe("Tracker page", () => {
 		expect(store.getState().modal.data.field.name).toBe("arms");
 	});
 });
+
+describe("Tracker table keyboard access (#115)", () => {
+	it("exposes the scrollable table as a focusable, named region", () => {
+		const store = makeStore();
+		withStandardProgram(store);
+		offline(store);
+		renderAt(Tracker, { url: "/", store });
+
+		const region = screen.getByRole("region", { name: "Tracker table" });
+		expect(region).toHaveAttribute("tabindex", "0");
+		region.focus();
+		expect(region).toHaveFocus();
+	});
+});

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 
 // #66 (https://github.com/Sebsterio/workout-optimizer/issues/66, fixed in M4 step 3): the Input component links each

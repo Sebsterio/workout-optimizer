@@ -464,3 +464,22 @@ when the history of a past change matters.
     `npm run dev` stops with "Found another Vite dev process for this project". Delete the lock folder (README).
   - **Leftovers, not removed (not named in #88):** `stylelint-config-prettier-scss` and `stylelint-prettier` still
     pull in a nested stylelint 16; no rule of theirs is on. Step 12's dependency pass can drop them.
+- 2026-12-04, step 3 (#89), React 19 and the component tests. Forced or surprising:
+  - **react-redux 9 declares an optional `redux ^5` peer**, and npm fails with ERESOLVE against redux 4.2.1
+    ("Conflicting peer dependency: redux@5.0.1"). A scoped root override (`react-redux` → `redux: ^4.0.5`) avoids a
+    redux, redux-thunk and redux-persist upgrade cascade one step before Redux is removed (step 10).
+  - **Two React copies in the bundle.** `@testing-library/react` 9 peered on `react@*`, so npm kept React 16 at the
+    root, and the hoisted react-router 5 resolved it: the first Vite build bundled 16.14.0 and 19.3.1. With
+    Testing Library 16, `npm dedupe` left a single React 19.3.1; a temporary Vite `resolve.dedupe` was removed again.
+  - **StrictMode in React 19 re-runs mount effects in dev.** react-router 5's `<Redirect to="programs/private">`
+    (relative) fired twice and landed on `/programs/programs/private`. Made absolute. In dev, the app's startup
+    `/api/auth` request also runs twice; the e2e suite runs the production build, where it runs once.
+  - **The console fixture ignores Chromium's "Failed to load resource: … status of 4xx" lines**: they are the
+    browser's network log for API answers the tests expect (401 on `/api/auth` when logged out, 404s), asserted
+    through `ApiLog`. Any other console error, warning or page error fails the test unless the test declares it with
+    an issue link (only #54 does).
+  - **Axe found two rules.** `color-contrast` (#114) is pinned in the scans and labelled `m4b` (a new label) for the
+    tokens work. `scrollable-region-focusable` (#115) was fixed here (focusable, named regions), since only
+    colour-contrast may stay open past M4 (ROADMAP done condition 3).
+  - **The a11y spec is `z-a11y.spec.js`**: the specs share one database and run in name order, and the scan publishes
+    a program, which broke `publish-browse`'s empty-state test when it ran first.

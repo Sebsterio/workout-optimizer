@@ -54,4 +54,15 @@ describe("Program preview", () => {
 		expect(store.getState().programs.saved.map((p) => p.id)).toContain("pub1");
 		expect(store.getState().modal.isOpen).toBe(false);
 	});
+
+	it("exposes the scrollable details as a focusable, named region (#115)", () => {
+		const store = makeStore();
+		withStandardProgram(store);
+		renderPreview(store);
+
+		const region = screen.getByRole("region", { name: "Program details" });
+		expect(region).toHaveAttribute("tabindex", "0");
+		region.focus();
+		expect(region).toHaveFocus();
+	});
 });
