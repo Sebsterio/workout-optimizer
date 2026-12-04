@@ -551,3 +551,33 @@ when the history of a past change matters.
   - **Old browsers kept the JWT in persisted state;** a redux-persist migration (version 1) drops `user.token`.
   - `npm run dev` + smoke on the dev database created Better Auth's collections there. The old `users` collection
     is abandoned (ADR 0013); the user is asked to drop it.
+- 2026-12-04, step 8 merged (PR #123, 4d1bbfd) after two review rounds. The first found unbounded bodies and names
+  on Better Auth's paths, its server errors bypassing our handler, an offline sign-out that only looked signed out,
+  and a 100-per-10-s limit on delete-user. The second found case and trailing-slash variants of the path allowlist.
+- 2026-12-04, step 9 (#95), sync on the server. Tests first (test-writer, from a written spec), then the code
+  (migrator). Forced or surprising:
+  - **The old `Program` model and the new records both wanted `programs`.** The old one moved to `legacyPrograms`
+    until step 11 (ADR 0021 addendum).
+  - **A transaction's session can't run operations in parallel** (MongoDB error 117), so the pull reads the three
+    collections one after another.
+  - **A flaky 401 right after sign-up** under the full parallel API run, also on step 8's code: #126. It didn't
+    reproduce in 1500 sequential sign-ups.
+  - Account deletion deletes the user's published copies; asked on #122 whether to anonymise instead.
+- 2026-12-04, step 9's review (PR #127), round 1:
+  - **High: a retried push of a clamped stamp was clamped again, later, and could overwrite a newer edit.** Records
+    now remember the clamped stamps they were sent (ADR 0021 addendum).
+  - **The flaky 401 after sign-up (#126) was our test helper.** Better Auth runs sign-up in a MongoDB transaction that
+    the driver retries on a transient error (a lock timeout under load). The retried answer sets the session cookie
+    twice, first for the attempt that was rolled back. A browser keeps the last cookie; `cookieHeader()` sent both, and
+    Better Auth read the first. Found by logging, at a 401, whether the cookie's token existed in any database: it
+    didn't, while the user and one other session did. With the helper keeping cookies as a browser does, 4 of 4
+    full API runs passed, against 1 of 3 before.
+  - **Prettier at the root has no config:** run it as `npx prettier --config client/.prettierrc.js`. The test files
+    aren't prettier-formatted, so don't run it on them.
+- 2026-12-04, step 9's review, round 2: the list of the last 20 clamped stamps still let a retry win. It missed an older
+  change dropped within one request, and 21 clamped edits in one push overran it. It was replaced by the highest
+  clamped stamp per device (ADR 0021 addendum). A cursor beyond the counter now resets to 0. That changes a comment in
+  the contract approved on #93 and ADR 0020's addendum; noted on #93 and #96.
+- 2026-12-04, **the first usage-limit stop in session B:** the 5-hour limit cut the run off during step 9's review
+  fixes, which hadn't started. The fix plan was posted on PR #127 first. After the reset the run resumed from that
+  plan with nothing lost; no subagent was running at the time.

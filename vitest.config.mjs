@@ -1,5 +1,6 @@
-// Vitest runs two projects (M2, docs/ROADMAP.md):
+// Vitest runs these projects (M2, docs/ROADMAP.md):
 // - api:  characterization tests for the Express API (test/api), against an in-memory MongoDB.
+// - shared: unit tests for the code shared by the client and the server (shared/test), e.g. the hybrid logical clock.
 // - unit: client unit tests (client/test/unit), resolving the client's `@/` alias (client/vite.config.js) to
 //         client/src.
 // - component: React component tests (client/test/component) in jsdom with Testing Library; network calls are mocked
@@ -28,6 +29,13 @@ export default defineConfig({
 					},
 					testTimeout: 20_000,
 					hookTimeout: 120_000,
+				},
+			},
+			{
+				test: {
+					name: "shared",
+					include: ["shared/test/**/*.test.ts"],
+					environment: "node",
 				},
 			},
 			{

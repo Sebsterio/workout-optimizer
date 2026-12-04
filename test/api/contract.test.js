@@ -174,7 +174,9 @@ describe('auth: "none"', () => {
 });
 
 describe("route inventory", () => {
-	const endpoints = Object.values(shared.endpoints);
+	// `sync` is declared in shared/src/sync.ts, `listLibrary` and `publishToLibrary` in endpoints.ts (step 9); listing
+	// `sync` through a Set holds whether or not endpoints.ts re-exports it.
+	const endpoints = [...new Set([...Object.values(shared.endpoints), shared.sync])];
 
 	it("mounts every endpoint of the contract at its method and path, and besides them only Better Auth's paths", () => {
 		expect(endpoints.length).toBeGreaterThan(0);
@@ -182,6 +184,14 @@ describe("route inventory", () => {
 		for (const e of endpoints) expect(mounted).toContain(`${e.method} ${e.path}`);
 		expect(mounted).toHaveLength(endpoints.length + AUTH_PATHS.length);
 		for (const p of AUTH_PATHS) expect(mounted).toContain(`ALL /api/auth${p}`);
+	});
+
+	it("includes the step 9 endpoints: POST /api/sync, GET /api/library and POST /api/library", () => {
+		const mounted = listRoutes();
+		expect(shared.sync).toMatchObject({ method: "POST", path: "/api/sync", auth: "required" });
+		expect(shared.endpoints.listLibrary).toMatchObject({ method: "GET", path: "/api/library", auth: "none" });
+		expect(shared.endpoints.publishToLibrary).toMatchObject({ method: "POST", path: "/api/library", auth: "required" });
+		for (const route of ["POST /api/sync", "GET /api/library", "POST /api/library"]) expect(mounted).toContain(route);
 	});
 });
 
