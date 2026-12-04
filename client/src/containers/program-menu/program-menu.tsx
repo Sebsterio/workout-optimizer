@@ -1,5 +1,8 @@
 import { useAlert } from "@/contexts/alert";
+import type { ModalData, ModalMode } from "@/contexts/modal";
 import { MAX_FIELDS, deleteField, duplicateField, moveField } from "@/data/program-fields";
+import type { SavedProgram } from "@/data/programs";
+import type { ProgramData } from "@workout-optimizer/shared";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -22,6 +25,16 @@ import { ProgramFieldSnippet } from "./components";
 const MAX_NAME = 100;
 const MAX_DESCRIPTION = 2000;
 
+interface ProgramMenuProps {
+	program: SavedProgram;
+	modify: (program: SavedProgram, changes: Partial<ProgramData>) => void;
+	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
+	canPublish: boolean;
+	publish: () => void;
+	isPublishing: boolean;
+	isPublished: boolean;
+}
+
 const ProgramMenu = ({
 	program,
 	modify,
@@ -30,7 +43,7 @@ const ProgramMenu = ({
 	publish,
 	isPublishing,
 	isPublished,
-}) => {
+}: ProgramMenuProps) => {
 	const navigate = useNavigate();
 	const { showAlert } = useAlert();
 	const { name, description, fields } = program;

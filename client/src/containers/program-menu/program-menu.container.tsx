@@ -3,6 +3,7 @@ import { errorMessage, useAlert } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useModal } from "@/contexts/modal";
 import { useProgram } from "@/data/programs";
+import type { SavedProgram } from "@/data/programs";
 import { useMutation } from "@tanstack/react-query";
 import { endpoints } from "@workout-optimizer/shared";
 import { useParams } from "react-router";
@@ -13,7 +14,7 @@ import NotFound from "@/containers/not-found";
 import ProgramMenu from "./program-menu";
 import { useModifyProgram } from "./use-modify-program";
 
-const ProgramMenuContainer = ({ programId }) => {
+const ProgramMenuContainer = ({ programId }: { programId: string }) => {
 	const program = useProgram(programId);
 	const modify = useModifyProgram();
 	const { openModal } = useModal();
@@ -22,7 +23,8 @@ const ProgramMenuContainer = ({ programId }) => {
 
 	// Publishing sends a copy of the program to the public library (it needs a session)
 	const publication = useMutation({
-		mutationFn: ({ id: _id, ...data }) => call(endpoints.publishToLibrary, { body: data }),
+		mutationFn: ({ id: _id, ...data }: SavedProgram) =>
+			call(endpoints.publishToLibrary, { body: data }),
 		onError: (error) => showAlert(errorMessage(error)),
 	});
 
@@ -47,7 +49,7 @@ const ProgramMenuContainer = ({ programId }) => {
 // The route element: takes the program id from the URL
 const ProgramMenuRoute = () => {
 	const { programId } = useParams();
-	return <ProgramMenuContainer programId={programId} />;
+	return <ProgramMenuContainer programId={programId ?? ""} />;
 };
 
 export default ProgramMenuRoute;

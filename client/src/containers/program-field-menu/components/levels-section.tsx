@@ -1,4 +1,7 @@
+import type { MouseEvent } from "react";
+
 import { Button, Input, Row, Stack, Table } from "@/components";
+import type { InputProps } from "@/components/input/input";
 
 import {
 	LIMITS,
@@ -9,23 +12,32 @@ import {
 	isInputValid,
 	newLevel,
 } from "../program-field-menu.utils";
+import type { Level } from "../program-field-menu.utils";
 
-export const LevelsSection = ({ levels, setLevels }) => {
+interface LevelsSectionProps {
+	levels: Level[];
+	setLevels: (levels: Level[]) => void;
+}
+
+export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 	// Push a new template level to levels
-	const addLevel = (e) => {
+	const addLevel = (e: MouseEvent) => {
 		e.preventDefault();
 		setLevels([...levels, newLevel(levels)]);
 	};
 
 	// Remove levels item with corresponding index
-	const removeLevel = (e) => {
+	const removeLevel = (e: MouseEvent) => {
 		e.preventDefault();
-		const index = e.target.dataset.index;
+		// The click lands on the "-" button, which carries the data-index
+		const index = (e.target as HTMLElement).dataset.index;
 		setLevels(getSplicedArray(levels, index));
 	};
 
 	// Modify level prop value if valid
-	const updateLevel = (value, { name, type, checked, dataset }) => {
+	const updateLevel: InputProps["handler"] = (value, target) => {
+		const { name, type, dataset } = target;
+		const checked = target instanceof HTMLInputElement && target.checked;
 		const { index } = dataset;
 		const newValue = clampLevelValue(name, getValueFromInput(type, checked, value));
 		if (isInputValid(name, newValue, levels))
@@ -34,7 +46,7 @@ export const LevelsSection = ({ levels, setLevels }) => {
 
 	// ---------------------- Render -----------------------
 
-	const LevelInput = (name, type, value, i) => (
+	const LevelInput = (name: string, type: string, value: string | number, i: number) => (
 		<Input
 			type={type}
 			name={name}
@@ -45,7 +57,7 @@ export const LevelsSection = ({ levels, setLevels }) => {
 		/>
 	);
 
-	const getTableRow = (level, i) => {
+	const getTableRow = (level: Level, i: number) => {
 		const { label, intensity, rest } = level;
 		return [
 			<Button text="-" handler={removeLevel} data={["index", i]} />,

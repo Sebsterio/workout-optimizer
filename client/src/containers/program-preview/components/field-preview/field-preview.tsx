@@ -1,6 +1,8 @@
+import type { Field } from "@/data/program-fields";
+
 import { Heading, Row, Snippet, Stack, Table } from "@/components";
 
-export const FieldPreview = ({ field }) => {
+export const FieldPreview = ({ field }: { field: Field }) => {
 	const { levels, params, name } = field;
 
 	return (

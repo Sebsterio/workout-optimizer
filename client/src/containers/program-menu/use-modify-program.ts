@@ -1,5 +1,7 @@
 import { useReport } from "@/contexts/alert";
 import { saveProgram } from "@/data/programs";
+import type { SavedProgram } from "@/data/programs";
+import type { ProgramData } from "@workout-optimizer/shared";
 import { useCallback } from "react";
 
 // Saves a change to a program: `changes` replaces some of name, description and fields. The program is edited in
@@ -7,7 +9,7 @@ import { useCallback } from "react";
 export const useModifyProgram = () => {
 	const report = useReport();
 	return useCallback(
-		(program, changes) => {
+		(program: SavedProgram, changes: Partial<ProgramData>) => {
 			const { id, name, description, fields } = { ...program, ...changes };
 			report(() => saveProgram(id, { name, description, fields }));
 		},

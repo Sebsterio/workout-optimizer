@@ -8,8 +8,9 @@ import {
 } from "@/data/programs";
 
 import ProgramSnippet from "./program-snippet";
+import type { ProgramSnippetParentProps } from "./program-snippet";
 
-const ProgramSnippetContainer = (props) => {
+const ProgramSnippetContainer = (props: ProgramSnippetParentProps) => {
 	const { program } = props;
 	const report = useReport();
 	const current = useCurrentProgram();

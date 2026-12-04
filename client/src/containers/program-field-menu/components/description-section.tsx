@@ -1,6 +1,18 @@
 import { Stack, TextArea, TextInput } from "@/components";
 
-export const DescriptionSection = ({ name, description, handleEditName, setDescription }) => (
+interface DescriptionSectionProps {
+	name: string;
+	description: string;
+	handleEditName: (name: string) => void;
+	setDescription: (description: string) => void;
+}
+
+export const DescriptionSection = ({
+	name,
+	description,
+	handleEditName,
+	setDescription,
+}: DescriptionSectionProps) => (
 	<Stack compact>
 		<TextInput name="name" label="name" value={name} handler={handleEditName} />
 		<TextArea

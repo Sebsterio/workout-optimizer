@@ -1,6 +1,18 @@
+import type { PublicProgram } from "@workout-optimizer/shared";
+
 import { Button, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
 
 import { FieldPreview } from "./components";
+
+interface ProgramPreviewProps {
+	program: PublicProgram;
+	isSaved: boolean;
+	isActivated: boolean;
+	save: () => void;
+	activate: () => void;
+	closeModal: () => void;
+	goToPrograms: () => void;
+}
 
 const ProgramPreview = ({
 	// parent
@@ -12,7 +24,7 @@ const ProgramPreview = ({
 	activate,
 	closeModal,
 	goToPrograms,
-}) => {
+}: ProgramPreviewProps) => {
 	const { name, description, fields, author, publishedAt } = program;
 
 	const handleSave = () => {

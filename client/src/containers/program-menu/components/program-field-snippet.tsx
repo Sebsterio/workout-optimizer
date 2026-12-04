@@ -1,6 +1,17 @@
+import type { Field } from "@/data/program-fields";
+
 import { Button, Col, Icon, Row, Snippet } from "@/components";
 
 import { getFieldIcon } from "@/assets/icons/field-icons";
+
+interface ProgramFieldSnippetProps {
+	field: Field;
+	canDuplicate?: boolean;
+	onEdit: () => void;
+	onDuplicate: () => void;
+	onDelete: () => void;
+	onMove: (direction: "up" | "down") => void;
+}
 
 export const ProgramFieldSnippet = ({
 	field,
@@ -9,7 +20,7 @@ export const ProgramFieldSnippet = ({
 	onDuplicate,
 	onDelete,
 	onMove,
-}) => {
+}: ProgramFieldSnippetProps) => {
 	const { name, icon } = field;
 
 	return (

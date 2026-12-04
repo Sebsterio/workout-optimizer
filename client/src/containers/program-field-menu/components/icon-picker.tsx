@@ -5,8 +5,13 @@ import { FIELD_ICONS, iconKeys } from "@/assets/icons/field-icons";
 import "./icon-picker.scss";
 
 // `icon` is the field's icon key; the picker stores a key too
-export const IconPicker = ({ icon, setIcon }) => {
-	const getClass = (key) =>
+interface IconPickerProps {
+	icon: string;
+	setIcon: (icon: string) => void;
+}
+
+export const IconPicker = ({ icon, setIcon }: IconPickerProps) => {
+	const getClass = (key: string) =>
 		"icon-picker__icon" + (icon === key ? " icon-picker__icon--selected" : "");
 
 	return (

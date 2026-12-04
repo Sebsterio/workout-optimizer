@@ -22,10 +22,10 @@ export interface InputProps {
 	/** For a select: [value, display name] pairs. */
 	options?: [string, string][];
 	/** A data attribute: [name, value] renders `data-name="value"`. */
-	data?: [string, string];
+	data?: [string, string | number];
 	id?: string;
 	name?: string;
-	value?: string | number;
+	value?: string | number | boolean;
 	min?: number | string;
 	max?: number | string;
 	placeholder?: string;

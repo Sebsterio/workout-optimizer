@@ -1,8 +1,15 @@
+import type { SavedProgram } from "@/data/programs";
+
 import { Stack } from "@/components";
 
 import { ProgramSnippet } from "../index";
 
-const ProgramsList = ({ programs, editProgram }) => {
+interface ProgramsListSavedProps {
+	programs: SavedProgram[];
+	editProgram: (program: SavedProgram) => void;
+}
+
+const ProgramsList = ({ programs, editProgram }: ProgramsListSavedProps) => {
 	return (
 		<Stack compact>
 			{programs.map((program) => (

@@ -1,3 +1,4 @@
+import type { SavedProgram } from "@/data/programs";
 import { useNavigate, useParams } from "react-router";
 
 import { Button, Heading, Menu, Page, Row, Stack } from "@/components";
@@ -6,7 +7,7 @@ import { PRIVATE_PROGRAMS_PATH, PUBLIC_PROGRAMS_PATH, programEditPath } from "@/
 
 import { ProgramsListFetched, ProgramsListSaved } from "./components";
 
-const ProgramsPage = ({ clearError }) => {
+const ProgramsPage = ({ clearError }: { clearError: () => void }) => {
 	const { list } = useParams();
 	const navigate = useNavigate();
 
@@ -22,7 +23,7 @@ const ProgramsPage = ({ clearError }) => {
 		navigate(PUBLIC_PROGRAMS_PATH, { replace: true });
 	};
 
-	const editProgram = (program) => {
+	const editProgram = (program: SavedProgram) => {
 		clearError();
 		navigate(programEditPath(program.id));
 	};

@@ -9,7 +9,7 @@ interface ButtonProps {
 	children?: ReactNode;
 	handler?: MouseEventHandler<HTMLButtonElement>;
 	/** A data attribute: [name, value] renders `data-name="value"`. */
-	data?: [string, string];
+	data?: [string, string | number];
 	active?: boolean;
 	disabled?: boolean;
 }

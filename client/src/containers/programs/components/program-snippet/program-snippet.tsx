@@ -1,5 +1,24 @@
+import type { SavedProgram } from "@/data/programs";
+import type { PublicProgram } from "@workout-optimizer/shared";
+
 import { Col, Snippet, Text } from "@/components";
 import { Button } from "@/components";
+
+/** What the list passes to a snippet. */
+export interface ProgramSnippetParentProps {
+	program: SavedProgram | PublicProgram;
+	isFetched?: boolean;
+	programsLength?: number;
+	open: () => void;
+}
+
+interface ProgramSnippetProps extends ProgramSnippetParentProps {
+	isSaved: boolean;
+	isActivated: boolean;
+	activate: () => void;
+	remove: () => void;
+	duplicate: () => void;
+}
 
 export const ProgramSnippet = ({
 	// parent
@@ -13,8 +32,9 @@ export const ProgramSnippet = ({
 	activate,
 	remove,
 	duplicate,
-}) => {
-	const { id, name, author } = program;
+}: ProgramSnippetProps) => {
+	const { id, name } = program;
+	const author = "author" in program ? program.author : undefined;
 
 	const isLastSavedProgram = id !== "standard" && programsLength === 1;
 	const noSavedPrograms = id === "standard" && programsLength === 1;

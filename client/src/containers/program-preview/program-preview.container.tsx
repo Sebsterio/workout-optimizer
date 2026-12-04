@@ -6,6 +6,7 @@ import {
 	useCurrentProgram,
 	useProgram,
 } from "@/data/programs";
+import type { PublicProgram } from "@workout-optimizer/shared";
 import { useNavigate } from "react-router";
 
 import { PRIVATE_PROGRAMS_PATH } from "@/routes/paths";
@@ -14,7 +15,7 @@ import ProgramPreview from "./program-preview";
 
 // A library program in the modal. "Saved" means a program with the library copy's id exists; saving makes it the
 // user's own, and from then on it is edited in place.
-const ProgramPreviewContainer = ({ program }) => {
+const ProgramPreviewContainer = ({ program }: { program: PublicProgram }) => {
 	const { closeModal } = useModal();
 	const report = useReport();
 	const navigate = useNavigate();
