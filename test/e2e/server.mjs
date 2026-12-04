@@ -41,6 +41,7 @@ process.env.MONGO_URI = mongod.getUri("e2e");
 process.env.JWT_SECRET = "e2e-jwt-secret"; // a dummy, not a secret
 process.env.NODE_ENV = "production";
 process.env.PORT = port;
+process.env.LOG_LEVEL = "warn"; // keep the Playwright output readable
 
 async function stop() {
 	await mongod.stop();

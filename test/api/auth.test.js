@@ -20,7 +20,7 @@ describe("GET /api/auth", () => {
 		await User.deleteMany({});
 		const res = await authed("get", "/api/auth", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "User Does not exist" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "User Does not exist" } });
 	});
 });
 
@@ -32,7 +32,7 @@ describe("POST /api/auth/register", () => {
 			delete body[key];
 			const res = await api().post("/api/auth/register").send(body);
 			expect(res.status).toBe(400);
-			expect(res.body).toEqual({ msg: "Missing fields" });
+			expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing fields" } });
 		}
 		expect(await User.countDocuments()).toBe(0);
 	});
@@ -54,7 +54,7 @@ describe("POST /api/auth/register", () => {
 		const user = await registerUser();
 		const res = await api().post("/api/auth/register").send({ name: "Other", email: user.email, password: "x" });
 		expect(res.status).toBe(403);
-		expect(res.body).toEqual({ msg: "User already exists" });
+		expect(res.body).toEqual({ error: { code: "forbidden", message: "User already exists" } });
 		expect(await User.countDocuments()).toBe(1);
 	});
 
@@ -65,7 +65,7 @@ describe("POST /api/auth/register", () => {
 			.post("/api/auth/register")
 			.send({ name: "X", email: { $ne: null }, password: "pw" });
 		expect(res.status).toBe(403);
-		expect(res.body).toEqual({ msg: "User already exists" });
+		expect(res.body).toEqual({ error: { code: "forbidden", message: "User already exists" } });
 	});
 });
 
@@ -74,7 +74,7 @@ describe("POST /api/auth/login", () => {
 		for (const body of [{}, { email: "a@example.test" }, { password: "pw" }]) {
 			const res = await api().post("/api/auth/login").send(body);
 			expect(res.status).toBe(400);
-			expect(res.body).toEqual({ msg: "Missing credentials" });
+			expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing credentials" } });
 		}
 	});
 
@@ -92,9 +92,9 @@ describe("POST /api/auth/login", () => {
 		const unknown = await api().post("/api/auth/login").send({ email: "nobody@example.test", password: "pw" });
 		const wrong = await api().post("/api/auth/login").send({ email: user.email, password: "wrong" });
 		expect(unknown.status).toBe(400);
-		expect(unknown.body).toEqual({ msg: "User does not exist" });
+		expect(unknown.body).toEqual({ error: { code: "bad_request", message: "User does not exist" } });
 		expect(wrong.status).toBe(400);
-		expect(wrong.body).toEqual({ msg: "Invalid credentials" });
+		expect(wrong.body).toEqual({ error: { code: "bad_request", message: "Invalid credentials" } });
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/37
@@ -102,7 +102,7 @@ describe("POST /api/auth/login", () => {
 		const user = await registerUser();
 		const unknown = await api().post("/api/auth/login").send({ email: "nobody@example.test", password: "pw" });
 		const wrong = await api().post("/api/auth/login").send({ email: user.email, password: "wrong" });
-		expect(unknown.body.msg).toBe(wrong.body.msg);
+		expect(unknown.body.error.message).toBe(wrong.body.error.message);
 	});
 
 	it("an operator object as email logs in as the first user (NoSQL injection)", async () => {
@@ -156,20 +156,14 @@ describe("POST /api/auth/login", () => {
 });
 
 describe("hardening headers (#36)", () => {
-	it("CORS answers Access-Control-Allow-Origin: * and no security headers are set", async () => {
+	// https://github.com/Sebsterio/workout-optimizer/issues/36 (fixed in M4 step 6)
+	it("#36: CORS does not answer Access-Control-Allow-Origin: * for an arbitrary origin", async () => {
 		const res = await api().get("/api/programs/public").set("Origin", "https://evil.example");
-		expect(res.headers["access-control-allow-origin"]).toBe("*");
-		expect(res.headers["x-content-type-options"]).toBeUndefined();
+		expect(res.headers["access-control-allow-origin"]).toBeUndefined();
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/36
-	it.fails("#36: CORS does not answer Access-Control-Allow-Origin: * for an arbitrary origin", async () => {
-		const res = await api().get("/api/programs/public").set("Origin", "https://evil.example");
-		expect(res.headers["access-control-allow-origin"]).not.toBe("*");
-	});
-
-	// https://github.com/Sebsterio/workout-optimizer/issues/36
-	it.fails("#36: responses carry X-Content-Type-Options: nosniff", async () => {
+	// https://github.com/Sebsterio/workout-optimizer/issues/36 (fixed in M4 step 6)
+	it("#36: responses carry X-Content-Type-Options: nosniff", async () => {
 		const res = await api().get("/api/programs/public");
 		expect(res.headers["x-content-type-options"]).toBe("nosniff");
 	});
@@ -182,14 +176,14 @@ describe("POST /api/auth/delete", () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/auth/delete", user.token).send({});
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Missing credentials" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing credentials" } });
 	});
 
 	it("400 Invalid credentials for a wrong password; the user stays", async () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/auth/delete", user.token).send({ password: "wrong" });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Invalid credentials" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid credentials" } });
 		expect(await User.countDocuments()).toBe(1);
 	});
 
@@ -198,7 +192,7 @@ describe("POST /api/auth/delete", () => {
 		await User.deleteMany({});
 		const res = await authed("post", "/api/auth/delete", user.token).send({ password: user.password });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "User does not exist" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "User does not exist" } });
 	});
 
 	it("200 with an empty body and removes the user", async () => {

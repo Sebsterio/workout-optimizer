@@ -61,7 +61,7 @@ describe("POST /api/program/update", () => {
 		await Program.create({ ...program(), userId: owner.id });
 		const res = await authed("post", "/api/program/update", other.token).send({ id: "p1", name: "Hacked" });
 		expect(res.status).toBe(401);
-		expect(res.body).toEqual({ msg: "Unauthorized" });
+		expect(res.body).toEqual({ error: { code: "unauthorized", message: "Unauthorized" } });
 		expect((await Program.findOne({ id: "p1" })).name).toBe("Push");
 	});
 
@@ -122,10 +122,10 @@ describe("POST /api/program/publish", () => {
 		expect((await Program.findOne({ name: "Open" })).author).toBe("Anyone");
 	});
 
-	it("400 with the validation message when name or fields is missing; nothing is stored", async () => {
+	it("400 bad_request naming the missing field when name or fields is missing; nothing is stored", async () => {
 		const res = await api().post("/api/program/publish").send({ fields: "[]" });
 		expect(res.status).toBe(400);
-		expect(res.body.msg).toContain("name");
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: name" } });
 		expect(await Program.countDocuments()).toBe(0);
 	});
 

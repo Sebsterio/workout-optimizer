@@ -1,5 +1,5 @@
-// #38: an unhandled rejection in a route handler takes the whole server down. This needs the real server/server.js in a child
-// process, because the same rejection inside the test process would fail the Vitest run.
+// #38: a failing route handler used to take the whole server down. This runs the real server/server.js in a child process,
+// the way production does.
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,7 @@ async function startServer() {
 	return { base: `http://127.0.0.1:${port}`, exited };
 }
 
-/** Registers a user and sends the request that crashes the server: a program with no name or fields. */
+/** Registers a user and sends the request that used to crash the server: a program with no name or fields. */
 async function sendBadProgram(base) {
 	const email = `crash-${Date.now()}@example.test`;
 	const reg = await fetch(`${base}/api/auth/register`, {
@@ -77,23 +77,17 @@ async function sendBadProgram(base) {
 }
 
 describe("POST /api/program/create without name and fields", () => {
-	it("crashes the server process with a non-zero exit code", async () => {
+	// https://github.com/Sebsterio/workout-optimizer/issues/38 (fixed in M4 step 6; this used to crash the process)
+	it("#38: answers a JSON 400 without internals and the server stays up", async () => {
+		// A failure to start the server throws here and fails the test.
 		const { base, exited } = await startServer();
-		// The request is never answered; the socket closes when the process dies.
-		await sendBadProgram(base).catch(() => {});
-		const result = await Promise.race([exited, new Promise((r) => setTimeout(() => r("still running"), 10_000))]);
-		expect(result).not.toBe("still running");
-		expect(result.code).not.toBe(0);
-		expect(result.code).not.toBeNull();
-	}, 60_000);
-
-	// https://github.com/Sebsterio/workout-optimizer/issues/38
-	it.fails("#38: answers 4xx/5xx and the server stays up", async () => {
-		const { base } = await startServer();
 		const res = await sendBadProgram(base);
-		expect(res.status).toBeGreaterThanOrEqual(400);
-		expect(res.status).toBeLessThan(600);
+		expect(res.status).toBe(400);
+		const body = await res.json();
+		expect(body).toEqual({ error: { code: "bad_request", message: "Invalid fields: fields, name" } });
 		const after = await fetch(`${base}/api/programs/public`, { signal: AbortSignal.timeout(5_000) });
 		expect(after.status).toBe(404);
+		expect(await after.json()).toEqual({ error: { code: "not_found", message: "No programs found" } });
+		expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])).toBe("running");
 	}, 60_000);
 });
