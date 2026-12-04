@@ -20,7 +20,7 @@ export default defineConfig({
 					environment: "node",
 					globalSetup: ["test/api/global-setup.js"],
 					// A dummy secret for signing test tokens; no .env is read.
-					env: { JWT_SECRET: "test-jwt-secret" },
+					env: { JWT_SECRET: "test-jwt-secret", LOG_LEVEL: "silent" },
 					testTimeout: 20_000,
 					hookTimeout: 120_000,
 				},

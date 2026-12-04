@@ -1,6 +1,7 @@
 import express from "express";
 
 import auth from "../../middleware/auth.js";
+import { HttpError } from "../../middleware/errors.js";
 import Program from "../../models/program.js";
 
 const router = express.Router();
@@ -10,8 +11,8 @@ const router = express.Router();
 // @access: program owner only
 
 router.post("/create", auth, async (req, res) => {
-	const { userId, body } = req;
-	const { id, name, description, dateModified, fields } = body;
+	const { userId } = req;
+	const { id, name, description, dateModified, fields } = req.body ?? {};
 
 	const newProgram = new Program({
 		id,
@@ -21,9 +22,7 @@ router.post("/create", auth, async (req, res) => {
 		dateModified,
 		fields,
 	});
-	const program = await newProgram.save();
-	if (!program)
-		return res.status(500).json({ msg: "Something went wrong saving program" });
+	await newProgram.save();
 	res.status(201).send();
 });
 
@@ -32,50 +31,42 @@ router.post("/create", auth, async (req, res) => {
 // @access: program owner and PT
 
 router.post("/update", auth, async (req, res) => {
-	try {
-		const { userId } = req;
-		const { id, name, description, fields, dateModified } = req.body;
+	const { userId } = req;
+	const { id, name, description, fields, dateModified } = req.body ?? {};
 
-		const program = await Program.findOne({ id });
+	const program = await Program.findOne({ id });
 
-		if (!program) return res.status(404).send();
-		if (program.userId !== userId)
-			return res.status(401).json({ msg: "Unauthorized" });
+	if (!program) return res.status(404).send();
+	if (program.userId !== userId)
+		throw new HttpError(401, "unauthorized", "Unauthorized");
 
-		await Program.findOneAndUpdate(
-			{ id },
-			{ name, description, fields, dateModified }
-		);
+	await Program.findOneAndUpdate(
+		{ id },
+		{ name, description, fields, dateModified }
+	);
 
-		res.status(200).send();
-	} catch (err) {
-		res.status(400).json({ msg: err.message });
-	}
+	res.status(200).send();
 });
 
 // ------------------ Publish program -------------------
 
 router.post("/publish", async (req, res) => {
-	try {
-		const { author, name, description, dateModified, fields } = req.body;
+	const { author, name, description, dateModified, fields } = req.body ?? {};
 
-		const publicProgram = new Program({
-			author: author || "Guest",
-			isPublic: true,
-			name,
-			description,
-			dateModified,
-			fields,
-		});
+	const publicProgram = new Program({
+		author: author || "Guest",
+		isPublic: true,
+		name,
+		description,
+		dateModified,
+		fields,
+	});
 
-		const savedProgram = await publicProgram.save();
-		savedProgram.id = savedProgram._id;
-		await savedProgram.save();
+	const savedProgram = await publicProgram.save();
+	savedProgram.id = savedProgram._id;
+	await savedProgram.save();
 
-		res.status(200).send();
-	} catch (err) {
-		res.status(400).json({ msg: err.message });
-	}
+	res.status(200).send();
 });
 
 // ----------------------------------------------------------------

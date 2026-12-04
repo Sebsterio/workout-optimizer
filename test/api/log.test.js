@@ -65,7 +65,7 @@ describe("POST /api/log/sync", () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/log/sync", user.token).send({});
 		expect(res.status).toBe(404);
-		expect(res.body).toEqual({ msg: "Log not found" });
+		expect(res.body).toEqual({ error: { code: "not_found", message: "Log not found" } });
 	});
 
 	it("204 when neither side has a date", async () => {
@@ -125,7 +125,7 @@ describe("DELETE /api/log", () => {
 		const user = await registerUser();
 		const res = await authed("delete", "/api/log", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Log does not exist" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Log does not exist" } });
 	});
 });
 
@@ -141,7 +141,7 @@ describe("POST /api/log/entry", () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/log/entry", user.token).send({ dateStr: "d1", content: "c" });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Log not found" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Log not found" } });
 	});
 
 	it("adds a new entry and sets dateModified", async () => {
@@ -181,6 +181,6 @@ describe("POST /api/log/entry", () => {
 		await Log.create({ userId: user.id });
 		const res = await authed("post", "/api/log/entry", user.token).send({ dateStr: "nope", content: "" });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Unable to remove a non-existing entry" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Unable to remove a non-existing entry" } });
 	});
 });

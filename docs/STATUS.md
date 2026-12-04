@@ -24,6 +24,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   #44 (`/api/program/update`) is absolute now; #44 stays open for step 7.
   Step 5 (#91) is done: Mongoose 9.13; the API and e2e tests run on a single-node MongoDB 8.0.38 replica set
   (transactions; a 60 s launch timeout).
+  Step 6 (#92) is done: Express 5.3; one error handler answering `{ error: { code, message } }`; JSON 404 for
+  unknown `/api/*`; helmet 8 with a CSP; a 100 kb JSON limit; `TRUST_PROXY_HOPS`; `GET /api/health`; pino-http logs
+  with redaction; `cors`, `body-parser` and `morgan` removed. Fixes #38; the CORS and headers part of #36 and the
+  error-detail part of #37 are done (both stay open for step 8).
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -76,7 +80,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Session A continues with step 6 (#92): Express 5, error handler and hardening (closes #38).
+- Session A ends with the step 7 design draft (#93): the endpoint contract shape and the sync wire format, as a draft
+  PR into `m4` for the user's approval. Session B starts from the answer on #93.
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command);

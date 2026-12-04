@@ -45,7 +45,7 @@ describe("PUT /api/programs-list", () => {
 		const user = await registerUser();
 		const res = await authed("put", "/api/programs-list", user.token).send({ saved: [] });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "List not found" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "List not found" } });
 	});
 
 	it("200 and replaces saved and dateModified", async () => {
@@ -86,7 +86,7 @@ describe("POST /api/programs-list/sync", () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/programs-list/sync", user.token).send({});
 		expect(res.status).toBe(404);
-		expect(res.body).toEqual({ msg: "Programs list not found" });
+		expect(res.body).toEqual({ error: { code: "not_found", message: "Programs list not found" } });
 	});
 
 	it("204 when neither side has a date", async () => {

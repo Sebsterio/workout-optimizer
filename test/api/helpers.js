@@ -19,22 +19,20 @@ export { app, jwt, Log, mongoose, Program, ProgramsList, User };
 /** A supertest agent for the app. */
 export const api = () => request(app);
 
-/** The app's routes as "METHOD /path" strings, for the route inventory (routes.test.js). Reads Express 4 internals. */
+/**
+ * The app's routes as "METHOD /path" strings, for the route inventory (routes.test.js). Reads the Express 5 router's
+ * internals: `app.router.stack` layers, where a mounted router keeps its mount path in `layer.rawPath`.
+ */
 export function listRoutes() {
-	// A mounted router is a layer whose regexp encodes the mount path, e.g. /^\/api\/log\/?(?=\/|$)/i.
-	const mountPath = (layer) =>
-		layer.regexp.source
-			.replace("\\/?(?=\\/|$)", "")
-			.replace(/^\^/, "")
-			.replace(/\\\//g, "/");
 	const routes = [];
-	for (const layer of app._router.stack) {
-		if (layer.name !== "router") continue;
-		const base = mountPath(layer);
-		for (const sub of layer.handle.stack) {
-			if (!sub.route) continue;
-			const path = sub.route.path === "/" ? base : base + sub.route.path;
-			for (const method of Object.keys(sub.route.methods)) routes.push(`${method.toUpperCase()} ${path}`);
+	const add = (route, base) => {
+		const path = route.path === "/" ? base : base + route.path;
+		for (const method of Object.keys(route.methods)) routes.push(`${method.toUpperCase()} ${path}`);
+	};
+	for (const layer of app.router.stack) {
+		if (layer.route) add(layer.route, "");
+		else if (layer.handle?.stack) {
+			for (const sub of layer.handle.stack) if (sub.route) add(sub.route, layer.rawPath);
 		}
 	}
 	return routes;
@@ -86,11 +84,11 @@ export function authGuardTests(method, path) {
 	it("without a token: 401 Missing auth token", async () => {
 		const res = await api()[method](path).send({});
 		expect(res.status).toBe(401);
-		expect(res.body).toEqual({ msg: "Missing auth token. Please sign in." });
+		expect(res.body).toEqual({ error: { code: "unauthorized", message: "Missing auth token. Please sign in." } });
 	});
 	it("with a bad token: 401 Invalid auth token", async () => {
 		const res = await authed(method, path, "not-a-jwt").send({});
 		expect(res.status).toBe(401);
-		expect(res.body).toEqual({ msg: "Invalid auth token" });
+		expect(res.body).toEqual({ error: { code: "unauthorized", message: "Invalid auth token" } });
 	});
 }

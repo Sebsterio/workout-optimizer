@@ -1,0 +1,190 @@
+// M4 step 6: the error handler, the unknown-route 404, helmet, trust proxy and log redaction. Most tests build their own
+// app with createApp() so they can add a test-only route or capture the log; none of them adds a production route.
+import { Writable } from "node:stream";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+
+import { createApp } from "../../server/app.js";
+import { parseTrustProxyHops } from "../../server/config.js";
+import { createLogger } from "../../server/logger.js";
+import { HttpError } from "../../server/middleware/errors.js";
+import { api, registerUser, useDatabase } from "./helpers.js";
+
+useDatabase();
+
+/** A logger writing JSON lines into memory. */
+function capturedLogger(level = "info") {
+	const chunks = [];
+	const stream = new Writable({
+		write(chunk, _enc, cb) {
+			chunks.push(chunk.toString());
+			cb();
+		},
+	});
+	return { logger: createLogger({ level, stream }), text: () => chunks.join(""), lines: () => chunks.join("").split("\n").filter(Boolean).map((l) => JSON.parse(l)) };
+}
+
+const SECRET = "mongodb://admin:hunter2@db.internal:27017 at /srv/app/secret.js:42";
+
+describe("error handler", () => {
+	const routes = (app) => {
+		app.get("/api/test/throw", () => {
+			throw new Error(SECRET);
+		});
+		app.get("/api/test/reject", async () => {
+			throw new Error(SECRET);
+		});
+		app.get("/api/test/param/:p", (_req, res) => res.json({}));
+		app.get("/api/test/http", () => {
+			throw new HttpError(409, "conflict", "Already there");
+		});
+	};
+
+	it("a handler that throws gets a JSON 500 with no internals and the app keeps answering", async () => {
+		const cap = capturedLogger();
+		const app = createApp({ logger: cap.logger, routes });
+		for (const path of ["/api/test/throw", "/api/test/reject"]) {
+			const res = await request(app).get(path);
+			expect(res.status).toBe(500);
+			expect(res.headers["content-type"]).toMatch(/application\/json/);
+			expect(res.body).toEqual({ error: { code: "internal", message: "Something went wrong" } });
+			expect(res.text).not.toContain("hunter2");
+			expect(res.text).not.toContain("secret.js");
+		}
+		expect((await request(app).get("/api/test/http")).body).toEqual({ error: { code: "conflict", message: "Already there" } });
+		// The detail is in the log, with the request id.
+		// The detail is logged once per failed request, at error level, with the request id.
+		const failed = cap.lines().filter((l) => l.err?.message === SECRET);
+		expect(failed).toHaveLength(2);
+		expect(failed[0].level).toBe(50);
+		expect(failed[0].req.id).toEqual(expect.any(String));
+	});
+
+	it("client errors raised by Express keep their 4xx: a malformed %-escape is 400, an unknown charset 415", async () => {
+		const cap = capturedLogger();
+		const app = createApp({ logger: cap.logger, routes });
+		const escape = await request(app).get("/api/test/param/%E0%A4%A");
+		expect(escape.status).toBe(400);
+		expect(escape.body).toEqual({ error: { code: "bad_request", message: "Bad request" } });
+		const charset = await request(app).post("/api/auth/login").set("content-type", "application/json; charset=klingon").send("{}");
+		expect(charset.status).toBe(415);
+		expect(charset.body).toEqual({ error: { code: "unsupported_media_type", message: "Unsupported media type" } });
+		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
+	});
+
+	it("malformed JSON is 400 bad_request and an oversize body is 413 payload_too_large", async () => {
+		const bad = await api().post("/api/auth/login").set("content-type", "application/json").send("{not json");
+		expect(bad.status).toBe(400);
+		expect(bad.body).toEqual({ error: { code: "bad_request", message: "Invalid request body" } });
+
+		const big = await api().post("/api/auth/login").send({ email: "a@example.test", password: "x".repeat(200 * 1024) });
+		expect(big.status).toBe(413);
+		expect(big.body).toEqual({ error: { code: "payload_too_large", message: "Request body too large" } });
+	});
+
+	it("a request without a body is handled like an empty one", async () => {
+		const res = await api().post("/api/auth/login");
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Missing credentials" } });
+	});
+});
+
+describe("unknown /api paths", () => {
+	it("answer a JSON 404 for any method", async () => {
+		for (const method of ["get", "post", "delete"]) {
+			const res = await api()[method]("/api/nope");
+			expect(res.status).toBe(404);
+			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
+		}
+		const nested = await api().get("/api/log/does-not-exist");
+		expect(nested.status).toBe(404);
+		expect(nested.body.error.code).toBe("not_found");
+	});
+});
+
+describe("helmet", () => {
+	it("sets the security headers and a CSP that fits the SPA", async () => {
+		const res = await api().get("/api/health");
+		expect(res.headers["x-content-type-options"]).toBe("nosniff");
+		expect(res.headers["x-frame-options"]).toBeDefined();
+		expect(res.headers["x-powered-by"]).toBeUndefined();
+		const csp = res.headers["content-security-policy"];
+		expect(csp).toContain("default-src 'self'");
+		expect(csp).toContain("script-src 'self'");
+		expect(csp).toContain("style-src 'self' https://fonts.googleapis.com");
+		expect(csp).toContain("font-src 'self' https://fonts.gstatic.com");
+		expect(csp).toContain("img-src 'self' data:");
+		expect(csp).toContain("connect-src 'self'");
+		expect(csp).toContain("frame-ancestors 'none'");
+		expect(csp).toContain("object-src 'none'");
+		expect(csp).not.toContain("unsafe-inline");
+	});
+
+	it("sets them on error responses too", async () => {
+		const res = await api().get("/api/nope");
+		expect(res.headers["content-security-policy"]).toBeDefined();
+		expect(res.headers["x-content-type-options"]).toBe("nosniff");
+	});
+});
+
+describe("trust proxy", () => {
+	const routes = (app) => app.get("/api/test/ip", (req, res) => res.json({ ip: req.ip }));
+
+	it("with 1 hop, a spoofed X-Forwarded-For gives the last hop, not the client-supplied address", async () => {
+		const app = createApp({ logger: createLogger({ level: "silent" }), trustProxyHops: 1, routes });
+		const res = await request(app).get("/api/test/ip").set("X-Forwarded-For", "1.2.3.4, 9.9.9.9");
+		expect(res.body.ip).toBe("9.9.9.9");
+	});
+
+	it("with 0 hops, X-Forwarded-For is ignored", async () => {
+		const app = createApp({ logger: createLogger({ level: "silent" }), trustProxyHops: 0, routes });
+		const res = await request(app).get("/api/test/ip").set("X-Forwarded-For", "1.2.3.4, 9.9.9.9");
+		expect(res.body.ip).not.toBe("1.2.3.4");
+		expect(res.body.ip).not.toBe("9.9.9.9");
+	});
+
+	it("TRUST_PROXY_HOPS: default 1, integers accepted, anything else rejected", () => {
+		expect(parseTrustProxyHops(undefined)).toBe(1);
+		expect(parseTrustProxyHops("")).toBe(1);
+		expect(parseTrustProxyHops("0")).toBe(0);
+		expect(parseTrustProxyHops("2")).toBe(2);
+		for (const bad of ["abc", "-1", "1.5", "true", "1e3"]) expect(() => parseTrustProxyHops(bad)).toThrow(/TRUST_PROXY_HOPS/);
+	});
+});
+
+describe("request logging", () => {
+	it("a login request leaves neither the password nor the credentials headers in the log", async () => {
+		const cap = capturedLogger();
+		const app = createApp({ logger: cap.logger });
+		const user = await registerUser({ password: "correct-horse-battery" });
+		await request(app)
+			.post("/api/auth/login")
+			.set("Authorization", "Bearer super-secret-bearer")
+			.set("Cookie", "session=super-secret-cookie")
+			.set("x-auth-token", "super-secret-token")
+			.send({ email: user.email, password: "correct-horse-battery" });
+		await request(app).post("/api/auth/login").send({ email: user.email, password: "wrong-password-123" });
+
+		const text = cap.text();
+		expect(cap.lines().length).toBeGreaterThan(0);
+		for (const secret of ["correct-horse-battery", "wrong-password-123", "super-secret-bearer", "super-secret-cookie", "super-secret-token"]) {
+			expect(text).not.toContain(secret);
+		}
+		// It does log the request: method, url, status and the redacted headers.
+		const entry = cap.lines().find((l) => l.req?.url === "/api/auth/login" && l.res);
+		expect(entry).toMatchObject({ req: { method: "POST", headers: { authorization: "[Redacted]", cookie: "[Redacted]" } }, res: { statusCode: 200 } });
+	});
+
+	it("logs the path without its query string", async () => {
+		const cap = capturedLogger();
+		await request(createApp({ logger: cap.logger })).get("/api/nope?password=query-secret&token=query-token");
+		expect(cap.text()).not.toMatch(/query-secret|query-token/);
+		expect(cap.lines().find((l) => l.req)?.req.url).toBe("/api/nope");
+	});
+
+	it("redacts a password field and Set-Cookie wherever the logger sees them", () => {
+		const cap = capturedLogger();
+		cap.logger.info({ password: "p1", user: { password: "p2" }, res: { headers: { "set-cookie": "sid=abc" } } }, "x");
+		expect(cap.text()).not.toMatch(/p1|p2|sid=abc/);
+	});
+});

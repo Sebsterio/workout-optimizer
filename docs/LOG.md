@@ -501,3 +501,14 @@ when the history of a past change matters.
     download is about 800 MB (7.0 was about 600 MB); the first `npm run test:api` took about 7 minutes.
   - **A replica-set URI carries a query string** (`?replicaSet=testset`). `crash.test.js` appended its database name
     to the end of the URI, so its spawned server never connected; it now inserts the name before the query string.
+- 2026-12-04, step 6 (#92), Express 5 and hardening:
+  - **axe and the CSP.** axe's `preload` fetches the page's stylesheets (Google Fonts) from inside the page, and the
+    new `connect-src 'self'` blocked it, failing every a11y scan. The a11y spec runs with Playwright's `bypassCSP`;
+    every other spec keeps the CSP enforced, and the console fixture fails on a violation there.
+  - **helmet's `upgrade-insecure-requests` is off:** it would upgrade subresources on plain-http localhost (e2e,
+    production mode on a dev machine). TLS ends at the proxy.
+  - **Error messages that tests pin with odd statuses stay as they are** until their endpoints are redone in steps
+    7–8 and 11: "Unauthorized" as 400 on program delete, "User already exists" as 403, "Program does not exist" and
+    "Log not found" as 400 on `/api/log/entry`, and an empty-body 404 on `/api/program/update`.
+  - An invalid `$regex` from a saved id (#34) is MongoDB error 51091; the handler maps it to 400, without the
+    database text.

@@ -64,7 +64,10 @@ describe("Account page", () => {
 		server.use(
 			http.post("*/api/auth/login", async ({ request }) => {
 				body = await request.json();
-				return HttpResponse.json({ msg: "Invalid credentials" }, { status: 400 });
+				return HttpResponse.json(
+					{ error: { code: "bad_request", message: "Invalid credentials" } },
+					{ status: 400 }
+				);
 			})
 		);
 		const { store } = renderAt(Account, { url: "/account" });

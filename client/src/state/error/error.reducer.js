@@ -12,7 +12,7 @@ const errorReducer = (state = INITIAL_STATE, action) => {
 			const { response, message } = action.payload;
 			if (response)
 				return {
-					msg: response.data.msg,
+					msg: response.data?.error?.message,
 					status: response.status,
 					id: response.id,
 				};
