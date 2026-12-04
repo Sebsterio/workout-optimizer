@@ -453,7 +453,8 @@ when the history of a past change matters.
     unwrap that module's default export. `redux-persist/es/storage` (the same code as ESM) fixed it, and e2e found it.
   - **stylelint 18's standard config adds `property-no-deprecated` and
     `declaration-property-value-keyword-no-deprecated`.** They flag `grid-gap`, `clip` and `appearance: button`. Both
-    are off: styles change in M4b (ADR 0027), not in a tooling step.
+    stay on: `grid-gap` became `gap` (same rendering), and the other two lines carry a `stylelint-disable-next-line`
+    with a reason, until M4b restyles them (ADR 0027).
   - **Only rules-of-hooks and exhaustive-deps from eslint-plugin-react-hooks 7.** Its React Compiler rules are left
     off until React 19 (step 3); the two on are what CRA's preset had.
   - **No eslint-plugin-react needed.** ESLint 10 counts JSX references, so components used only in JSX aren't reported
