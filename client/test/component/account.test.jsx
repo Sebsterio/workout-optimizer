@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import Account from "@/containers/account";
 
 import { renderAt } from "./render.jsx";
-import { startAccount, user } from "./seed.js";
+import { startAccount, startLocal, user } from "./seed.js";
 import { server } from "./server.js";
 
 describe("Account page", () => {
@@ -83,5 +83,23 @@ describe("Account page", () => {
 		expect(await getMode()).toBeUndefined();
 		await userEvent.click(screen.getByRole("button", { name: "Back" }));
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+	});
+
+	it("after a successful login the form closes, the user is welcomed and the account mode is set", async () => {
+		server.use(
+			http.post("*/api/auth/sign-in/email", () =>
+				HttpResponse.json({ user: { id: "u1", name: "Ann", email: "a@example.com" }, token: "t" })
+			)
+		);
+		await startLocal();
+		await renderAt(Account, { url: "/account" });
+
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+		expect(await getMode()).toBe("account");
 	});
 });

@@ -64,9 +64,37 @@ export class AccountPage {
 		await expect(this.logOutButton).toBeVisible();
 	}
 
-	// Number of keys the app keeps in localStorage (persisted redux state; never a token)
-	storedKeyCount() {
-		return this.page.evaluate(() => Object.keys(localStorage).length);
+	// What the app keeps in IndexedDB (the Dexie database "workout-optimizer", ADR 0022): the rows of every table, as
+	// { tables: { programs: [...], logEntries: [...], outbox: [...], ... }, json: "<all of it as text>" }.
+	localData() {
+		return this.page.evaluate(
+			() =>
+				new Promise((resolve, reject) => {
+					const open = globalThis.indexedDB.open("workout-optimizer");
+					open.onerror = () => reject(open.error);
+					open.onsuccess = () => {
+						const idb = open.result;
+						const names = [...idb.objectStoreNames];
+						const tables = {};
+						const tx = idb.transaction(names, "readonly");
+						for (const name of names) {
+							const all = tx.objectStore(name).getAll();
+							all.onsuccess = () => (tables[name] = all.result);
+						}
+						tx.oncomplete = () => {
+							idb.close();
+							resolve({ tables, json: JSON.stringify(tables) });
+						};
+						tx.onerror = () => reject(tx.error);
+					};
+				})
+		);
+	}
+
+	// Rows per table that are not tombstones
+	async localCounts() {
+		const { tables } = await this.localData();
+		return Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.filter((r) => !r.deleted).length]));
 	}
 
 	async logOut() {

@@ -23,11 +23,12 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await expect(page).toHaveURL(/\/programs\/private$/);
 	await programs.expectListed("Standard program");
 
-	// Duplicate: the copy is created remotely and the programs list is updated
+	// Duplicate: the copy is saved on the device and the sync service sends it
+	const beforeDuplicate = api.mark();
 	await programs.duplicate("Standard program");
 	await programs.expectListed("Standard program (copy)");
-	expect((await api.waitFor("POST", "/api/program/create")).status).toBe(201);
-	expect((await api.waitFor("PUT", "/api/programs-list")).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/sync", { after: beforeDuplicate })).status).toBe(200);
+	expect(api.pushed().some((c) => c.type === "program" && c.data?.name === "Standard program (copy)")).toBe(true);
 
 	// Rename and describe
 	await programs.edit("Standard program (copy)");
@@ -39,20 +40,23 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await expect(editor.saveButton).toBeEnabled();
 	const beforeSave = api.mark();
 	await editor.save();
-	// The update goes to the absolute "/api/program/update" (made absolute in M4 step 4: from the editor's nested URL
-	// the old relative path missed the API; #44 tracks the other relative paths).
-	expect((await api.waitFor("POST", "/api/program/update", { after: beforeSave })).status).toBe(200);
 	await expect(editor.saveButton).toBeDisabled();
+	// The edit goes up with the next sync, to the absolute "/api/sync" (#44: the editor's nested URL once broke
+	// relative paths)
+	expect((await api.waitFor("POST", "/api/sync", { after: beforeSave })).status).toBe(200);
+	expect(api.pushed().some((c) => c.type === "program" && c.data?.name === copyName && c.data?.description === description)).toBe(true);
 
 	// Edit one field's description through the "Edit Field" modal
 	await editor.editField("arms");
 	await editor.fieldDescription().fill(armsNote);
 	const beforeFieldSave = api.mark();
 	await editor.saveField();
-	expect((await api.waitFor("POST", "/api/program/update", { after: beforeFieldSave })).status).toBe(200);
-	expect(api.count("POST", "/api/program/update")).toBe(2);
+	expect((await api.waitFor("POST", "/api/sync", { after: beforeFieldSave })).status).toBe(200);
+	expect(
+		api.pushed().some((c) => c.type === "program" && c.data?.fields.some((f) => f.name === "arms" && f.description === armsNote))
+	).toBe(true);
 
-	// Reload: local state and the server agree
+	// Reload: the program is read from the device's database
 	const beforeReload = api.mark();
 	await page.reload();
 	await editor.expectOpen();
@@ -61,7 +65,7 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	await editor.editField("arms");
 	await expect(editor.fieldDescription()).toHaveValue(armsNote);
 	await editor.cancelField();
-	expect((await api.waitFor("POST", "/api/programs/sync", { after: beforeReload })).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/sync", { after: beforeReload })).status).toBeLessThan(300);
 
 	await editor.done();
 	await programs.expectOpen();

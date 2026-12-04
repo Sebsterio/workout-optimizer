@@ -22,7 +22,7 @@ test("the public list before anything is published: the API answers 200 with an 
 	await programs.expectOpen();
 	await programs.openPublic();
 
-	expect((await api.waitFor("GET", "/api/programs/public")).status).toBe(200);
+	expect((await api.waitFor("GET", "/api/library")).status).toBe(200);
 	await expect(programs.moreButton()).toBeVisible();
 	await programs.expectNoRows();
 	// An empty library is not an error
@@ -49,11 +49,11 @@ test("publish a program, find it under Public with its author, view it and save 
 	await editor.expectOpen();
 	await editor.rename(programName);
 	await editor.save();
-	expect((await api.waitFor("POST", "/api/program/update")).status).toBe(200);
 
+	// Publishing needs a session: the button is there because the user is signed in (#121)
 	await editor.publish();
 	await editor.expectPublished();
-	expect((await api.waitFor("POST", "/api/program/publish")).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/library")).status).toBe(201);
 
 	// Public list: name and author (the registered user's name)
 	await editor.done();
@@ -72,6 +72,7 @@ test("publish a program, find it under Public with its author, view it and save 
 	await preview.save();
 	await expect(preview.root).toHaveCount(0);
 	await programs.openPrivate();
-	// Two rows share the name: the author's private original and the saved public copy (a separate program)
+	// Two rows share the name: the author's private original and the saved library copy (a separate program, saved
+	// under the library copy's id)
 	await programs.expectListed(programName, 2);
 });
