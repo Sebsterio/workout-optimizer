@@ -84,7 +84,10 @@ describe("Programs page, public list", () => {
 	it("shows the server's message when there are no public programs", async () => {
 		server.use(
 			http.get("*/api/programs/public", () =>
-				HttpResponse.json({ msg: "No programs found" }, { status: 404 })
+				HttpResponse.json(
+					{ error: { code: "not_found", message: "No programs found" } },
+					{ status: 404 }
+				)
 			)
 		);
 		const store = makeStore();

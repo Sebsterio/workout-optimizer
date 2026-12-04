@@ -1,5 +1,5 @@
 // Characterization tests for server/routes/api/programs.js.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Program, ProgramsList, authGuardTests, authed, api, registerUser, useDatabase } from "./helpers.js";
 
@@ -14,7 +14,7 @@ describe("GET /api/programs/public", () => {
 		await make(user.id, "private-1");
 		const res = await api().get("/api/programs/public");
 		expect(res.status).toBe(404);
-		expect(res.body).toEqual({ msg: "No programs found" });
+		expect(res.body).toEqual({ error: { code: "not_found", message: "No programs found" } });
 	});
 
 	it("200 with public programs only, without a token", async () => {
@@ -52,7 +52,7 @@ describe("POST /api/programs/sync", () => {
 		const user = await registerUser();
 		const res = await sync(user);
 		expect(res.status).toBe(404);
-		expect(res.body).toEqual({ msg: "Programs list not found" });
+		expect(res.body).toEqual({ error: { code: "not_found", message: "Programs list not found" } });
 	});
 
 	it("204 when neither side has a date", async () => {
@@ -89,12 +89,12 @@ describe("POST /api/programs/sync", () => {
 		expect(res.body).toEqual([]);
 	});
 
-	it("a saved id that is not a valid regex makes the sync 400", async () => {
+	it("a saved id that is not a valid regex makes the sync 400, without the database message", async () => {
 		const user = await registerUser();
 		await ProgramsList.create({ userId: user.id, saved: ["("], dateModified: DATE });
 		const res = await sync(user);
 		expect(res.status).toBe(400);
-		expect(res.body.msg).toEqual(expect.any(String));
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid request data" } });
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/34
@@ -122,7 +122,7 @@ describe("DELETE /api/programs/:id", () => {
 		const user = await registerUser();
 		const res = await authed("delete", "/api/programs/nope", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Program does not exist" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Program does not exist" } });
 	});
 
 	it("400 Unauthorized for another user's program; it stays", async () => {
@@ -131,8 +131,20 @@ describe("DELETE /api/programs/:id", () => {
 		await make(owner.id, "p1");
 		const res = await authed("delete", "/api/programs/p1", other.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ msg: "Unauthorized" });
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Unauthorized" } });
 		expect(await Program.countDocuments({ id: "p1" })).toBe(1);
+	});
+});
+
+describe("DELETE /api/programs/:id ownership", () => {
+	it("deletes with the id and the authorised user together", async () => {
+		const user = await registerUser();
+		await make(user.id, "p1");
+		const spy = vi.spyOn(Program, "findOneAndDelete");
+		const res = await authed("delete", "/api/programs/p1", user.token);
+		expect(res.status).toBe(200);
+		expect(spy).toHaveBeenCalledWith({ id: "p1", userId: user.id });
+		spy.mockRestore();
 	});
 });
 

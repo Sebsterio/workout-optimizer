@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import auth from "../../middleware/auth.js";
+import { HttpError } from "../../middleware/errors.js";
 import User from "../../models/user.js";
 
 const router = express.Router();
@@ -12,18 +13,14 @@ const router = express.Router();
 // @access: private (token)
 
 router.get("/", auth, async (req, res) => {
-	try {
-		const { userId } = req;
-		const user = await User.findById(userId).select("-password");
-		if (!user) throw Error("User Does not exist");
+	const { userId } = req;
+	const user = await User.findById(userId).select("-password");
+	if (!user) throw new HttpError(400, "bad_request", "User Does not exist");
 
-		res.status(200).json({
-			id: user.id,
-			name: user.name,
-		});
-	} catch (e) {
-		res.status(400).json({ msg: e.message });
-	}
+	res.status(200).json({
+		id: user.id,
+		name: user.name,
+	});
 });
 
 // ------------------- Register -------------------
@@ -31,41 +28,33 @@ router.get("/", auth, async (req, res) => {
 // @access: public
 
 router.post("/register", async (req, res) => {
-	const { name, email, password } = req.body;
+	const { name, email, password } = req.body ?? {};
 
 	if (!name || !email || !password)
-		return res.status(400).json({ msg: "Missing fields" });
+		throw new HttpError(400, "bad_request", "Missing fields");
 
 	const user = await User.findOne({ email });
-	if (user) return res.status(403).json({ msg: "User already exists" });
+	if (user) throw new HttpError(403, "forbidden", "User already exists");
 
 	// Create user and add to DB
-	try {
-		const salt = await bcrypt.genSalt(10);
-		if (!salt) throw Error("Error with bcrypt");
+	const salt = await bcrypt.genSalt(10);
+	const hash = await bcrypt.hash(password, salt);
 
-		const hash = await bcrypt.hash(password, salt);
-		if (!hash) throw Error("Error hashing the password");
+	const newUser = new User({
+		name,
+		email,
+		password: hash,
+	});
 
-		const newUser = new User({
-			name,
-			email,
-			password: hash,
-		});
+	const savedUser = await newUser.save();
 
-		const savedUser = await newUser.save();
-		if (!savedUser) throw Error("Error saving the user");
+	const token = jwt.sign({ userId: savedUser.id }, process.env.JWT_SECRET);
 
-		const token = jwt.sign({ userId: savedUser.id }, process.env.JWT_SECRET);
-
-		res.status(200).json({
-			token,
-			id: savedUser.id,
-			name: savedUser.name,
-		});
-	} catch (e) {
-		res.status(500).json({ msg: e.message });
-	}
+	res.status(200).json({
+		token,
+		id: savedUser.id,
+		name: savedUser.name,
+	});
 });
 
 // ------------------- Login -------------------
@@ -73,48 +62,40 @@ router.post("/register", async (req, res) => {
 // @access: public
 
 router.post("/login", async (req, res) => {
-	try {
-		const { email, password } = req.body;
-		if (!email || !password) throw Error("Missing credentials");
+	const { email, password } = req.body ?? {};
+	if (!email || !password)
+		throw new HttpError(400, "bad_request", "Missing credentials");
 
-		const user = await User.findOne({ email });
-		if (!user) throw Error("User does not exist");
+	const user = await User.findOne({ email });
+	if (!user) throw new HttpError(400, "bad_request", "User does not exist");
 
-		const isMatch = await bcrypt.compare(password, user.password);
-		if (!isMatch) throw Error("Invalid credentials");
+	const isMatch = await bcrypt.compare(password, user.password);
+	if (!isMatch) throw new HttpError(400, "bad_request", "Invalid credentials");
 
-		const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET);
-		if (!token) throw Error("Couldn't sign the token");
+	const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET);
 
-		res.status(200).json({
-			token,
-			id: user.id,
-			name: user.name,
-		});
-	} catch (e) {
-		res.status(400).json({ msg: e.message });
-	}
+	res.status(200).json({
+		token,
+		id: user.id,
+		name: user.name,
+	});
 });
 
 // ---------------- Remove user ----------------
 
 router.post("/delete", auth, async (req, res) => {
-	try {
-		const { password } = req.body;
-		if (!password) throw Error("Missing credentials");
+	const { password } = req.body ?? {};
+	if (!password) throw new HttpError(400, "bad_request", "Missing credentials");
 
-		const { userId } = req;
-		const user = await User.findById(userId);
-		if (!user) throw Error("User does not exist");
+	const { userId } = req;
+	const user = await User.findById(userId);
+	if (!user) throw new HttpError(400, "bad_request", "User does not exist");
 
-		const isMatch = await bcrypt.compare(password, user.password);
-		if (!isMatch) throw Error("Invalid credentials");
+	const isMatch = await bcrypt.compare(password, user.password);
+	if (!isMatch) throw new HttpError(400, "bad_request", "Invalid credentials");
 
-		await User.findByIdAndDelete(userId);
-		res.status(200).send();
-	} catch (e) {
-		res.status(400).json({ msg: e.message });
-	}
+	await User.findByIdAndDelete(userId);
+	res.status(200).send();
 });
 
 // ----------------------------------------------------------------

@@ -1,17 +1,19 @@
 import jwt from "jsonwebtoken";
 
+import { HttpError } from "./errors.js";
+
 // convert token into userId
-function auth(req, res, next) {
+function auth(req, _res, next) {
 	const token = req.header("x-auth-token");
 	if (!token)
-		return res.status(401).json({ msg: "Missing auth token. Please sign in." });
+		throw new HttpError(401, "unauthorized", "Missing auth token. Please sign in.");
 	try {
 		const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
 		req.userId = decodedToken.userId;
-		next();
 	} catch {
-		res.status(401).json({ msg: "Invalid auth token" });
+		throw new HttpError(401, "unauthorized", "Invalid auth token");
 	}
+	next();
 }
 
 export default auth;

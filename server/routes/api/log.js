@@ -1,6 +1,7 @@
 import express from "express";
 
 import auth from "../../middleware/auth.js";
+import { HttpError } from "../../middleware/errors.js";
 import Log from "../../models/log.js";
 
 const router = express.Router();
@@ -11,11 +12,9 @@ const router = express.Router();
 
 router.post("/create", auth, async (req, res) => {
 	const { userId } = req;
-	const { dateModified, PTs, entries } = req.body;
+	const { dateModified, PTs, entries } = req.body ?? {};
 	const newLog = new Log({ userId, dateModified, PTs, entries });
-	const log = await newLog.save();
-	if (!log)
-		return res.status(500).json({ msg: "Something went wrong saving the log" });
+	await newLog.save();
 	res.status(201).send();
 });
 
@@ -26,9 +25,9 @@ router.post("/create", auth, async (req, res) => {
 router.post("/sync", auth, async (req, res) => {
 	const { userId } = req;
 	const log = await Log.findOne({ userId });
-	if (!log) return res.status(404).json({ msg: "Log not found" });
+	if (!log) throw new HttpError(404, "not_found", "Log not found");
 
-	const localDate = req.body.dateModifiedLocal;
+	const localDate = req.body?.dateModifiedLocal;
 	const dateModifiedLocal = localDate ? new Date().getTime(localDate) : 0;
 	const dateModifiedRemote = log.dateModified ? log.dateModified.getTime() : 0;
 
@@ -41,16 +40,12 @@ router.post("/sync", auth, async (req, res) => {
 // @access: log owner only
 
 router.delete("/", auth, async (req, res) => {
-	try {
-		const { userId } = req;
-		const log = await Log.findOne({ userId });
-		if (!log) throw Error("Log does not exist");
+	const { userId } = req;
+	const log = await Log.findOne({ userId });
+	if (!log) throw new HttpError(400, "bad_request", "Log does not exist");
 
-		await Log.findOneAndDelete({ userId });
-		res.status(200).send();
-	} catch (e) {
-		res.status(400).json({ msg: e.message });
-	}
+	await Log.findOneAndDelete({ userId });
+	res.status(200).send();
 });
 
 // ---------------- Add / update / remove entry -----------------
@@ -59,35 +54,31 @@ router.delete("/", auth, async (req, res) => {
 
 router.post("/entry", auth, async (req, res) => {
 	const { userId } = req;
-	const { dateStr, content, dateModified } = req.body;
+	const { dateStr, content, dateModified } = req.body ?? {};
 
-	try {
-		const log = await Log.findOne({ userId });
-		if (!log) throw Error("Log not found");
+	const log = await Log.findOne({ userId });
+	if (!log) throw new HttpError(400, "bad_request", "Log not found");
 
-		const entry = log.entries.find((entry) => entry.dateStr === dateStr);
+	const entry = log.entries.find((entry) => entry.dateStr === dateStr);
 
-		// add new entry
-		if (!entry && content) {
-			log.entries.push({ dateStr, content: content });
-		}
-		// update entry
-		else if (entry && content) {
-			entry.content = content;
-		}
-		// delete entry
-		else if (entry && !content) {
-			log.entries = log.entries.filter((entry) => entry.dateStr !== dateStr);
-		} else {
-			throw Error("Unable to remove a non-existing entry");
-		}
-		log.dateModified = dateModified;
-		await log.save();
-
-		res.status(200).send();
-	} catch (err) {
-		res.status(400).json({ msg: err.message });
+	// add new entry
+	if (!entry && content) {
+		log.entries.push({ dateStr, content: content });
 	}
+	// update entry
+	else if (entry && content) {
+		entry.content = content;
+	}
+	// delete entry
+	else if (entry && !content) {
+		log.entries = log.entries.filter((entry) => entry.dateStr !== dateStr);
+	} else {
+		throw new HttpError(400, "bad_request", "Unable to remove a non-existing entry");
+	}
+	log.dateModified = dateModified;
+	await log.save();
+
+	res.status(200).send();
 });
 
 // ----------------------------------------------------------------

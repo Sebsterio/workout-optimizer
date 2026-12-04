@@ -6,6 +6,7 @@ import { listRoutes } from "./helpers.js";
 
 // Every endpoint, with the test file that covers it.
 const COVERED = [
+	"GET /api/health", // health.test.js
 	"GET /api/auth", // auth.test.js
 	"POST /api/auth/register",
 	"POST /api/auth/login",
@@ -28,9 +29,9 @@ const COVERED = [
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 19 covered API endpoints", () => {
+	it("has exactly the 20 covered API endpoints", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(19);
+		expect(routes).toHaveLength(20);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });
