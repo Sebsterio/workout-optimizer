@@ -495,3 +495,9 @@ when the history of a past change matters.
     nothing until step 8.
   - **Legacy `/edit-program` redirects to `/programs/private`**: that's #54's expected result for a missing program,
     and keeps old bookmarks working.
+- 2026-12-04, step 5 (#91), Mongoose 9 and MongoDB 8.0:
+  - **MongoDB 8.0.38**, the current 8.0 release in `downloads.mongodb.org/current.json`. Not every patch number
+    exists: 8.0.31, 8.0.36 and 8.0.39 return 403 on `fastdl.mongodb.org` for both Windows and Ubuntu 24.04. The Windows
+    download is about 800 MB (7.0 was about 600 MB); the first `npm run test:api` took about 7 minutes.
+  - **A replica-set URI carries a query string** (`?replicaSet=testset`). `crash.test.js` appended its database name
+    to the end of the URI, so its spawned server never connected; it now inserts the name before the query string.

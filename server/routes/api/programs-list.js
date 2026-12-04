@@ -72,7 +72,7 @@ router.post("/sync", auth, async (req, res) => {
 router.delete("/", auth, async (req, res) => {
 	try {
 		const { userId } = req;
-		await ProgramsList.remove({ userId });
+		await ProgramsList.deleteMany({ userId });
 
 		res.status(200).send();
 	} catch (err) {

@@ -1,4 +1,4 @@
-// Starts the app for the end-to-end tests: an in-memory MongoDB and the production server (server/server.js), which serves the
+// Starts the app for the end-to-end tests: an in-memory single-node MongoDB replica set (for transactions) and the production server (server/server.js), which serves the
 // client build. Playwright runs this as its webServer (playwright.config.mjs).
 //
 // No .env or secrets: every variable the server reads is set here, and dotenv never overrides a variable that is
@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -32,7 +32,10 @@ try {
 }
 mkdirSync(dbPath, { recursive: true });
 
-const mongod = await MongoMemoryServer.create({ instance: { dbPath } });
+const mongod = await MongoMemoryReplSet.create({
+	replSet: { count: 1, storageEngine: "wiredTiger" },
+	instanceOpts: [{ dbPath, launchTimeout: 60_000 }],
+});
 
 process.env.MONGO_URI = mongod.getUri("e2e");
 process.env.JWT_SECRET = "e2e-jwt-secret"; // a dummy, not a secret

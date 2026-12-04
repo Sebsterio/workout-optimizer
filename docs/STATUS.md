@@ -22,6 +22,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   account guards as layout routes, an error boundary per page, a not-found view, and the editor at
   `/programs/:programId/edit` (the URL is the only record of which program is edited). Fixed: #54. One request of
   #44 (`/api/program/update`) is absolute now; #44 stays open for step 7.
+  Step 5 (#91) is done: Mongoose 9.13; the API and e2e tests run on a single-node MongoDB 8.0.38 replica set
+  (transactions; a 60 s launch timeout).
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -41,7 +43,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   pass, locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`, also through the :3000 proxy.
 - **Tests** (from M2, extended in M4; commands in the README "Testing" section):
   - Vitest, `npm test`:
-    - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 7.0.48;
+    - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 8.0.38 replica set (M4 step 5);
     - client unit tests, `client/test/unit`;
     - component tests, `client/test/component` (jsdom, Testing Library, MSW; M4 step 3).
   - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks, axe scans
@@ -74,7 +76,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Session A continues with step 5 (#91): Mongoose 9 and a replica set in tests.
+- Session A continues with step 6 (#92): Express 5, error handler and hardening (closes #38).
 - Waiting on the user:
   - the CLAUDE.md and `.claude/agents/*` updates posted as diffs on #104 (one root `npm ci`, `client/build` →
     `client/dist`, the lint command);
