@@ -28,8 +28,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   unknown `/api/*`; helmet 8 with a CSP; a 100 kb JSON limit; `TRUST_PROXY_HOPS`; `GET /api/health`; pino-http logs
   with redaction; `cors`, `body-parser` and `morgan` removed. Fixes #38; the CORS and headers part of #36 and the
   error-detail part of #37 are done (both stay open for step 8).
-  Step 7 (#93) is done (PR #120): the shared Zod contract (`shared/src/contract.ts`, `endpoints.ts`) declares all 20
-  endpoints, and `server/route.ts` mounts each one (Origin check against `APP_URL`, session, Zod parsing with a 400
+  Step 7 (#93) is done (PR #120): the shared Zod contract (`shared/src/contract.ts`, `endpoints.ts`) declared all 20
+  endpoints (today: health, sync and the library), and `server/route.ts` mounts each one (Origin check against `APP_URL`, session, Zod parsing with a 400
   naming the failing `fields`, then the handler; responses checked outside production). The server is TypeScript run
   directly by Node 26. The client calls the API through `client/src/api/call.ts` (fetch; axios removed) with absolute
   paths. ESLint forbids a non-literal `RegExp`. The public library answers 200 `[]` when empty. Fixed: #32, #33, #44.
@@ -50,6 +50,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   packages are gone. The UI follows the record model (field ids, one value per param, icon keys, local dates).
   Joining an account merges local data, but a device last used by another account clears first. An expired session
   keeps local data (#124). The end-to-end suite has a two-browser sync test.
+  Step 11 (#97) is done: the log, program, programs and programs-list endpoints, their models (`Log`, `Program`,
+  `ProgramsList`) and their M2 tests are gone; the contract lists health, sync and the library, and auth is Better
+  Auth's. A wrong method on an allowed Better Auth path now gets the JSON 404 before Better Auth. The smoke script
+  uses the new API. Next: step 12 (#98).
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -69,13 +73,13 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   pass, locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`, also through the :3000 proxy.
 - **Tests** (from M2, extended in M4; commands in the README "Testing" section):
   - Vitest, `npm test`:
-    - API tests, `test/api`: all 20 endpoints, the contract (`contract.test.js`) and a route inventory, against an in-memory MongoDB 8.0.38 replica set (M4 step 5);
+    - API tests, `test/api`: health, sync, the library and the Better Auth paths, the contract (`contract.test.js`) and a route inventory, against an in-memory MongoDB 8.0.38 replica set (M4 step 5);
     - client unit tests, `client/test/unit`;
     - component tests, `client/test/component` (jsdom, Testing Library, MSW; M4 step 3).
   - Playwright, `npm run test:e2e`: 5 core flows against the production build, plus label and #54 checks, axe scans
     of each core page, and a console fixture that fails a test on any console error or page error.
   - Expected-fail tests (Vitest `it.fails`, Playwright `test.fail()`) name and link every open bug and security
-    issue: #34, #35, #40–#43, #65. The axe scans pin #114 (colour contrast, M4b) as a known violation. Fixed issues' tests are plain tests now.
+    issue: none are left in Vitest (the old endpoints' #34, #35, #40, #41 and #65 were retired with them in step 11). The axe scans pin #114 (colour contrast, M4b) as a known violation. Fixed issues' tests are plain tests now.
   - CI runs `test` and `e2e` under `ci-pass`, with the MongoDB binary cached. `e2e` runs in Playwright's container
     image, tagged from the lockfile, so nothing is installed with apt. Docs-only PRs skip install-build, test and e2e.
 - **Dependency debt** (recorded, not fixed; M4): `npm audit` reports 17 in the root (4 low, 2 moderate, 10 high,
