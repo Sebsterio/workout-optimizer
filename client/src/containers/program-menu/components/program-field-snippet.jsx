@@ -1,41 +1,29 @@
 import { Button, Col, Icon, Row, Snippet } from "@/components";
 
-export const ProgramFieldSnippet = ({ program, field, openModal, modifyProgram }) => {
+import { getFieldIcon } from "@/assets/icons/field-icons";
+
+export const ProgramFieldSnippet = ({ field, onEdit, onDuplicate, onDelete, onMove }) => {
 	const { name, icon } = field;
-
-	const handleEdit = () => openModal({ mode: "program-field", data: { program, field } });
-
-	const handleDuplicate = () => {
-		modifyProgram({ program, fieldToDuplicate: field });
-	};
-
-	const handleDelete = () => {
-		modifyProgram({ program, fieldToDelete: field });
-	};
-
-	const handleMove = (direction) => {
-		modifyProgram({ program, fieldToMove: { field, direction } });
-	};
 
 	return (
 		<Snippet>
 			<Col firstChildDominant>
-				{icon && <Icon {...icon} />}
+				{icon && <Icon {...getFieldIcon(icon)} />}
 				<Row center>{name}</Row>
 			</Col>
 
 			<Col>
-				<Button handler={handleDelete} text="Delete" />
-				<Button handler={handleDuplicate} text="Duplicate" />
+				<Button handler={onDelete} text="Delete" />
+				<Button handler={onDuplicate} text="Duplicate" />
 			</Col>
 
 			<Col>
-				<Button text="Up" handler={() => handleMove("up")}></Button>
-				<Button text="Down" handler={() => handleMove("down")}></Button>
+				<Button text="Up" handler={() => onMove("up")}></Button>
+				<Button text="Down" handler={() => onMove("down")}></Button>
 			</Col>
 
 			<Col>
-				<Button handler={handleEdit} text="Edit" />
+				<Button handler={onEdit} text="Edit" />
 			</Col>
 		</Snippet>
 	);

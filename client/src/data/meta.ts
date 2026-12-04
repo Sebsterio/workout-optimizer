@@ -48,5 +48,6 @@ export const setMode = (mode: MetaValues["mode"], database: AppDatabase = db) =>
 	setMeta("mode", mode, database);
 export const countPending = (database: AppDatabase = db) => database.outbox.count();
 
-export const useMode = () => useLiveQuery(() => getMode());
+/** `undefined` while loading, `null` before a mode was chosen. */
+export const useMode = () => useLiveQuery(async () => (await getMode()) ?? null);
 export const usePendingCount = () => useLiveQuery(() => countPending());

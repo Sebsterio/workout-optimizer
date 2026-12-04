@@ -1,16 +1,18 @@
-import { connect } from "react-redux";
-
-import { getIsLogSynced, getIsLogSyncing } from "@/state/log/log.selectors";
-import { getIsIncognito } from "@/state/user/user.selectors";
+import { useMode } from "@/data/meta";
+import { useSyncStatus } from "@/sync/sync-service";
 
 import MiniSpinner from "./mini-spinner.component";
 
-const mapStateToProps = (state) => ({
-	isLogSyncing: getIsLogSyncing(state),
-	isLogSynced: getIsLogSynced(state),
-	isIncognito: getIsIncognito(state),
-});
+const MiniSpinnerContainer = () => {
+	const mode = useMode();
+	const { status, pending } = useSyncStatus();
+	return (
+		<MiniSpinner
+			isLogSyncing={status === "syncing"}
+			isLogSynced={status === "idle" && pending === 0}
+			isIncognito={mode === "local"}
+		/>
+	);
+};
 
-const MiniSpinnerContainer = (props) => <MiniSpinner {...props} />;
-
-export default connect(mapStateToProps)(MiniSpinnerContainer);
+export default MiniSpinnerContainer;

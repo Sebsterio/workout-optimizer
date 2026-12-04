@@ -1,22 +1,36 @@
-import { connect } from "react-redux";
-
-import { clearError } from "@/state/error/error.actions";
-import { skipAuth } from "@/state/user/user.actions";
-import { logout } from "@/state/user/user.operations";
-import { getUser } from "@/state/user/user.selectors";
+import { errorMessage, useAlert } from "@/contexts/alert";
+import { useAuth } from "@/contexts/auth";
+import { setMode, useMode } from "@/data/meta";
 
 import AccountPage from "./account.page";
 
-const mapStateToProps = (state) => ({
-	user: getUser(state),
-});
+const AccountPageContainer = () => {
+	const { user, signOut } = useAuth();
+	const mode = useMode();
+	const { showAlert, clearAlert } = useAlert();
 
-const mapDispatchToProps = (dispatch) => ({
-	skipAuth: () => dispatch(skipAuth()),
-	logout: () => dispatch(logout()),
-	clearError: () => dispatch(clearError()),
-});
+	// "Use offline": the same database, no sync (ADR 0022)
+	const useOffline = () => setMode("local");
 
-const AccountPageContainer = (props) => <AccountPage {...props} />;
+	// Syncs, asks before dropping unsent changes, ends the session, clears the device. A failure stays signed in.
+	const logout = async () => {
+		clearAlert();
+		try {
+			await signOut();
+		} catch (error) {
+			showAlert(errorMessage(error));
+		}
+	};
 
-export default connect(mapStateToProps, mapDispatchToProps)(AccountPageContainer);
+	return (
+		<AccountPage
+			user={user}
+			isLocal={mode === "local"}
+			logout={logout}
+			skipAuth={useOffline}
+			clearError={clearAlert}
+		/>
+	);
+};
+
+export default AccountPageContainer;

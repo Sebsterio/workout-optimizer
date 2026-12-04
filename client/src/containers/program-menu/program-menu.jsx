@@ -1,3 +1,5 @@
+import { useAlert } from "@/contexts/alert";
+import { deleteField, duplicateField, moveField } from "@/data/program-fields";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -16,24 +18,32 @@ import { PRIVATE_PROGRAMS_PATH } from "@/routes/paths";
 
 import { ProgramFieldSnippet } from "./components";
 
-const ProgramMenu = ({ program, modify, publish, openModal }) => {
+// What the sync accepts (shared/src/sync.ts); a program over these would be rejected for good.
+const MAX_NAME = 100;
+const MAX_DESCRIPTION = 2000;
+
+const ProgramMenu = ({
+	program,
+	modify,
+	openModal,
+	canPublish,
+	publish,
+	isPublishing,
+	isPublished,
+}) => {
 	const navigate = useNavigate();
-	const { name, description, fields, isPublishing, isPublished, isPublic } = program;
+	const { showAlert } = useAlert();
+	const { name, description, fields } = program;
 
 	const [newName, setNewName] = useState(name);
 	const [newDesc, setNewDesc] = useState(description);
 
 	const handleSubmit = () => {
-		const newProps = {};
-		if (newName !== name) newProps.name = newName;
-		if (newDesc !== description) newProps.description = newDesc;
-
-		// If modifying public program, ensure name change
-		if (isPublic && newName === name) {
-			newProps.name = newName + " (custom)";
-			setNewName(newProps.name);
-		}
-		modify({ program, replaceProps: newProps });
+		if (!newName.trim() || newName.trim().length > MAX_NAME)
+			return showAlert(`The program name must be 1 to ${MAX_NAME} characters.`);
+		if (newDesc.length > MAX_DESCRIPTION)
+			return showAlert(`The description can be up to ${MAX_DESCRIPTION} characters.`);
+		modify(program, { name: newName, description: newDesc });
 	};
 
 	const handleReset = () => {
@@ -49,11 +59,13 @@ const ProgramMenu = ({ program, modify, publish, openModal }) => {
 
 	const menuFooter = (
 		<Row>
-			<Button
-				text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
-				handler={() => publish(program)}
-				disabled={isPublishing || isPublished || isPublic}
-			/>
+			{canPublish && (
+				<Button
+					text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
+					handler={publish}
+					disabled={isPublishing || isPublished}
+				/>
+			)}
 			<Button text="Done" handler={goBack} />
 		</Row>
 	);
@@ -97,11 +109,16 @@ const ProgramMenu = ({ program, modify, publish, openModal }) => {
 
 					{fields.map((field) => (
 						<ProgramFieldSnippet
-							key={field.name}
-							program={program}
+							key={field.id}
 							field={field}
-							modifyProgram={modify}
-							openModal={openModal}
+							onDelete={() => modify(program, { fields: deleteField(fields, field.id) })}
+							onDuplicate={() => modify(program, { fields: duplicateField(fields, field.id) })}
+							onMove={(direction) =>
+								modify(program, { fields: moveField(fields, field.id, direction) })
+							}
+							onEdit={() =>
+								openModal({ mode: "program-field", data: { programId: program.id, field } })
+							}
 						/>
 					))}
 				</Stack>

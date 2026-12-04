@@ -1,25 +1,31 @@
-import { connect } from "react-redux";
-
+import { useReport } from "@/contexts/alert";
 import {
-	activateProgram,
+	deleteProgram,
 	duplicateProgram,
-	removeSavedProgram,
-} from "@/state/programs/programs.operations";
-import { getIsActivated, getIsSaved } from "@/state/programs/programs.selectors";
+	setCurrentProgram,
+	useCurrentProgram,
+	useProgram,
+} from "@/data/programs";
 
 import ProgramSnippet from "./program-snippet";
 
-const mapStateToProps = (state, props) => ({
-	isActivated: getIsActivated(state, props.program),
-	isSaved: getIsSaved(state, props.program),
-});
+const ProgramSnippetContainer = (props) => {
+	const { program } = props;
+	const report = useReport();
+	const current = useCurrentProgram();
+	// "Saved" means a program record with this id exists (a library program is saved under its own id)
+	const saved = useProgram(program.id);
 
-const mapDispatchToProps = (dispatch, props) => ({
-	activate: () => dispatch(activateProgram(props.program)),
-	duplicate: () => dispatch(duplicateProgram(props.program)),
-	remove: () => dispatch(removeSavedProgram(props.program)),
-});
+	return (
+		<ProgramSnippet
+			{...props}
+			isActivated={current?.id === program.id}
+			isSaved={!!saved}
+			activate={() => report(() => setCurrentProgram(program.id))}
+			duplicate={() => report(() => duplicateProgram(program.id))}
+			remove={() => report(() => deleteProgram(program.id))}
+		/>
+	);
+};
 
-const ProgramSnippetContainer = (props) => <ProgramSnippet {...props} />;
-
-export default connect(mapStateToProps, mapDispatchToProps)(ProgramSnippetContainer);
+export default ProgramSnippetContainer;

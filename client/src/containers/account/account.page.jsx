@@ -4,7 +4,7 @@ import { Button, Heading, Page, Stack } from "@/components";
 
 import AuthForm from "./components/auth-form";
 
-const AccountPage = ({ user, logout, skipAuth, clearError }) => {
+const AccountPage = ({ user, isLocal, logout, skipAuth, clearError }) => {
 	const [form, setForm] = useState(null);
 
 	const openForm = (mode) => {
@@ -17,17 +17,13 @@ const AccountPage = ({ user, logout, skipAuth, clearError }) => {
 		setForm(null);
 	};
 
-	const { isAuthenticated, isLocal } = user;
-
-	const welcomeMsg = `Welcome${user && `, ${user.name}`}`;
-
 	return (
 		<Page>
 			{form ? (
 				<AuthForm mode={form} goBack={closeForm} />
-			) : isAuthenticated ? (
+			) : user ? (
 				<Stack compact>
-					<Heading text={welcomeMsg} />
+					<Heading text={`Welcome, ${user.name}`} />
 					<Button text="Log out" handler={logout} />
 					<Button text="Connect with PT" handler={() => openForm("connect")} />
 					<Button text="Manage account" handler={() => openForm("update")} />

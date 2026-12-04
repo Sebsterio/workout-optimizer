@@ -1,17 +1,32 @@
-import { connect } from "react-redux";
-
-import { closeAccount, login, register } from "@/state/user/user.operations";
+import { errorMessage, useAlert } from "@/contexts/alert";
+import { useAuth } from "@/contexts/auth";
 
 import Form from "./auth-form";
 
-const mapDispatchToProps = (dispatch) => ({
-	login: (data) => dispatch(login(data)),
-	register: (data) => dispatch(register(data)),
-	update: () => {},
-	connect: () => {},
-	remove: (data) => dispatch(closeAccount(data)),
-});
+// Each action clears the alert, runs, and shows the failure (the server's message when it sent one) as an alert.
+const AuthFormContainer = (props) => {
+	const { signIn, signUp, deleteAccount } = useAuth();
+	const { showAlert, clearAlert } = useAlert();
 
-const AuthFormContainer = (props) => <Form {...props} />;
+	const act = (action) => async (data) => {
+		clearAlert();
+		try {
+			await action(data);
+		} catch (error) {
+			showAlert(errorMessage(error));
+		}
+	};
 
-export default connect(null, mapDispatchToProps)(AuthFormContainer);
+	return (
+		<Form
+			{...props}
+			login={act(signIn)}
+			register={act(signUp)}
+			update={() => {}}
+			connect={() => {}}
+			remove={act(({ password }) => deleteAccount(password))}
+		/>
+	);
+};
+
+export default AuthFormContainer;

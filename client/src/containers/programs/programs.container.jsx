@@ -1,13 +1,10 @@
-import { connect } from "react-redux";
-
-import { clearError } from "@/state/error/error.actions";
+import { useAlert } from "@/contexts/alert";
 
 import ProgramsPage from "./programs.page";
 
-const mapDispatchToProps = (dispatch) => ({
-	clearError: () => dispatch(clearError()),
-});
+const ProgramsPageContainer = () => {
+	const { clearAlert } = useAlert();
+	return <ProgramsPage clearError={clearAlert} />;
+};
 
-const ProgramsPageContainer = (props) => <ProgramsPage {...props} />;
-
-export default connect(null, mapDispatchToProps)(ProgramsPageContainer);
+export default ProgramsPageContainer;

@@ -1,17 +1,24 @@
-import { connect } from "react-redux";
-
-import { updateLogEntry } from "@/state/log/log.operations";
-import { pickDate } from "@/state/modal/modal.actions";
-import { modifyMaxCustomRest } from "@/state/programs/programs.actions";
+import { useReport } from "@/contexts/alert";
+import { useModal } from "@/contexts/modal";
+import { saveLogEntry } from "@/data/log";
 
 import LogEntryMenu from "./log-entry-menu";
 
-const mapDispatchToProps = (dispatch) => ({
-	updateLogEntry: (data) => dispatch(updateLogEntry(data)),
-	modifyMaxCustomRest: (data) => dispatch(modifyMaxCustomRest(data)),
-	pickDate: () => dispatch(pickDate()),
-});
+// `cellData` is { date, dateOffset, field, entry, template? } from the tracker cell (entry: what the cell holds now;
+// template: the entry a "Duplicate" copies from). The menu saves through the data layer, one entry per field and date.
+const LogEntryMenuContainer = ({ cellData, closeModal }) => {
+	const { pickDate } = useModal();
+	const report = useReport();
+	const save = (data) => report(() => saveLogEntry(cellData.date, cellData.field.id, data));
+	return (
+		<LogEntryMenu
+			cellData={cellData}
+			saveEntry={(data) => save(data)}
+			deleteEntry={() => save(null)}
+			closeModal={closeModal}
+			pickDate={pickDate}
+		/>
+	);
+};
 
-const LogEntryMenuContainer = (props) => <LogEntryMenu {...props} />;
-
-export default connect(null, mapDispatchToProps)(LogEntryMenuContainer);
+export default LogEntryMenuContainer;

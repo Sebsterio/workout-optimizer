@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useAuth } from "@/contexts/auth";
+import { useMode } from "@/data/meta";
 
 import Header from "@/components/header";
 import Alert from "@/containers/alert";
@@ -7,14 +8,13 @@ import { AppRoutes, routes } from "@/routes";
 
 import "./app.scss";
 
-const App = ({ isAuthenticated, isIncognito, loadUser }) => {
-	useEffect(loadUser, [loadUser]);
-
-	const userIsDefined = isAuthenticated || isIncognito;
+const App = () => {
+	const { user } = useAuth();
+	const mode = useMode();
 
 	return (
 		<div className="app">
-			{userIsDefined && <Header routes={routes} />}
+			{(user || mode) && <Header routes={routes} />}
 			<Alert />
 			<main>
 				<AppRoutes />

@@ -6,7 +6,7 @@ const getDateInfo = (sourceDate: string | number | Date, offset: number) => {
 	const weekDay = dateArr[0];
 	const monthDay = dateArr[2];
 
-	return { dateStr, weekDay, monthDay };
+	return { dateStr, weekDay, monthDay, date: toLocalDate(date) };
 };
 
 export default getDateInfo;

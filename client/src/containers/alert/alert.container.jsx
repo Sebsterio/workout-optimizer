@@ -1,18 +1,10 @@
-import { connect } from "react-redux";
-
-import { clearError } from "@/state/error/error.actions";
-import { getErrorMessage } from "@/state/error/error.selectors";
+import { useAlert } from "@/contexts/alert";
 
 import Alert from "./alert";
 
-const mapStateToProps = (state) => ({
-	errorMessage: getErrorMessage(state),
-});
+const AlertContainer = () => {
+	const { message, clearAlert } = useAlert();
+	return <Alert errorMessage={message} clearError={clearAlert} />;
+};
 
-const mapDispatchToProps = (dispatch) => ({
-	clearError: () => dispatch(clearError()),
-});
-
-const AlertContainer = (props) => <Alert {...props} />;
-
-export default connect(mapStateToProps, mapDispatchToProps)(AlertContainer);
+export default AlertContainer;

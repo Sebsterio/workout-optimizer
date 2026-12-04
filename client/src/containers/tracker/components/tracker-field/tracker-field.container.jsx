@@ -1,18 +1,10 @@
-import { connect } from "react-redux";
-
-import { openModal } from "@/state/modal/modal.actions";
-import { getCurrentProgram } from "@/state/programs/programs.selectors";
+import { useModal } from "@/contexts/modal";
 
 import TrackerField from "./tracker-field";
 
-const mapStateToProps = (state) => ({
-	program: getCurrentProgram(state),
-});
+const TrackerFieldContainer = (props) => {
+	const { openModal } = useModal();
+	return <TrackerField {...props} openModal={openModal} />;
+};
 
-const mapDispatchToProps = (dispatch) => ({
-	openModal: (data) => dispatch(openModal(data)),
-});
-
-const TrackerFieldContainer = (props) => <TrackerField {...props} />;
-
-export default connect(mapStateToProps, mapDispatchToProps)(TrackerFieldContainer);
+export default TrackerFieldContainer;

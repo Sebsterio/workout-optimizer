@@ -92,16 +92,24 @@ export async function getProgram(
 	return !row?.deleted && row?.data ? { id, ...row.data } : undefined;
 }
 
-/** The program the settings name; the starter when that's unset, missing or deleted. */
+/**
+ * The program the settings name; the starter when that's unset, missing or deleted; and when the starter is gone too
+ * (pulled settings can name a program this device doesn't have), the first saved program by name.
+ */
 export async function getCurrentProgram(
 	database: AppDatabase = db
 ): Promise<SavedProgram | undefined> {
 	return (
 		(await getProgram(await currentIdIn(database), database)) ??
-		(await getProgram(STARTER_PROGRAM_ID, database))
+		(await getProgram(STARTER_PROGRAM_ID, database)) ??
+		(await loadSaved(database)).sort(byName)[0]
 	);
 }
 
 export const usePrograms = () => useLiveQuery(() => listSavedPrograms());
-export const useProgram = (id: string) => useLiveQuery(() => getProgram(id), [id]);
-export const useCurrentProgram = () => useLiveQuery(() => getCurrentProgram());
+/** `undefined` while loading, `null` when there is no such program. */
+export const useProgram = (id: string) =>
+	useLiveQuery(async () => (await getProgram(id)) ?? null, [id]);
+/** `undefined` while loading, `null` when nothing is saved. */
+export const useCurrentProgram = () =>
+	useLiveQuery(async () => (await getCurrentProgram()) ?? null);

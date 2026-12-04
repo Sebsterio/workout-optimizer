@@ -1,5 +1,3 @@
-import shortid from "shortid";
-
 import "./table.scss";
 
 export const TableCell = ({ children, head }) => {
@@ -19,8 +17,8 @@ export const Table = ({
 		<thead>
 			<tr className="table__row">
 				{emptyCornerCell && <TableCell head />}
-				{headCells.map((cell) => (
-					<TableCell head key={shortid.generate()}>
+				{headCells.map((cell, i) => (
+					<TableCell head key={i}>
 						{cell}
 					</TableCell>
 				))}
@@ -28,11 +26,11 @@ export const Table = ({
 		</thead>
 		<tbody>
 			{bodyRows.map(
-				(row) =>
+				(row, i) =>
 					row && (
-						<tr className="table__row" key={shortid.generate()}>
-							{row.map((cell) => (
-								<TableCell key={shortid.generate()}>{cell}</TableCell>
+						<tr className="table__row" key={i}>
+							{row.map((cell, j) => (
+								<TableCell key={j}>{cell}</TableCell>
 							))}
 						</tr>
 					)

@@ -1,7 +1,4 @@
-import { useNavigate } from "react-router";
-
 import { Button, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
-import { PRIVATE_PROGRAMS_PATH } from "@/routes/paths";
 
 import { FieldPreview } from "./components";
 
@@ -11,13 +8,12 @@ const ProgramPreview = ({
 	// state
 	isSaved,
 	isActivated,
-	// dispatch
 	save,
 	activate,
 	closeModal,
+	goToPrograms,
 }) => {
-	const navigate = useNavigate();
-	const { name, description, fields, dateModified } = program;
+	const { name, description, fields, author, publishedAt } = program;
 
 	const handleSave = () => {
 		save();
@@ -26,7 +22,7 @@ const ProgramPreview = ({
 	const handleActivate = () => {
 		activate();
 		closeModal();
-		navigate(PRIVATE_PROGRAMS_PATH, { replace: true });
+		goToPrograms();
 	};
 
 	const menuHeader = <Heading small text={name}></Heading>;
@@ -51,14 +47,14 @@ const ProgramPreview = ({
 		<Menu header={menuHeader} footer={menuFooter} contentLabel="Program details">
 			<Stack>
 				<Text size="small" secondary>
-					Last updated: {new Date(dateModified).toDateString()}
+					By {author}, published {new Date(publishedAt).toDateString()}
 				</Text>
 				<Text>{description}</Text>
 
 				<Separator text="Fields" />
 
-				{fields.map((field, i) => (
-					<FieldPreview field={field} key={i} />
+				{fields.map((field) => (
+					<FieldPreview field={field} key={field.id} />
 				))}
 			</Stack>
 		</Menu>

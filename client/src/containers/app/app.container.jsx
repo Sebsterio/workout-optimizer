@@ -1,23 +1,24 @@
-import { connect } from "react-redux";
-
-import { loadUser } from "@/state/user/user.operations";
-import { getIsAuthenticated, getIsIncognito } from "@/state/user/user.selectors";
+import { useAuth } from "@/contexts/auth";
+import { removeLegacyStorage } from "@/data/local-data";
+import { ensureStarter } from "@/data/programs";
+import { startSync } from "@/sync/sync-service";
+import { useEffect } from "react";
 
 import App from "./app";
 
-//------------------------------------------------------------------------------
+// Startup: drop what the old (Redux) app left in localStorage, make sure there is a program, and start the sync
+// service, which stays idle until the user is signed in.
+const AppContainer = () => {
+	const { isSignedIn, refresh } = useAuth();
 
-const mapStateToProps = (state) => ({
-	isAuthenticated: getIsAuthenticated(state),
-	isIncognito: getIsIncognito(state),
-});
+	useEffect(() => {
+		removeLegacyStorage();
+		ensureStarter();
+	}, []);
 
-const mapDispatchToProps = (dispatch) => ({
-	loadUser: () => dispatch(loadUser()),
-});
+	useEffect(() => startSync({ isSignedIn, onUnauthorized: refresh }), [isSignedIn, refresh]);
 
-const AppContainer = (props) => {
-	return <App {...props} />;
+	return <App />;
 };
 
-export default connect(mapStateToProps, mapDispatchToProps)(AppContainer);
+export default AppContainer;
