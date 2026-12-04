@@ -82,7 +82,7 @@ router.delete("/:id", auth, async (req, res) => {
 		if (!program) throw Error("Program does not exist");
 		if (program.userId !== userId) throw Error("Unauthorized");
 
-		await Program.findOneAndRemove({ id });
+		await Program.findOneAndDelete({ id });
 		res.status(200).send();
 	} catch (e) {
 		res.status(400).json({ msg: e.message });
@@ -96,7 +96,7 @@ router.delete("/:id", auth, async (req, res) => {
 router.delete("/", auth, async (req, res) => {
 	try {
 		const { userId } = req;
-		await Program.remove({ userId });
+		await Program.deleteMany({ userId });
 		res.status(200).send();
 	} catch (e) {
 		res.status(400).json({ msg: e.message });

@@ -46,7 +46,7 @@ router.delete("/", auth, async (req, res) => {
 		const log = await Log.findOne({ userId });
 		if (!log) throw Error("Log does not exist");
 
-		await Log.findOneAndRemove({ userId });
+		await Log.findOneAndDelete({ userId });
 		res.status(200).send();
 	} catch (e) {
 		res.status(400).json({ msg: e.message });

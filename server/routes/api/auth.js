@@ -110,7 +110,7 @@ router.post("/delete", auth, async (req, res) => {
 		const isMatch = await bcrypt.compare(password, user.password);
 		if (!isMatch) throw Error("Invalid credentials");
 
-		await User.findByIdAndRemove(userId);
+		await User.findByIdAndDelete(userId);
 		res.status(200).send();
 	} catch (e) {
 		res.status(400).json({ msg: e.message });

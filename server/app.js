@@ -32,7 +32,8 @@ if (process.env.NODE_ENV === "production") {
 
 // ---------------- Mongo ----------------
 
-// Keep Mongoose 5's query filtering (Mongoose 6 defaults strictQuery to true).
+// Keep Mongoose 5's loose query filtering: filter fields not in the schema are kept, not stripped. ADR 0021 tightens
+// the schemas (strict: "throw") when the data model is rebuilt in step 9.
 mongoose.set("strictQuery", false);
 
 // --------------- Routing ---------------

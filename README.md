@@ -86,7 +86,8 @@ npm run test:e2e:debug   # a visible browser that pauses before every step (Play
 ```
 
 - The API and end-to-end tests run against an in-memory MongoDB (mongodb-memory-server, version pinned in
-  `package.json`). The first run downloads it once to `~/.cache/mongodb-binaries` (about 600 MB on Windows).
+  `package.json`): MongoDB 8.0 as a single-node replica set, which transactions need. The first run downloads it once
+  to `~/.cache/mongodb-binaries` (about 800 MB on Windows).
 - Before the first end-to-end run, install the browser: `npx playwright install --only-shell chromium`.
 - To run the end-to-end tests at your own pace, install the full Chromium once (about 200 MB):
   `npx playwright install chromium`. Like `test:e2e`, both scripts test the production build, so run
