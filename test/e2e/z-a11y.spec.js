@@ -39,6 +39,37 @@ test("Account page, register form", async ({ page }) => {
 	expect(await violatedRules(page, "account-register")).toEqual([COLOR_CONTRAST]);
 });
 
+test("Account page, login form", async ({ page }) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.logIn.click();
+	await expect(page.getByRole("button", { name: "Login", exact: true })).toBeVisible();
+	expect(await violatedRules(page, "account-login")).toEqual([COLOR_CONTRAST]);
+});
+
+test("Account page, signed-in view", async ({ page }) => {
+	const account = new AccountPage(page);
+	const user = await account.signUp("A11y account");
+	await new App(page).goTo("Account");
+	await account.expectWelcome(user.name);
+	expect(await violatedRules(page, "account-signed-in")).toEqual([]);
+});
+
+test("Edit Field modal", async ({ page }) => {
+	const account = new AccountPage(page);
+	const programs = new ProgramsPage(page);
+	const editor = new ProgramEditor(page);
+	await account.goto();
+	await account.useOffline();
+	await new App(page).goTo("Programs");
+	await programs.expectOpen();
+	await programs.duplicate("Standard program");
+	await programs.edit("Standard program (copy)");
+	await editor.expectOpen();
+	await editor.editField("arms");
+	expect(await violatedRules(page, "edit-field")).toEqual([COLOR_CONTRAST]);
+});
+
 test("Tracker page", async ({ page }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);

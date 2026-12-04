@@ -20,7 +20,7 @@ describe("Tracker page", () => {
 		}
 	});
 
-	it("renders today's column (jsdom has no layout, so three day columns)", () => {
+	it("renders exactly one column for today and no logged entries", () => {
 		const store = makeStore();
 		withStandardProgram(store);
 		offline(store);

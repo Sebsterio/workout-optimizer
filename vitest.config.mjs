@@ -48,6 +48,7 @@ export default defineConfig({
 					environment: "jsdom",
 					setupFiles: ["./test/component/setup.js"],
 					css: false,
+					restoreMocks: true,
 				},
 			},
 		],

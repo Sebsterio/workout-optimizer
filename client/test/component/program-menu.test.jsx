@@ -85,6 +85,5 @@ describe("Program editor", () => {
 		expect(token).toBe("tok");
 		const saved = store.getState().programs.saved.find((p) => p.id === "p1");
 		expect(saved.name).toBe("My program v2");
-		vi.restoreAllMocks();
 	});
 });
