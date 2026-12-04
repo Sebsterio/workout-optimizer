@@ -516,7 +516,7 @@ describe("Better Auth's origin check (a real server, NODE_ENV=development)", () 
 
 		const up = await post("/api/auth/sign-up/email", appOrigin, { name: "Ann", ...credentials });
 		expect(up.status).toBe(200);
-		const cookie = up.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+		const cookie = cookieHeader(up);
 
 		for (const path of ["/api/auth/sign-up/email", "/api/auth/sign-in/email"]) {
 			const other = await post(path, "https://evil.example", { name: "Eve", ...credentials, email: "eve@example.test" });
