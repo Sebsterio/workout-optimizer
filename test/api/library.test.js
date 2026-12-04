@@ -1,5 +1,5 @@
 // The public program library (M4 step 9, #95): GET /api/library and POST /api/library, on the `publicPrograms`
-// collection. The old /api/programs/public and /api/program/publish stay until step 11 (programs.test.js, program.test.js).
+// collection. The old /api/programs/public and /api/program/publish were retired in step 11 (#97).
 import { randomUUID } from "node:crypto";
 import * as shared from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
@@ -67,12 +67,10 @@ describe("GET /api/library", () => {
 		expect(shared.endpoints.listLibrary.response.body.safeParse(res.body).success).toBe(true);
 	});
 
-	it("does not list the old public programs, and the old endpoint does not list these", async () => {
-		const user = await registerUser();
-		await authed("post", "/api/program/publish", user.token).send({ name: "Old", fields: "[]" });
-		await publish(user, programData({ name: "New" }));
-		expect((await api().get(LIBRARY)).body.map((p) => p.name)).toEqual(["New"]);
-		expect((await api().get("/api/programs/public")).body.map((p) => p.name)).toEqual(["Old"]);
+	it("the old /api/programs/public endpoint is gone: a JSON 404", async () => {
+		const res = await api().get("/api/programs/public");
+		expect(res.status).toBe(404);
+		expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
 	});
 });
 

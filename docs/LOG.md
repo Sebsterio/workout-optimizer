@@ -604,3 +604,12 @@ when the history of a past change matters.
     - A stuck outbox entry when a pulled change won.
     - Clearing while a sync was running.
   - **Low:** no timeout on sync requests.
+- 2026-12-04, step 11 (#97):
+  - Removed the old endpoints, models and M2 tests. Their expected-fail tests (#34, #35, #40, #41, #65) are retired,
+    not flipped, because the code they pinned is gone: #35 is superseded by per-user ids, #41 by `strict: "throw"`,
+    #65 by the unique indexes (tested in `sync.test.js`), #34 by no `$regex` code and the ESLint rule, #40 by the old
+    sync code. The `51091` (invalid `$regex`) branch of the error handler went with them.
+  - A wrong method on an allowed Better Auth path (`GET /api/auth/sign-in/email`) wrote a rate-limit row; `app.ts`
+    now answers it with the JSON 404 before Better Auth (`AUTH_METHODS` in `server/auth.ts`).
+  - `client/test/unit/call.test.js` used the removed endpoints; it declares a path-parameter endpoint of its own now.
+  - The smoke script was run against a server on :5077 with an in-memory replica set and passed.

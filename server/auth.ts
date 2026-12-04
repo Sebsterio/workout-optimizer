@@ -15,11 +15,8 @@ import type { Logger } from "pino";
 import { z } from "zod";
 
 import { HttpError } from "./middleware/errors.ts";
-import Log from "./models/log.ts";
 import LogEntryRecord from "./models/log-entry-record.ts";
-import Program from "./models/program.ts";
 import ProgramRecord from "./models/program-record.ts";
-import ProgramsList from "./models/programs-list.ts";
 import PublicProgram from "./models/public-program.ts";
 import SettingsRecord from "./models/settings-record.ts";
 import SyncCounter from "./models/sync-counter.ts";
@@ -36,6 +33,15 @@ export const CLIENT_IP_HEADER = "x-workout-optimizer-client-ip";
  * rate-limit row keyed by IP and path, so unknown paths (and endpoints we don't use) go to the JSON 404 instead.
  */
 export const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/sign-out", "/get-session", "/delete-user"] as const;
+
+/** The one method the app uses on each of them. Any other method is answered with the JSON 404 before Better Auth sees it. */
+export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
+	"/sign-up/email": "POST",
+	"/sign-in/email": "POST",
+	"/sign-out": "POST",
+	"/get-session": "GET",
+	"/delete-user": "POST",
+};
 
 /**
  * A display name: shown to everyone as a published program's author. Better Auth stores the name as sent, so the
@@ -62,9 +68,6 @@ export interface AuthOptions {
  */
 export async function deleteUserData(userId: string): Promise<void> {
 	await mongoose.connection.transaction(async (session) => {
-		await Log.deleteMany({ userId }, { session });
-		await Program.deleteMany({ userId }, { session });
-		await ProgramsList.deleteMany({ userId }, { session });
 		// Step 9's collections key the user by ObjectId; published copies by authorId (#122: deleted with the account).
 		const id = new mongoose.Types.ObjectId(userId);
 		for (const Model of [ProgramRecord, LogEntryRecord, SettingsRecord, SyncCounter]) {

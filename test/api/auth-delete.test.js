@@ -9,13 +9,16 @@ import { createApp } from "../../server/app.ts";
 import { deleteUserData } from "../../server/auth.ts";
 import { createLogger } from "../../server/logger.ts";
 import PublicProgram from "../../server/models/public-program.ts";
-import { Log, ORIGIN, Program, ProgramsList, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import SyncCounter from "../../server/models/sync-counter.ts";
+import { ORIGIN, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 import { LIBRARY, createDevice, day, logChange, programChange, programData, settingsChange } from "./sync-helpers.js";
 
 useDatabase();
 
 const DELETE = "/api/auth/delete-user";
 const collection = (name) => mongoose.connection.db.collection(name);
+const FULL = { user: 1, sessions: 2, accounts: 1, programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 };
+const GONE = { user: 0, sessions: 0, accounts: 0, programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 };
 const oid = (id) => new mongoose.Types.ObjectId(id);
 
 /** A logger writing JSON lines into memory. */
@@ -30,11 +33,9 @@ function capturedLogger(level = "info") {
 	return { logger: createLogger({ level, stream }), lines: () => chunks.join("").split("\n").filter(Boolean).map((l) => JSON.parse(l)) };
 }
 
-/** A log, a program and a programs list for the user, and a second sign-in (so there are two sessions). */
+/** Everything the user can have (sync records of each type, a counter, a published copy) and a second sign-in (so there are two sessions). Returns the second session's cookie. */
 async function seed(user) {
-	await Log.create({ userId: user.id, entries: [] });
-	await Program.create({ userId: user.id, id: "p1", name: "P", fields: "[]" });
-	await ProgramsList.create({ userId: user.id, saved: ["p1"] });
+	await seedSync(user);
 	const second = await api().post("/api/auth/sign-in/email").set("X-Forwarded-For", uniqueIp()).send({ email: user.email, password: user.password });
 	return cookieHeader(second);
 }
@@ -71,9 +72,7 @@ async function holdings(user) {
 		user: await collection("user").countDocuments({ _id: userId }),
 		sessions: await collection("session").countDocuments({ userId }),
 		accounts: await collection("account").countDocuments({ userId }),
-		logs: await Log.countDocuments({ userId: user.id }),
-		programs: await Program.countDocuments({ userId: user.id }),
-		lists: await ProgramsList.countDocuments({ userId: user.id }),
+		...(await syncHoldings(user)),
 	};
 }
 
@@ -115,7 +114,7 @@ describe("POST /api/auth/delete-user", () => {
 		const none = await authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({});
 		expect(none.body).toEqual({ message: "Password is required to delete the account" });
 		expect(await holdings(user)).toEqual(before);
-		expect(before).toEqual({ user: 1, sessions: 2, accounts: 1, logs: 1, programs: 1, lists: 1 });
+		expect(before).toEqual(FULL);
 	});
 
 	it("400 INVALID_PASSWORD for a wrong password; nothing is deleted and the session stays", async () => {
@@ -129,7 +128,7 @@ describe("POST /api/auth/delete-user", () => {
 		expect((await api().get("/api/auth/get-session").set("Cookie", user.token)).body.user.id).toBe(user.id);
 	});
 
-	it("200 { success: true }; the user, sessions, accounts, log, programs and programs list are gone", async () => {
+	it("200 { success: true }; the user, sessions, accounts, sync records, revision counter and published copies are gone", async () => {
 		const user = await registerUser();
 		const second = await seed(user);
 		const res = await authed("post", DELETE, user.token).send({ password: user.password });
@@ -137,11 +136,11 @@ describe("POST /api/auth/delete-user", () => {
 		expect(res.body).toEqual({ success: true, message: "User deleted" });
 		expect(res.headers["set-cookie"].join("\n")).toMatch(/better-auth\.session_token=; Max-Age=0/);
 
-		expect(await holdings(user)).toEqual({ user: 0, sessions: 0, accounts: 0, logs: 0, programs: 0, lists: 0 });
+		expect(await holdings(user)).toEqual(GONE);
 		// Neither cookie works any more, and the account can't sign in.
 		for (const cookie of [user.token, second]) {
 			expect((await api().get("/api/auth/get-session").set("Cookie", cookie)).body).toBeNull();
-			expect((await authed("post", "/api/log/sync", cookie).send({})).status).toBe(401);
+			expect((await authed("post", "/api/sync", cookie).send({})).status).toBe(401);
 		}
 		const again = await api().post("/api/auth/sign-in/email").set("X-Forwarded-For", uniqueIp()).send({ email: user.email, password: user.password });
 		expect(again.status).toBe(401);
@@ -149,46 +148,34 @@ describe("POST /api/auth/delete-user", () => {
 		await registerUser({ email: user.email });
 	});
 
-	it("leaves other users' data, and published programs (public, no userId), alone", async () => {
+	it("leaves other users' data alone", async () => {
 		const user = await registerUser({ name: "Ann" });
 		const other = await registerUser();
 		await seed(user);
 		await seed(other);
-		await authed("post", "/api/program/publish", user.token).send({ name: "Open", fields: "[]" });
-		const published = await Program.findOne({ name: "Open" }).lean();
-		expect(published).toMatchObject({ isPublic: true, author: "Ann" });
-		expect(published.userId).toBeUndefined();
 
 		const res = await authed("post", DELETE, user.token).send({ password: user.password });
 		expect(res.status).toBe(200);
 
-		expect(await holdings(other)).toEqual({ user: 1, sessions: 2, accounts: 1, logs: 1, programs: 1, lists: 1 });
-		expect(await Program.countDocuments({ name: "Open", isPublic: true })).toBe(1);
-		expect((await api().get("/api/programs/public")).body).toHaveLength(1);
+		expect(await holdings(other)).toEqual(FULL);
+		expect((await api().get(LIBRARY)).body).toHaveLength(1);
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/39
 	it("#39: no document in any collection mentions the user's id or email afterwards", async () => {
 		const user = await registerUser({ name: "Ann" });
 		await seed(user);
-		await seedSync(user);
-		await authed("post", "/api/program/publish", user.token).send({ name: "Open", fields: "[]" });
 		// A bystander, so the scan can't pass just because the database is empty.
 		const bystander = await registerUser();
 		await seed(bystander);
-		await seedSync(bystander);
 
-		// The scan finds the user where it should before the deletion, in every collection that holds user data: the old
-		// ones (legacyPrograms is the old program model's collection since step 9) and the new sync records, their
-		// revision counter and the published copy.
+		// The scan finds the user where it should before the deletion, in every collection that holds user data: the sync
+		// records, their revision counter and the published copy.
 		const before = await leftovers(user);
 		expect(Object.keys(before).sort()).toEqual([
 			"account",
-			"legacyPrograms",
 			"logEntries",
-			"logs",
 			"programs",
-			"programs-lists",
 			"publicPrograms",
 			"session",
 			"settings",
@@ -207,9 +194,6 @@ describe("POST /api/auth/delete-user", () => {
 				"account",
 				"verification",
 				"rateLimit",
-				"logs",
-				"legacyPrograms",
-				"programs-lists",
 				"programs",
 				"logEntries",
 				"settings",
@@ -223,9 +207,6 @@ describe("POST /api/auth/delete-user", () => {
 			user: 1,
 			session: 2,
 			account: 1,
-			logs: 1,
-			legacyPrograms: 1,
-			"programs-lists": 1,
 			programs: 1,
 			logEntries: 1,
 			settings: 1,
@@ -256,15 +237,15 @@ describe("POST /api/auth/delete-user", () => {
 		expect(library.map((p) => p.author)).toEqual(["Bob"]);
 	});
 
-	it("is one transaction: when the last collection fails, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
+	it("is one transaction: when a collection fails partway, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
 		const user = await registerUser();
 		await seed(user);
 		const before = await holdings(user);
 		const cap = capturedLogger();
 		const app = createApp({ logger: cap.logger });
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-		// The programs list is cleared last: its failure must roll back the log and the programs already deleted.
-		const spy = vi.spyOn(ProgramsList, "deleteMany").mockRejectedValue(new Error("boom: secret internals"));
+		// The revision counter is cleared after the sync records: its failure must roll back what was already deleted.
+		const spy = vi.spyOn(SyncCounter, "deleteMany").mockRejectedValue(new Error("boom: secret internals"));
 		try {
 			const res = await request(app).post(DELETE).set("Origin", ORIGIN).set("Cookie", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
 			expect(spy).toHaveBeenCalled();
@@ -290,9 +271,8 @@ describe("POST /api/auth/delete-user", () => {
 	it("is one transaction with the sync data too: when the published copies fail to delete, every collection keeps its documents", async () => {
 		const user = await registerUser();
 		await seed(user);
-		await seedSync(user);
-		const before = { old: await holdings(user), sync: await syncHoldings(user) };
-		expect(before.sync).toEqual({ programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 });
+		const before = await holdings(user);
+		expect(before).toEqual(FULL);
 		const spy = vi.spyOn(PublicProgram, "deleteMany").mockRejectedValue(new Error("boom"));
 		try {
 			const res = await api().post(DELETE).set("Cookie", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
@@ -301,7 +281,7 @@ describe("POST /api/auth/delete-user", () => {
 		} finally {
 			spy.mockRestore();
 		}
-		expect({ old: await holdings(user), sync: await syncHoldings(user) }).toEqual(before);
+		expect(await holdings(user)).toEqual(before);
 	});
 });
 
@@ -334,32 +314,8 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 	});
 
 	// The race, staged deterministically: the first deleteUserData transaction (beforeDelete) commits, and then, before
-	// Better Auth deletes the user, "another session" writes a program for the user. Only the second run, in afterDelete,
-	// can remove it.
-	it("removes a row another session wrote after the first deletion", async () => {
-		const user = await registerUser();
-		await seed(user);
-		const original = mongoose.connection.transaction.bind(mongoose.connection);
-		let calls = 0;
-		const spy = vi.spyOn(mongoose.connection, "transaction").mockImplementation(async (fn, options) => {
-			calls += 1;
-			const result = await original(fn, options);
-			if (calls === 1) await Program.create({ userId: user.id, id: "raced", name: "Raced", fields: "[]" });
-			return result;
-		});
-		try {
-			const res = await authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
-			expect(res.status).toBe(200);
-			// Both hooks ran our deletion: before and after Better Auth's.
-			expect(calls).toBe(2);
-		} finally {
-			spy.mockRestore();
-		}
-		expect(await Program.countDocuments({ userId: user.id })).toBe(0);
-		expect(await holdings(user)).toEqual({ user: 0, sessions: 0, accounts: 0, logs: 0, programs: 0, lists: 0 });
-		expect(await leftovers(user)).toEqual({});
-	});
-
+	// Better Auth deletes the user, "another session" writes records for the user. Only the second run, in afterDelete,
+	// can remove them.
 	it("removes a sync record another session wrote after the first deletion", async () => {
 		const user = await registerUser();
 		const original = mongoose.connection.transaction.bind(mongoose.connection);
@@ -394,11 +350,11 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 		await seed(user);
 		await seed(other);
 		await deleteUserData(user.id);
-		expect((await holdings(user)).programs + (await holdings(user)).logs + (await holdings(user)).lists).toBe(0);
+		expect(await syncHoldings(user)).toEqual({ programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 });
 		await expect(deleteUserData(user.id)).resolves.toBeUndefined();
 		await expect(deleteUserData(oid(String(new mongoose.Types.ObjectId())).toString())).resolves.toBeUndefined();
 		// Our collections only: the account itself is Better Auth's to delete.
-		expect(await holdings(user)).toMatchObject({ user: 1, accounts: 1, logs: 0, programs: 0, lists: 0 });
-		expect(await holdings(other)).toEqual({ user: 1, sessions: 2, accounts: 1, logs: 1, programs: 1, lists: 1 });
+		expect(await holdings(user)).toMatchObject({ user: 1, accounts: 1, programs: 0, logEntries: 0 });
+		expect(await holdings(other)).toEqual(FULL);
 	});
 });

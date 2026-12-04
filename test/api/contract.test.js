@@ -9,7 +9,8 @@ import { z } from "zod";
 import { errorHandler } from "../../server/middleware/errors.ts";
 import { AUTH_PATHS } from "../../server/auth.ts";
 import { createRoute } from "../../server/route.ts";
-import { ORIGIN, Program, api, authed, listRoutes, registerUser, useDatabase } from "./helpers.js";
+import { ORIGIN, api, authed, listRoutes, mongoose, registerUser, useDatabase } from "./helpers.js";
+import { LIBRARY, SYNC, programData } from "./sync-helpers.js";
 
 useDatabase();
 
@@ -22,20 +23,20 @@ const FORBIDDEN = { error: { code: "forbidden", message: "Cross-origin request r
 
 describe("Origin check (CSRF)", () => {
 	it("refuses an unsafe request without Origin: 403 forbidden", async () => {
-		const res = await api().post("/api/log/create").unset("Origin").send({ entries: [] });
+		const res = await api().post(SYNC).unset("Origin").send({ cursor: 0, changes: [] });
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
 
 	it("refuses an unsafe request from another origin", async () => {
-		const res = await api().post("/api/log/create").set("Origin", "https://evil.example").send({ entries: [] });
+		const res = await api().post(SYNC).set("Origin", "https://evil.example").send({ cursor: 0, changes: [] });
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
 
-	it("refuses DELETE without Origin too", async () => {
+	it("refuses publishing to the library without Origin too", async () => {
 		const user = await registerUser();
-		const res = await authed("delete", "/api/log", user.token).unset("Origin");
+		const res = await authed("post", LIBRARY, user.token).unset("Origin").send(programData());
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
@@ -46,7 +47,7 @@ describe("Origin check (CSRF)", () => {
 	});
 
 	it("runs before the session check: no session and a bad origin is 403, not 401", async () => {
-		const res = await api().post("/api/log/sync").set("Origin", "https://evil.example").send({});
+		const res = await api().post(SYNC).set("Origin", "https://evil.example").send({});
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
@@ -55,118 +56,68 @@ describe("Origin check (CSRF)", () => {
 describe("validation", () => {
 	it("names the failing path and never the value that was sent", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token).send({ dateModified: 5, entries: [{ dateStr: "d", content: "secret-content-value" }] });
+		const res = await authed("post", SYNC, user.token).send({ cursor: "secret-cursor-value", changes: [] });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: dateModified", fields: ["dateModified"] } });
-		expect(JSON.stringify(res.body)).not.toContain("secret-content-value");
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: cursor", fields: ["cursor"] } });
+		expect(JSON.stringify(res.body)).not.toContain("secret-cursor-value");
 	});
 
-	it("does not echo a sent value that is invalid", async () => {
+	it("names a nested path, e.g. changes.0.type", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token).send({ dateModified: "not-a-date-SENTINEL", entries: [] });
+		const res = await authed("post", SYNC, user.token).send({ cursor: 0, changes: [{ id: "x" }] });
 		expect(res.status).toBe(400);
-		expect(res.body.error.fields).toEqual(["dateModified"]);
-		expect(JSON.stringify(res.body)).not.toContain("SENTINEL");
-	});
-
-	it("names a nested path, e.g. entries.0.dateStr", async () => {
-		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token).send({ entries: [{ content: "c" }] });
-		expect(res.status).toBe(400);
-		expect(res.body).toEqual({
-			error: { code: "bad_request", message: "Invalid fields: entries.0.dateStr", fields: ["entries.0.dateStr"] },
-		});
+		expect(res.body.error.fields).toContain("changes.0.type");
 	});
 
 	it("names at most 20 fields", async () => {
 		const user = await registerUser();
-		const entries = Array.from({ length: 30 }, () => ({ content: "c" }));
-		const res = await authed("post", "/api/log/create", user.token).send({ entries });
+		const changes = Array.from({ length: 30 }, () => ({ extra: 1 }));
+		const res = await authed("post", SYNC, user.token).send({ cursor: 0, changes });
 		expect(res.status).toBe(400);
 		expect(res.body.error.fields).toHaveLength(20);
 		expect(res.body.error.fields).toEqual([...res.body.error.fields].sort());
 	});
 
-	it("runs before the handler: nothing is stored for an invalid body", async () => {
+	it("runs before the handler: nothing is published for an invalid body", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/program/create", user.token).send({ id: "p1", name: "x" });
+		const res = await authed("post", LIBRARY, user.token).send({ name: "x" });
 		expect(res.status).toBe(400);
-		expect(await Program.countDocuments()).toBe(0);
-	});
-
-	it("names a failing param as params.id", async () => {
-		const user = await registerUser();
-		for (const id of ["a.b", "a$b"]) {
-			const res = await authed("delete", `/api/programs/${id}`, user.token);
-			expect(res.status).toBe(400);
-			expect(res.body).toEqual({
-				error: { code: "bad_request", message: "Invalid fields: params.id", fields: ["params.id"] },
-			});
-		}
+		expect(await mongoose.connection.db.collection("publicPrograms").countDocuments()).toBe(0);
 	});
 
 	it("names a non-object body as body", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token).set("Content-Type", "application/json").send("[1]");
+		const res = await authed("post", SYNC, user.token).set("Content-Type", "application/json").send("[1]");
 		expect(res.status).toBe(400);
 		expect(res.body.error.fields).toEqual(["body"]);
 	});
 });
 
-describe("unknown keys", () => {
-	it("are stripped: program create stores none of them, and userId is the session's", async () => {
-		const user = await registerUser();
-		const other = await registerUser();
-		const res = await authed("post", "/api/program/create", user.token).send({
-			id: "p1",
-			name: "Push",
-			fields: "[]",
-			isAdmin: true,
-			isPublic: true,
-			userId: other.id,
-		});
-		expect(res.status).toBe(201);
-		const raw = await Program.findOne({ id: "p1" }).lean();
-		expect(raw.userId).toBe(user.id);
-		expect(raw.isAdmin).toBeUndefined();
-		expect(raw.isPublic).toBeUndefined();
-	});
-});
-
 describe("an endpoint without a body schema", () => {
 	it("rejects a non-empty body: 400 fields [body]", async () => {
-		const user = await registerUser();
-		const res = await authed("delete", "/api/log", user.token).send({ x: 1 });
+		const res = await api().get("/api/library").send({ x: 1 });
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: body", fields: ["body"] } });
 	});
 
 	it("accepts {} or no body", async () => {
-		const user = await registerUser();
-		// The handler answers 400 "Log does not exist" without a log, so create one before each delete.
-		await authed("post", "/api/log/create", user.token).send({ entries: [] });
-		expect((await authed("delete", "/api/log", user.token).send({})).status).toBe(200);
-		await authed("post", "/api/log/create", user.token).send({ entries: [] });
-		expect((await authed("delete", "/api/log", user.token)).status).toBe(200);
+		expect((await api().get("/api/library").send({})).status).toBe(200);
+		expect((await api().get("/api/library")).status).toBe(200);
 	});
 });
 
 describe('auth: "none"', () => {
 	it("ignores a session cookie and the old token header: a bad one does not matter", async () => {
-		const pub = await api()
-			.get("/api/programs/public")
-			.set("Cookie", "better-auth.session_token=forged.value")
-			.set("x-auth-token", "not-a-jwt");
+		const pub = await api().get(LIBRARY).set("Cookie", "better-auth.session_token=forged.value").set("x-auth-token", "not-a-jwt");
 		expect(pub.status).toBe(200);
 		expect(pub.body).toEqual([]);
 	});
 
 	it("ignores a valid session too: the answer is the same with and without it", async () => {
 		const user = await registerUser();
-		await Program.create({ id: "pub-1", name: "Open", fields: "[]", isPublic: true, author: "Guest" });
-		await Program.create({ userId: user.id, id: "mine", name: "Mine", fields: "[]" });
-		const anonymous = await api().get("/api/programs/public");
-		const signedIn = await authed("get", "/api/programs/public", user.token);
+		expect((await authed("post", LIBRARY, user.token).send(programData({ name: "Open" }))).status).toBe(201);
+		const anonymous = await api().get(LIBRARY);
+		const signedIn = await authed("get", LIBRARY, user.token);
 		expect(signedIn.status).toBe(200);
 		expect(signedIn.body).toEqual(anonymous.body);
 		expect(signedIn.body).toHaveLength(1);

@@ -7,7 +7,6 @@ import * as shared from "@workout-optimizer/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import LogEntryRecord from "../../server/models/log-entry-record.ts";
-import Program from "../../server/models/program.ts";
 import ProgramRecord from "../../server/models/program-record.ts";
 import PublicProgram from "../../server/models/public-program.ts";
 import SettingsRecord from "../../server/models/settings-record.ts";
@@ -838,7 +837,8 @@ describe("POST /api/sync: body limit", () => {
 
 	it("the larger limit is for this path only: 150 kB to another endpoint is still 413", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token).send({ entries: [{ dateStr: "d", content: "c".repeat(150_000) }] });
+		// Sign-in keeps the default limit.
+		const res = await authed("post", "/api/auth/sign-in/email", user.token).send({ email: user.email, password: "c".repeat(150_000) });
 		expect(res.status).toBe(413);
 		expect(res.body.error.code).toBe("payload_too_large");
 	});
@@ -905,11 +905,10 @@ describe("data model", () => {
 	});
 	const byKey = (indexes, key) => indexes.find((i) => JSON.stringify(i.key) === JSON.stringify(key));
 
-	it("uses the collections programs, logEntries, settings, syncCounters and publicPrograms; the old program model moved to legacyPrograms", () => {
+	it("uses the collections programs, logEntries, settings, syncCounters and publicPrograms", () => {
 		for (const [, Model, name] of records) expect(Model.collection.name).toBe(name);
 		expect(SyncCounter.collection.name).toBe("syncCounters");
 		expect(PublicProgram.collection.name).toBe("publicPrograms");
-		expect(Program.collection.name).toBe("legacyPrograms");
 	});
 
 	describe.each(records)("%s", (_name, Model) => {
