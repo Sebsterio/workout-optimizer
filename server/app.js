@@ -92,8 +92,11 @@ export function createApp({
 	if (process.env.NODE_ENV === "production") {
 		const dist = path.join(import.meta.dirname, "..", "client", "dist");
 		app.use(express.static(dist));
-		app.get("/{*splat}", (_req, res) => {
-			res.sendFile(path.join(dist, "index.html"));
+		app.get("/{*splat}", (_req, res, next) => {
+			// A missing build is a server fault (500, logged at error level), not the 404 sendFile's ENOENT would give.
+			res.sendFile(path.join(dist, "index.html"), (err) => {
+				if (err) next(new Error(`Cannot serve the client build: ${err.message}`));
+			});
 		});
 	}
 
