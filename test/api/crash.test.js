@@ -27,7 +27,8 @@ afterEach(() => {
 /** Starts `node server/server.js` against its own database and resolves once it has listened and connected. */
 async function startServer() {
 	const port = await freePort();
-	const mongoUri = inject("mongoUri").replace(/\/?$/, "/crash-test");
+	// The URI carries the replica set name as a query (mongodb://host:port/?replicaSet=...); put the database in the path.
+	const mongoUri = inject("mongoUri").replace(/\/?(\?|$)/, "/crash-test$1");
 	let output = "";
 	child = spawn(process.execPath, ["server/server.js"], {
 		cwd: root,
