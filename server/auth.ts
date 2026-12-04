@@ -16,8 +16,13 @@ import { z } from "zod";
 
 import { HttpError } from "./middleware/errors.ts";
 import Log from "./models/log.ts";
+import LogEntryRecord from "./models/log-entry-record.ts";
 import Program from "./models/program.ts";
+import ProgramRecord from "./models/program-record.ts";
 import ProgramsList from "./models/programs-list.ts";
+import PublicProgram from "./models/public-program.ts";
+import SettingsRecord from "./models/settings-record.ts";
+import SyncCounter from "./models/sync-counter.ts";
 
 /**
  * The request header Better Auth reads the client IP from (rate limits, session tracking). app.ts writes it from
@@ -60,6 +65,12 @@ export async function deleteUserData(userId: string): Promise<void> {
 		await Log.deleteMany({ userId }, { session });
 		await Program.deleteMany({ userId }, { session });
 		await ProgramsList.deleteMany({ userId }, { session });
+		// Step 9's collections key the user by ObjectId; published copies by authorId (#122: deleted with the account).
+		const id = new mongoose.Types.ObjectId(userId);
+		for (const Model of [ProgramRecord, LogEntryRecord, SettingsRecord, SyncCounter]) {
+			await Model.deleteMany({ userId: id }, { session });
+		}
+		await PublicProgram.deleteMany({ authorId: id }, { session });
 	});
 }
 

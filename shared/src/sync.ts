@@ -61,6 +61,15 @@ export const ProgramData = z.strictObject({
 	fields: z.array(Field).max(30),
 });
 
+/** A published copy of a program: its own id, the author's display name and the publication time. */
+export const PublicProgram = z.strictObject({
+	...ProgramData.shape,
+	id: Uuid,
+	author: z.string(),
+	publishedAt: z.iso.datetime(),
+});
+export type PublicProgram = z.infer<typeof PublicProgram>;
+
 /** A log entry's date: the user's local calendar date. */
 export const LocalDate = z.iso.date(); // YYYY-MM-DD
 

@@ -12,7 +12,8 @@
 
 import { z } from "zod";
 
-import { endpoint } from "./contract.ts";
+import { endpoint, Uuid } from "./contract.ts";
+import { ProgramData, PublicProgram } from "./sync.ts";
 
 // ------------------------------------------------------------------------------------------------------------------
 // Today's value shapes
@@ -197,4 +198,24 @@ export const deleteProgramsList = endpoint({
 	auth: "required",
 	request: {},
 	response: { status: 200, body: null },
+});
+
+// Public library (step 9; replaces /api/programs/public and /api/program/publish when step 11 retires them) ------------
+
+/** The 20 newest, newest first. */
+export const listLibrary = endpoint({
+	method: "GET",
+	path: "/api/library",
+	auth: "none",
+	request: {},
+	response: { status: 200, body: z.array(PublicProgram) },
+});
+
+/** The published copy gets a new id (field ids are kept); the author is the session user's name. */
+export const publishToLibrary = endpoint({
+	method: "POST",
+	path: "/api/library",
+	auth: "required",
+	request: { body: ProgramData },
+	response: { status: 201, body: z.strictObject({ id: Uuid }) },
 });
