@@ -1,4 +1,4 @@
-import shortid from "shortid";
+import { useId } from "react";
 
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 
@@ -14,6 +14,10 @@ import "./input.scss";
 
 export const Input = (props) => {
 	const { type, label, handler, options, data } = props;
+
+	// A labelled input gets a stable unique id (or the one passed in) that its label's htmlFor points at
+	const generatedId = useId();
+	const id = props.id ?? (label ? generatedId : undefined);
 
 	// Container classNames
 	const classes = getClassNamesFromProps("input", props, [
@@ -33,13 +37,13 @@ export const Input = (props) => {
 			"max",
 			"placeholder",
 			"disabled",
-			["id", !!label, shortid.generate],
 			["checked", type === "checkbox"],
 			["type", type !== "textarea"],
 			["cols", type === "textarea", String],
 			["rows", type === "textarea", String],
 		]),
 	};
+	if (id !== undefined) attributes.id = id;
 	if (data) attributes[`data-${data[0]}`] = data[1];
 
 	// Render
