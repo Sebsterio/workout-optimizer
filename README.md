@@ -84,13 +84,13 @@ npm run typecheck   # TypeScript (tsc --noEmit) in every workspace
 ```
 
 ## Testing
-The tests pin today's behaviour, known bugs included, so later migrations can be checked against it (M2). None of them
-needs `.env` or the dev database.
+The tests were written in M2 to pin the old behaviour through the migration, and M4 moved them to the new API and
+data layer. None of them needs `.env` or the dev database.
 
 ```powershell
-npm test                 # Vitest: API (test/api), client unit (client/test/unit) and component tests (client/test/component)
+npm test                 # Vitest: API (test/api), shared (shared/test), client unit and data layer (client/test/unit) and component tests (client/test/component)
 npm run test:api         # API tests only
-npm run client-test      # client unit tests only
+npm run client-test      # client unit and data-layer tests (fake-indexeddb)
 npm run client-build     # then the end-to-end tests:
 npm run test:e2e         # Playwright, Chromium, against the production build on :5055
 npm run test:e2e:ui      # the same tests in Playwright's UI mode, to run and inspect them yourself

@@ -38,8 +38,6 @@ export interface Endpoint {
 	response: {
 		status: 200 | 201 | 204;
 		body: Schema | null;
-		/** The endpoint may also answer 204 with no body (today's three old sync endpoints, when nothing changed). */
-		orNoContent?: true;
 	};
 }
 
@@ -55,9 +53,7 @@ export type ParamsOf<E extends Endpoint> = Infer<E["request"]["params"]>;
 export type QueryOf<E extends Endpoint> = Infer<E["request"]["query"]>;
 export type BodyOf<E extends Endpoint> = Infer<E["request"]["body"]>;
 type SuccessBody<E extends Endpoint> = E["response"]["body"] extends z.ZodType ? z.infer<E["response"]["body"]> : undefined;
-export type ResponseOf<E extends Endpoint> = E["response"]["orNoContent"] extends true
-	? SuccessBody<E> | undefined
-	: SuccessBody<E>;
+export type ResponseOf<E extends Endpoint> = SuccessBody<E>;
 
 // ------------------------------------------------------------------------------------------------------------------
 // Errors: one shape for every endpoint (step 6 built it; this adds `fields` for validation failures)
@@ -95,9 +91,3 @@ export type ErrorBody = z.infer<typeof ErrorBody>;
 /** Client-generated record ids (ADR 0021): UUIDs, except the fixed ids `standard` and `settings`. */
 export const Uuid = z.uuid();
 
-/**
- * A user id as the server sees it: Better Auth's id, a 24-hex-digit MongoDB ObjectId string. It never travels in a
- * request: route() takes it from the session.
- */
-export const UserId = z.string().regex(/^[0-9a-f]{24}$/);
-export type UserId = z.infer<typeof UserId>;

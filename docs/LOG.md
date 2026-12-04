@@ -626,3 +626,13 @@ when the history of a past change matters.
   - `test/api/crash.test.js` failed once in a full run: it joined every Set-Cookie of the sign-up answer, the #126
     pattern (a retried sign-up transaction sets the session cookie twice). It and `auth.test.js` now use the shared
     browser-style `cookieHeader` (`test/api/cookies.js`), which takes supertest and fetch responses.
+- 2026-12-04, the final M4 review (reviewer, Opus, xhigh, on `main...m4`):
+  - **High, fixed:** a sign-in with a body before MongoDB had connected ended the process. `getAuth()` threw its 503
+    inside the body parser's callback, outside Express's try, so the error was uncaught. It now goes to `next()`.
+    `crash.test.js` starts the real server against an unreachable MongoDB; the test failed before the fix (the
+    process exited) and passes after it.
+  - Removed dead code left by step 11: the contract's `orNoContent` (the old sync endpoints' 204) and `UserId`, and
+    the unused `@types/supertest`.
+  - Filed for later: per-user quotas on sync and publishing (before the public deploy), the clamped-stamp echo on
+    a fast device, the lint rules CRA's preset had, and type-checking the TypeScript test files.
+  - `node scripts/smoke.mjs` passed against `npm run dev` (dev database, through :5000 and the :3000 proxy).

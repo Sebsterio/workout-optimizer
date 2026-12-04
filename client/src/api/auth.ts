@@ -1,5 +1,5 @@
-// The client's door to Better Auth (ADR 0024): the vanilla client (no React hooks; the app uses Redux thunks), wrapped
-// so a failure throws the same ApiError that call() throws, and the error reducer and alerts keep working. The session
+// The client's door to Better Auth (ADR 0024): the vanilla client (no React hooks; the auth context calls it), wrapped
+// so a failure throws the same ApiError that call() throws, and the alerts keep working. The session
 // lives in an httpOnly cookie; nothing here (or anywhere in the client) holds a token.
 import { ApiError } from "@/api/call";
 import type { ErrorCode } from "@workout-optimizer/shared";

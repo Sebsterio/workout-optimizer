@@ -84,8 +84,8 @@ Drafted in M4 step 7, before any handler is converted ([0028](0028-m4-integratio
     way to read one from the request.
   - `request` holds optional Zod schemas for `params`, `query` and `body`. With no `body` schema, a non-empty body
     is a 400.
-  - `response` holds the success status and body schema only. `body: null` means an empty body. `orNoContent`
-    marks the three old sync endpoints, which may also answer 204.
+  - `response` holds the success status and body schema only. `body: null` means an empty body. (An
+    `orNoContent` flag marked the three old sync endpoints, which could also answer 204; it went with them in M4.)
   - Errors aren't declared per endpoint: every error is `ErrorBody`.
 - **Errors:** `{ error: { code, message, fields? } }`. `code` is one of a closed list (`ErrorCode`). `fields` comes
   only with a validation failure and lists the failing paths, dot-joined (`fields.2.name`), at most 20, never the
