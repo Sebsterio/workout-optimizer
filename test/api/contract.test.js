@@ -8,21 +8,26 @@ import { z } from "zod";
 
 import { errorHandler } from "../../server/middleware/errors.ts";
 import { createRoute } from "../../server/route.ts";
-import { ORIGIN, Program, User, api, authed, listRoutes, registerUser, useDatabase } from "./helpers.js";
+import { ORIGIN, Program, api, authed, listRoutes, registerUser, useDatabase } from "./helpers.js";
 
 useDatabase();
+
+// The endpoints here are mounted on small apps that have no private route, so Better Auth is never asked for a session.
+const NO_AUTH = () => {
+	throw new Error("this endpoint needs no session");
+};
 
 const FORBIDDEN = { error: { code: "forbidden", message: "Cross-origin request refused" } };
 
 describe("Origin check (CSRF)", () => {
 	it("refuses an unsafe request without Origin: 403 forbidden", async () => {
-		const res = await api().post("/api/auth/login").unset("Origin").send({ email: "a@example.test", password: "pw" });
+		const res = await api().post("/api/log/create").unset("Origin").send({ entries: [] });
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
 
 	it("refuses an unsafe request from another origin", async () => {
-		const res = await api().post("/api/auth/login").set("Origin", "https://evil.example").send({ email: "a@example.test", password: "pw" });
+		const res = await api().post("/api/log/create").set("Origin", "https://evil.example").send({ entries: [] });
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
@@ -39,7 +44,7 @@ describe("Origin check (CSRF)", () => {
 		expect(res.status).toBe(200);
 	});
 
-	it("runs before the session check: no token and a bad origin is 403, not 401", async () => {
+	it("runs before the session check: no session and a bad origin is 403, not 401", async () => {
 		const res = await api().post("/api/log/sync").set("Origin", "https://evil.example").send({});
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
@@ -48,16 +53,18 @@ describe("Origin check (CSRF)", () => {
 
 describe("validation", () => {
 	it("names the failing path and never the value that was sent", async () => {
-		const res = await api().post("/api/auth/register").send({ name: "A", email: 5, password: "secret-pw-value" });
+		const user = await registerUser();
+		const res = await authed("post", "/api/log/create", user.token).send({ dateModified: 5, entries: [{ dateStr: "d", content: "secret-content-value" }] });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email", fields: ["email"] } });
-		expect(JSON.stringify(res.body)).not.toContain("secret-pw-value");
+		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: dateModified", fields: ["dateModified"] } });
+		expect(JSON.stringify(res.body)).not.toContain("secret-content-value");
 	});
 
 	it("does not echo a sent value that is invalid", async () => {
-		const res = await api().post("/api/auth/register").send({ name: "A", email: "not-an-email-SENTINEL", password: "pw" });
+		const user = await registerUser();
+		const res = await authed("post", "/api/log/create", user.token).send({ dateModified: "not-a-date-SENTINEL", entries: [] });
 		expect(res.status).toBe(400);
-		expect(res.body.error.fields).toEqual(["email"]);
+		expect(res.body.error.fields).toEqual(["dateModified"]);
 		expect(JSON.stringify(res.body)).not.toContain("SENTINEL");
 	});
 
@@ -98,7 +105,8 @@ describe("validation", () => {
 	});
 
 	it("names a non-object body as body", async () => {
-		const res = await api().post("/api/auth/login").set("Content-Type", "application/json").send("[1]");
+		const user = await registerUser();
+		const res = await authed("post", "/api/log/create", user.token).set("Content-Type", "application/json").send("[1]");
 		expect(res.status).toBe(400);
 		expect(res.body.error.fields).toEqual(["body"]);
 	});
@@ -122,16 +130,6 @@ describe("unknown keys", () => {
 		expect(raw.isAdmin).toBeUndefined();
 		expect(raw.isPublic).toBeUndefined();
 	});
-
-	it("are stripped on register: no isAdmin or _id is stored", async () => {
-		const res = await api()
-			.post("/api/auth/register")
-			.send({ name: "Ann", email: "ann@example.test", password: "pw", isAdmin: true, _id: "000000000000000000000001" });
-		expect(res.status).toBe(200);
-		const raw = await User.findOne({ email: "ann@example.test" }).lean();
-		expect(raw.isAdmin).toBeUndefined();
-		expect(String(raw._id)).not.toBe("000000000000000000000001");
-	});
 });
 
 describe("an endpoint without a body schema", () => {
@@ -153,32 +151,36 @@ describe("an endpoint without a body schema", () => {
 });
 
 describe('auth: "none"', () => {
-	it("ignores a token: a bad one does not matter", async () => {
-		const pub = await api().get("/api/programs/public").set("x-auth-token", "not-a-jwt");
+	it("ignores a session cookie and the old token header: a bad one does not matter", async () => {
+		const pub = await api()
+			.get("/api/programs/public")
+			.set("Cookie", "better-auth.session_token=forged.value")
+			.set("x-auth-token", "not-a-jwt");
 		expect(pub.status).toBe(200);
-		const reg = await api()
-			.post("/api/auth/register")
-			.set("x-auth-token", "not-a-jwt")
-			.send({ name: "Ann", email: "ann@example.test", password: "pw" });
-		expect(reg.status).toBe(200);
+		expect(pub.body).toEqual([]);
 	});
 
-	it("ignores a valid token too: the handler gets no user", async () => {
+	it("ignores a valid session too: the answer is the same with and without it", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/auth/register", user.token).send({ name: "B", email: "b@example.test", password: "pw" });
-		expect(res.status).toBe(200);
-		expect(res.body.id).not.toBe(user.id);
+		await Program.create({ id: "pub-1", name: "Open", fields: "[]", isPublic: true, author: "Guest" });
+		await Program.create({ userId: user.id, id: "mine", name: "Mine", fields: "[]" });
+		const anonymous = await api().get("/api/programs/public");
+		const signedIn = await authed("get", "/api/programs/public", user.token);
+		expect(signedIn.status).toBe(200);
+		expect(signedIn.body).toEqual(anonymous.body);
+		expect(signedIn.body).toHaveLength(1);
 	});
 });
 
 describe("route inventory", () => {
 	const endpoints = Object.values(shared.endpoints);
 
-	it("mounts every endpoint of the contract at its method and path", () => {
+	it("mounts every endpoint of the contract at its method and path, and besides them only Better Auth's /api/auth/*", () => {
 		expect(endpoints.length).toBeGreaterThan(0);
 		const mounted = listRoutes();
 		for (const e of endpoints) expect(mounted).toContain(`${e.method} ${e.path}`);
-		expect(mounted).toHaveLength(endpoints.length);
+		expect(mounted).toHaveLength(endpoints.length + 1);
+		expect(mounted).toContain("ALL /api/auth/{*any}");
 	});
 });
 
@@ -192,7 +194,7 @@ describe("field paths never echo client-sent keys", () => {
 	});
 	const app = express();
 	app.use(express.json());
-	createRoute(app, { appOrigin: ORIGIN, checkResponses: true })(withRecord, () => undefined);
+	createRoute(app, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(withRecord, () => undefined);
 	app.use(errorHandler);
 
 	it("a rejected record key is named `*`; a valid key with a bad value is named as is", async () => {
@@ -216,7 +218,7 @@ describe("field paths never echo client-sent keys", () => {
 		});
 		const app2 = express();
 		app2.use(express.json());
-		createRoute(app2, { appOrigin: ORIGIN, checkResponses: true })(deep, () => undefined);
+		createRoute(app2, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(deep, () => undefined);
 		app2.use(errorHandler);
 		const longKey = key + "Z".repeat(60);
 		const res = await request(app2).post("/api/test-long").set("Origin", ORIGIN).send({ m: { [longKey]: "x" } });
@@ -237,7 +239,7 @@ describe("response check (development and tests)", () => {
 	const handler = () => ({ n: "not a number SENTINEL" });
 	const build = (checkResponses) => {
 		const app = express();
-		createRoute(app, { appOrigin: ORIGIN, checkResponses })(bad, handler);
+		createRoute(app, { appOrigin: ORIGIN, checkResponses, getAuth: NO_AUTH })(bad, handler);
 		app.use(errorHandler);
 		return app;
 	};

@@ -19,9 +19,13 @@ export default defineConfig({
 					include: ["test/api/**/*.test.js"],
 					environment: "node",
 					globalSetup: ["test/api/global-setup.js"],
-					// A dummy secret for signing test tokens; no .env is read.
+					// BETTER_AUTH_SECRET is a dummy, not a secret: it signs the test session cookies; no .env is read.
 					// APP_URL is a dummy for the Origin check (the tests send this origin).
-					env: { JWT_SECRET: "test-jwt-secret", APP_URL: "http://localhost:5055", LOG_LEVEL: "silent" },
+					env: {
+						BETTER_AUTH_SECRET: "test-better-auth-secret-0123456789abcdef",
+						APP_URL: "http://localhost:5055",
+						LOG_LEVEL: "silent",
+					},
 					testTimeout: 20_000,
 					hookTimeout: 120_000,
 				},

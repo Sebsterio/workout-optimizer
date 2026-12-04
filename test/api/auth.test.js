@@ -1,170 +1,387 @@
-// Characterization tests for server/routes/auth.ts.
+// Better Auth (M4 step 8, ADR 0024): sign-up, sign-in, the session, sign-out, the cookie, #33, #36 (sessions) and #37.
+// It replaces the M2 tests of the JWT endpoints (GET /api/auth, POST /api/auth/register|login|delete), which are gone.
+// Rate limits are in auth-rate-limit.test.js and account deletion (#39) in auth-delete.test.js.
+import request from "supertest";
 import { describe, expect, it } from "vitest";
 
-import { Log, Program, ProgramsList, User, api, authGuardTests, authed, jwt, registerUser, useDatabase } from "./helpers.js";
+import { createApp } from "../../server/app.ts";
+import { startServer, useChildServer } from "./child-server.js";
+import { api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
+useChildServer();
 
-describe("GET /api/auth", () => {
-	authGuardTests("get", "/api/auth");
+const DAY = 24 * 60 * 60 * 1000;
+const SESSION_COOKIE = "better-auth.session_token";
+const collection = (name) => mongoose.connection.db.collection(name);
 
-	it("returns { id, name } for a valid token", async () => {
-		const user = await registerUser({ name: "Ann" });
-		const res = await authed("get", "/api/auth", user.token);
+const signUp = (body, ip = uniqueIp()) => api().post("/api/auth/sign-up/email").set("X-Forwarded-For", ip).send(body);
+const signIn = (body, ip = uniqueIp()) => api().post("/api/auth/sign-in/email").set("X-Forwarded-For", ip).send(body);
+const getSession = (cookie) => api().get("/api/auth/get-session").set("Cookie", cookie ?? "");
+
+describe("POST /api/auth/sign-up/email", () => {
+	it("200 { token, user }; the user id is a 24-character hex string", async () => {
+		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual({ id: user.id, name: "Ann" });
+		expect(res.body.user).toMatchObject({ name: "Ann", email: "ann@example.test", emailVerified: false });
+		expect(res.body.user.id).toMatch(/^[0-9a-f]{24}$/);
+		expect(res.body.token).toEqual(expect.any(String));
 	});
 
-	it("400 for a valid token whose user was deleted", async () => {
-		const user = await registerUser();
-		await User.deleteMany({});
-		const res = await authed("get", "/api/auth", user.token);
-		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "User Does not exist" } });
+	it("signs the user in: the cookie opens a session for that user", async () => {
+		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
+		const session = await getSession(cookieHeader(res));
+		expect(session.body.user).toMatchObject({ id: res.body.user.id, name: "Ann", email: "ann@example.test" });
 	});
-});
 
-describe("POST /api/auth/register", () => {
-	it("400 Invalid fields naming the missing one when name, email or password is missing", async () => {
-		const full = { name: "A", email: "a@example.test", password: "pw" };
+	it("stores a scrypt hash, not the password, and the password nowhere else", async () => {
+		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
+		const account = await collection("account").findOne({ providerId: "credential" });
+		expect(account.password).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
+		expect(account.password).not.toContain("secret-pw-1");
+		expect(JSON.stringify(await collection("user").find({}).toArray())).not.toContain("secret-pw-1");
+		expect(res.body.user.id).toBe(String(account.userId));
+	});
+
+	it("stores no key the client adds (isAdmin, _id, id)", async () => {
+		const res = await signUp({
+			name: "Ann",
+			email: "ann@example.test",
+			password: "secret-pw-1",
+			isAdmin: true,
+			role: "admin",
+			_id: "000000000000000000000001",
+			id: "000000000000000000000002",
+		});
+		expect(res.status).toBe(200);
+		const raw = await collection("user").findOne({ email: "ann@example.test" });
+		expect(Object.keys(raw).sort()).toEqual(["_id", "createdAt", "email", "emailVerified", "name", "updatedAt"]);
+		expect(String(raw._id)).not.toMatch(/^00000000000000000000000[12]$/);
+	});
+
+	it("400 VALIDATION_ERROR when name, email or password is missing; nothing is created", async () => {
+		const full = { name: "A", email: "a@example.test", password: "secret-pw-1" };
 		for (const key of Object.keys(full)) {
 			const body = { ...full };
 			delete body[key];
-			const res = await api().post("/api/auth/register").send(body);
+			const res = await signUp(body);
 			expect(res.status).toBe(400);
-			expect(res.body).toEqual({
-				error: { code: "bad_request", message: `Invalid fields: ${key}`, fields: [key] },
-			});
+			expect(res.body.code).toBe("VALIDATION_ERROR");
+			expect(res.body.message).toContain(`body.${key}`);
 		}
-		expect(await User.countDocuments()).toBe(0);
+		expect(await collection("user").countDocuments()).toBe(0);
 	});
 
-	it("200 { token, id, name }; stores a bcrypt hash, not the password", async () => {
-		const res = await api().post("/api/auth/register").send({ name: "Ann", email: "ann@example.test", password: "secret" });
-		expect(res.status).toBe(200);
-		expect(Object.keys(res.body).sort()).toEqual(["id", "name", "token"]);
-		expect(res.body.name).toBe("Ann");
-		expect(jwt.verify(res.body.token, "test-jwt-secret").userId).toBe(res.body.id);
-
-		const stored = await User.findById(res.body.id);
-		expect(stored.email).toBe("ann@example.test");
-		expect(stored.password).not.toBe("secret");
-		expect(stored.password).toMatch(/^\$2[aby]\$10\$/);
-	});
-
-	it("403 User already exists for a duplicate email", async () => {
-		const user = await registerUser();
-		const res = await api().post("/api/auth/register").send({ name: "Other", email: user.email, password: "x" });
-		expect(res.status).toBe(403);
-		expect(res.body).toEqual({ error: { code: "forbidden", message: "User already exists" } });
-		expect(await User.countDocuments()).toBe(1);
-	});
-
-	// #33 (fixed in M4 step 7): an operator object as email used to match any existing user; it is now a 400.
-	it("400 for an operator object as email, and nothing is created", async () => {
-		await registerUser();
-		const res = await api()
-			.post("/api/auth/register")
-			.send({ name: "X", email: { $ne: null }, password: "pw" });
+	it("400 PASSWORD_TOO_SHORT under 8 characters", async () => {
+		const res = await signUp({ name: "A", email: "a@example.test", password: "short" });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email", fields: ["email"] } });
-		expect(await User.countDocuments()).toBe(1);
+		expect(res.body.code).toBe("PASSWORD_TOO_SHORT");
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	// ADR 0024 accepts that sign-up reveals a taken email (there is no email verification in v1).
+	it("422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL for a duplicate email, also in another case; no second user, no cookie", async () => {
+		const user = await registerUser();
+		for (const email of [user.email, user.email.toUpperCase()]) {
+			const res = await signUp({ name: "Other", email, password: "another-pw-1" });
+			expect(res.status).toBe(422);
+			expect(res.body).toEqual({
+				message: "User already exists. Use another email.",
+				code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+			});
+			expect(res.headers["set-cookie"]).toBeUndefined();
+		}
+		expect(await collection("user").countDocuments()).toBe(1);
+	});
+
+	// #33 ported (Better Auth's validation): an operator object used to match any existing user.
+	it("#33: an operator object as email or password is a 400, and nothing is created", async () => {
+		await registerUser();
+		for (const body of [
+			{ name: "X", email: { $ne: null }, password: "secret-pw-1" },
+			{ name: "X", email: "x@example.test", password: { $ne: null } },
+			{ name: { $ne: null }, email: "x@example.test", password: "secret-pw-1" },
+		]) {
+			const res = await signUp(body);
+			expect(res.status).toBe(400);
+			expect(res.body.code).toBe("VALIDATION_ERROR");
+			expect(res.headers["set-cookie"]).toBeUndefined();
+		}
+		expect(await collection("user").countDocuments()).toBe(1);
 	});
 });
 
-describe("POST /api/auth/login", () => {
-	it("400 Invalid fields without email or password", async () => {
-		const cases = [
-			[{}, ["email", "password"]],
-			[{ email: "a@example.test" }, ["password"]],
-			[{ password: "pw" }, ["email"]],
-		];
-		for (const [body, fields] of cases) {
-			const res = await api().post("/api/auth/login").send(body);
+describe("POST /api/auth/sign-in/email", () => {
+	it("200 with a cookie that opens a session for the user", async () => {
+		const user = await registerUser({ name: "Ann" });
+		const res = await signIn({ email: user.email, password: user.password });
+		expect(res.status).toBe(200);
+		expect(res.body.user).toMatchObject({ id: user.id, name: "Ann", email: user.email });
+		const session = await getSession(cookieHeader(res));
+		expect(session.body.user.id).toBe(user.id);
+		expect(await collection("session").countDocuments({ userId: new mongoose.Types.ObjectId(user.id) })).toBe(2);
+	});
+
+	it("takes the email in any case", async () => {
+		const user = await registerUser();
+		const res = await signIn({ email: user.email.toUpperCase(), password: user.password });
+		expect(res.status).toBe(200);
+	});
+
+	it("400 VALIDATION_ERROR without email or password", async () => {
+		for (const body of [{}, { email: "a@example.test" }, { password: "secret-pw-1" }]) {
+			const res = await signIn(body);
 			expect(res.status).toBe(400);
-			expect(res.body).toEqual({
-				error: { code: "bad_request", message: `Invalid fields: ${fields.join(", ")}`, fields },
-			});
+			expect(res.body.code).toBe("VALIDATION_ERROR");
 		}
 	});
 
-	it("200 { token, id, name } for the right password", async () => {
-		const user = await registerUser({ name: "Ann" });
-		const res = await api().post("/api/auth/login").send({ email: user.email, password: user.password });
-		expect(res.status).toBe(200);
-		expect(res.body.id).toBe(user.id);
-		expect(res.body.name).toBe("Ann");
-		expect(jwt.verify(res.body.token, "test-jwt-secret").userId).toBe(user.id);
-	});
-
-	it("400 with different messages for an unknown user and a wrong password", async () => {
+	it("401 INVALID_EMAIL_OR_PASSWORD for a wrong password; no cookie, no new session", async () => {
 		const user = await registerUser();
-		const unknown = await api().post("/api/auth/login").send({ email: "nobody@example.test", password: "pw" });
-		const wrong = await api().post("/api/auth/login").send({ email: user.email, password: "wrong" });
-		expect(unknown.status).toBe(400);
-		expect(unknown.body).toEqual({ error: { code: "bad_request", message: "User does not exist" } });
-		expect(wrong.status).toBe(400);
-		expect(wrong.body).toEqual({ error: { code: "bad_request", message: "Invalid credentials" } });
+		const res = await signIn({ email: user.email, password: "wrong-password" });
+		expect(res.status).toBe(401);
+		expect(res.body).toEqual({ message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" });
+		expect(res.headers["set-cookie"]).toBeUndefined();
+		expect(await collection("session").countDocuments()).toBe(1);
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/37
-	it.fails("#37: an unknown user and a wrong password get the same message", async () => {
+	// https://github.com/Sebsterio/workout-optimizer/issues/37 (fixed in M4 step 8 for sign-in; password reset meets it in M6)
+	it("#37: an unknown email and a wrong password get the same status, code and message", async () => {
 		const user = await registerUser();
-		const unknown = await api().post("/api/auth/login").send({ email: "nobody@example.test", password: "pw" });
-		const wrong = await api().post("/api/auth/login").send({ email: user.email, password: "wrong" });
-		expect(unknown.body.error.message).toBe(wrong.body.error.message);
+		const unknown = await signIn({ email: "nobody@example.test", password: "wrong-password" });
+		const wrong = await signIn({ email: user.email, password: "wrong-password" });
+		expect(unknown.status).toBe(wrong.status);
+		expect(unknown.body).toEqual(wrong.body);
+		expect(unknown.body.message).toBe("Invalid email or password");
 	});
 
-	// #33 (fixed in M4 step 7): the operator object used to log in as the first user (NoSQL injection).
-	it("an operator object as email does not log in", async () => {
+	// #33 ported: the operator object used to log in as the first user (NoSQL injection).
+	it("#33: an operator object as email or password does not sign anyone in", async () => {
 		const first = await registerUser({ name: "First" });
 		await registerUser({ name: "Second" });
-		const res = await api().post("/api/auth/login").send({ email: { $ne: null }, password: first.password });
-		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: email", fields: ["email"] } });
-		expect(res.body.token).toBeUndefined();
+		for (const body of [
+			{ email: { $ne: null }, password: first.password },
+			{ email: first.email, password: { $ne: null } },
+			{ email: { $ne: null }, password: { $ne: null } },
+			{ email: { $gt: "" }, password: { $gt: "" } },
+		]) {
+			const res = await signIn(body);
+			expect(res.status).toBe(400);
+			expect(res.body.code).toBe("VALIDATION_ERROR");
+			expect(res.headers["set-cookie"]).toBeUndefined();
+			expect(res.body.token).toBeUndefined();
+		}
+		// Only the two sign-ups made sessions.
+		expect(await collection("session").countDocuments()).toBe(2);
+	});
+});
+
+describe("GET /api/auth/get-session", () => {
+	it("200 null without a cookie", async () => {
+		const res = await getSession();
+		expect(res.status).toBe(200);
+		expect(res.body).toBeNull();
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/33
-	it("#33: an operator object as email is rejected with 400", async () => {
-		const first = await registerUser();
-		const res = await api().post("/api/auth/login").send({ email: { $ne: null }, password: first.password });
-		expect(res.status).toBe(400);
+	it("200 { session, user } with a valid cookie; the user has no password", async () => {
+		const user = await registerUser({ name: "Ann" });
+		const res = await getSession(user.token);
+		expect(res.status).toBe(200);
+		expect(res.body.user).toMatchObject({ id: user.id, name: "Ann", email: user.email });
+		expect(res.body.session).toMatchObject({ userId: user.id });
+		expect(JSON.stringify(res.body)).not.toContain(user.password);
 	});
 
-	it("issued tokens carry no exp claim", async () => {
+	it("200 null for a forged cookie and for a valid one with its signature changed", async () => {
 		const user = await registerUser();
-		const res = await api().post("/api/auth/login").send({ email: user.email, password: user.password });
-		expect(jwt.decode(res.body.token).exp).toBeUndefined();
+		const tampered = user.token.replace(/.(%3D)?$/, "X");
+		expect(tampered).not.toBe(user.token);
+		for (const cookie of [`${SESSION_COOKIE}=forged.value`, `${SESSION_COOKIE}=`, tampered]) {
+			const res = await getSession(cookie);
+			expect(res.status).toBe(200);
+			expect(res.body).toBeNull();
+		}
+	});
+
+	it("200 null for a signed cookie whose session was deleted from the database", async () => {
+		const user = await registerUser();
+		await collection("session").deleteMany({});
+		expect((await getSession(user.token)).body).toBeNull();
+	});
+});
+
+describe("POST /api/auth/sign-out", () => {
+	it("200 { success: true }, clears the cookie, deletes the session; the old cookie no longer works", async () => {
+		const user = await registerUser();
+		const res = await authed("post", "/api/auth/sign-out", user.token).send({});
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ success: true });
+		const cleared = res.headers["set-cookie"].find((c) => c.startsWith(`${SESSION_COOKIE}=;`));
+		expect(cleared).toMatch(/Max-Age=0/);
+
+		expect(await collection("session").countDocuments()).toBe(0);
+		expect((await getSession(user.token)).body).toBeNull();
+		expect((await authed("post", "/api/log/sync", user.token).send({})).status).toBe(401);
+	});
+
+	it("ends only that session: another sign-in of the same user stays valid", async () => {
+		const user = await registerUser();
+		const other = cookieHeader(await signIn({ email: user.email, password: user.password }));
+		await authed("post", "/api/auth/sign-out", user.token).send({});
+		expect((await getSession(other)).body.user.id).toBe(user.id);
+	});
+});
+
+describe("the session cookie", () => {
+	it("is httpOnly, SameSite=Lax, Path=/ and not Secure when the app's origin is http", async () => {
+		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
+		const [cookie, ...others] = res.headers["set-cookie"];
+		expect(others).toEqual([]);
+		expect(cookie.startsWith(`${SESSION_COOKIE}=`)).toBe(true);
+		expect(cookie).toMatch(/; HttpOnly/);
+		expect(cookie).toMatch(/; SameSite=Lax/);
+		expect(cookie).toMatch(/; Path=\//);
+		expect(cookie).not.toMatch(/; Secure/);
+		expect(cookie).not.toMatch(/Domain=/);
+	});
+
+	it("is Secure, with the __Secure- prefix, when the app's origin is https (sign-up and sign-in)", async () => {
+		const app = createApp({ appOrigin: "https://app.example" });
+		const post = (path, body) =>
+			request(app).post(path).set("Origin", "https://app.example").set("X-Forwarded-For", uniqueIp()).send(body);
+		const up = await post("/api/auth/sign-up/email", { name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
+		const inn = await post("/api/auth/sign-in/email", { email: "ann@example.test", password: "secret-pw-1" });
+		for (const res of [up, inn]) {
+			expect(res.status).toBe(200);
+			const [cookie] = res.headers["set-cookie"];
+			expect(cookie).toMatch(/^__Secure-better-auth\.session_token=/);
+			expect(cookie).toMatch(/; HttpOnly/);
+			expect(cookie).toMatch(/; Secure/);
+			expect(cookie).toMatch(/; SameSite=Lax/);
+			expect(cookie).toMatch(/; Path=\//);
+		}
+		// The https app reads its own cookie.
+		const session = await request(app).get("/api/auth/get-session").set("Cookie", cookieHeader(up));
+		expect(session.body.user.email).toBe("ann@example.test");
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/36
-	it.fails("#36: issued tokens carry an exp claim", async () => {
-		const user = await registerUser();
-		const res = await api().post("/api/auth/login").send({ email: user.email, password: user.password });
-		expect(jwt.decode(res.body.token).exp).toEqual(expect.any(Number));
-	});
-
-	it("repeated failed logins are never rate limited", async () => {
-		const user = await registerUser();
-		const statuses = [];
-		for (let i = 0; i < 12; i++) {
-			const res = await api().post("/api/auth/login").send({ email: user.email, password: "wrong" });
-			statuses.push(res.status);
-		}
-		expect(new Set(statuses)).toEqual(new Set([400]));
+	it("#36: expires: Max-Age 7 days, and the session's expiresAt is 7 days ahead", async () => {
+		const before = Date.now();
+		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
+		expect(res.headers["set-cookie"][0]).toMatch(/; Max-Age=604800(;|$)/);
+		const stored = await collection("session").findOne({});
+		const ahead = stored.expiresAt.getTime() - before;
+		expect(ahead).toBeGreaterThan(7 * DAY - 60_000);
+		expect(ahead).toBeLessThan(7 * DAY + 60_000);
+		expect((await getSession(cookieHeader(res))).body.session.expiresAt).toBe(stored.expiresAt.toISOString());
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/36
-	it.fails("#36: repeated failed logins eventually get 429", async () => {
+	it("#36: an expired session is refused, by the API and by the private routes", async () => {
 		const user = await registerUser();
-		const statuses = [];
-		for (let i = 0; i < 12; i++) {
-			const res = await api().post("/api/auth/login").send({ email: user.email, password: "wrong" });
-			statuses.push(res.status);
-		}
-		expect(statuses).toContain(429);
+		await collection("session").updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+		expect((await getSession(user.token)).body).toBeNull();
+		const res = await authed("post", "/api/log/sync", user.token).send({});
+		expect(res.status).toBe(401);
+		expect(res.body).toEqual({ error: { code: "unauthorized", message: "Not signed in" } });
 	});
+
+	it("is refreshed while in use: a session in its last day gets a new expiry", async () => {
+		const user = await registerUser();
+		const nearEnd = new Date(Date.now() + DAY / 2);
+		await collection("session").updateMany({}, { $set: { expiresAt: nearEnd, updatedAt: new Date(Date.now() - 2 * DAY) } });
+		const res = await getSession(user.token);
+		expect(res.status).toBe(200);
+		const stored = await collection("session").findOne({});
+		expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY);
+	});
+});
+
+describe("the old token header", () => {
+	it("x-auth-token no longer authenticates: even a session token sent that way is 401", async () => {
+		const user = await registerUser();
+		const sessionToken = decodeURIComponent(user.token.split("=")[1]).split(".")[0];
+		for (const value of [user.token, sessionToken, "not-a-jwt"]) {
+			const res = await api().post("/api/log/sync").set("x-auth-token", value).send({});
+			expect(res.status).toBe(401);
+			expect(res.body).toEqual({ error: { code: "unauthorized", message: "Not signed in" } });
+		}
+	});
+
+	it("the JWT endpoints are gone", async () => {
+		for (const [method, path] of [["get", "/api/auth"], ["post", "/api/auth/register"], ["post", "/api/auth/login"], ["post", "/api/auth/delete"]]) {
+			const res = await api()[method](path).send({});
+			expect(res.status).toBe(404);
+		}
+	});
+});
+
+// Better Auth turns its own origin check off when NODE_ENV is "test" (which Vitest sets), so the in-process tests above
+// can't see it. This starts the real server with NODE_ENV=development.
+describe("Better Auth's origin check (a real server, NODE_ENV=development)", () => {
+	it("refuses a request from another origin, or without Origin, and keeps the session", async () => {
+		const { base } = await startServer({ database: "auth-origin", env: { NODE_ENV: "development" } });
+		const appOrigin = process.env.APP_URL;
+		const post = (path, origin, body = {}, cookie) =>
+			fetch(`${base}${path}`, {
+				method: "POST",
+				headers: { "content-type": "application/json", ...(origin ? { origin } : {}), ...(cookie ? { cookie } : {}) },
+				body: JSON.stringify(body),
+			});
+		const credentials = { email: "ann@example.test", password: "secret-pw-1" };
+
+		const up = await post("/api/auth/sign-up/email", appOrigin, { name: "Ann", ...credentials });
+		expect(up.status).toBe(200);
+		const cookie = up.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+		for (const path of ["/api/auth/sign-up/email", "/api/auth/sign-in/email"]) {
+			const other = await post(path, "https://evil.example", { name: "Eve", ...credentials, email: "eve@example.test" });
+			expect(other.status).toBe(403);
+			expect(await other.json()).toMatchObject({ code: "INVALID_ORIGIN" });
+		}
+		const missing = await post("/api/auth/sign-in/email", undefined, credentials);
+		expect(missing.status).toBe(403);
+		expect(await missing.json()).toMatchObject({ code: "MISSING_OR_NULL_ORIGIN" });
+
+		const evil = await post("/api/auth/sign-out", "https://evil.example", {}, cookie);
+		expect(evil.status).toBe(403);
+		const still = await fetch(`${base}/api/auth/get-session`, { headers: { cookie } });
+		expect((await still.json()).user.email).toBe("ann@example.test");
+
+		expect((await post("/api/auth/sign-out", appOrigin, {}, cookie)).status).toBe(200);
+	}, 60_000);
+});
+
+// ADR 0024, "to verify in M4": Better Auth creates its MongoDB collections without its `migrate` command, and its ids
+// are ObjectIds in the database and 24-character hex strings in its answers.
+describe("Better Auth's collections and ids (a real server on an empty database)", () => {
+	it("creates user, session, account, verification and rateLimit on first use; ids are ObjectIds stored, hex strings returned", async () => {
+		const database = "auth-collections";
+		const { base } = await startServer({ database, env: { NODE_ENV: "development" } });
+		const db = mongoose.connection.getClient().db(database);
+		const names = async () => (await db.listCollections().toArray()).map((c) => c.name);
+		const ours = ["user", "session", "account", "verification", "rateLimit"];
+		expect((await names()).filter((n) => ours.includes(n))).toEqual([]);
+
+		const up = await fetch(`${base}/api/auth/sign-up/email`, {
+			method: "POST",
+			headers: { "content-type": "application/json", origin: process.env.APP_URL },
+			body: JSON.stringify({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" }),
+		});
+		expect(up.status).toBe(200);
+		const { user } = await up.json();
+		expect(await names()).toEqual(expect.arrayContaining(ours));
+
+		expect(user.id).toMatch(/^[0-9a-f]{24}$/);
+		const stored = await db.collection("user").findOne({});
+		expect(stored._id).toBeInstanceOf(mongoose.Types.ObjectId);
+		expect(String(stored._id)).toBe(user.id);
+		// The references to it are ObjectIds too, so one id type runs through the data.
+		expect((await db.collection("session").findOne({})).userId).toBeInstanceOf(mongoose.Types.ObjectId);
+		expect((await db.collection("account").findOne({})).userId).toBeInstanceOf(mongoose.Types.ObjectId);
+		await db.dropDatabase();
+	}, 60_000);
 });
 
 describe("hardening headers (#36)", () => {
@@ -179,66 +396,11 @@ describe("hardening headers (#36)", () => {
 		const res = await api().get("/api/programs/public");
 		expect(res.headers["x-content-type-options"]).toBe("nosniff");
 	});
-});
 
-describe("POST /api/auth/delete", () => {
-	authGuardTests("post", "/api/auth/delete");
-
-	it("400 Invalid fields without a password", async () => {
-		const user = await registerUser();
-		const res = await authed("post", "/api/auth/delete", user.token).send({});
-		expect(res.status).toBe(400);
-		expect(res.body).toEqual({
-			error: { code: "bad_request", message: "Invalid fields: password", fields: ["password"] },
-		});
-	});
-
-	it("400 Invalid credentials for a wrong password; the user stays", async () => {
-		const user = await registerUser();
-		const res = await authed("post", "/api/auth/delete", user.token).send({ password: "wrong" });
-		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid credentials" } });
-		expect(await User.countDocuments()).toBe(1);
-	});
-
-	it("400 User does not exist when the token's user is gone", async () => {
-		const user = await registerUser();
-		await User.deleteMany({});
-		const res = await authed("post", "/api/auth/delete", user.token).send({ password: user.password });
-		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "User does not exist" } });
-	});
-
-	it("200 with an empty body and removes the user", async () => {
-		const user = await registerUser();
-		const res = await authed("post", "/api/auth/delete", user.token).send({ password: user.password });
-		expect(res.status).toBe(200);
-		expect(res.text).toBe("");
-		expect(await User.findById(user.id)).toBeNull();
-	});
-
-	async function seedData(user) {
-		await Log.create({ userId: user.id, entries: [] });
-		await Program.create({ userId: user.id, id: "p1", name: "P", fields: "[]" });
-		await ProgramsList.create({ userId: user.id, saved: ["p1"] });
-	}
-
-	it("leaves the user's log, programs and programs-list behind", async () => {
-		const user = await registerUser();
-		await seedData(user);
-		await authed("post", "/api/auth/delete", user.token).send({ password: user.password });
-		expect(await Log.countDocuments({ userId: user.id })).toBe(1);
-		expect(await Program.countDocuments({ userId: user.id })).toBe(1);
-		expect(await ProgramsList.countDocuments({ userId: user.id })).toBe(1);
-	});
-
-	// https://github.com/Sebsterio/workout-optimizer/issues/39
-	it.fails("#39: removes the user's log, programs and programs-list", async () => {
-		const user = await registerUser();
-		await seedData(user);
-		await authed("post", "/api/auth/delete", user.token).send({ password: user.password });
-		expect(await Log.countDocuments({ userId: user.id })).toBe(0);
-		expect(await Program.countDocuments({ userId: user.id })).toBe(0);
-		expect(await ProgramsList.countDocuments({ userId: user.id })).toBe(0);
+	it("Better Auth's own answers carry the security headers and no CORS header too", async () => {
+		const res = await api().get("/api/auth/get-session").set("Origin", "https://evil.example");
+		expect(res.headers["x-content-type-options"]).toBe("nosniff");
+		expect(res.headers["content-security-policy"]).toBeDefined();
+		expect(res.headers["access-control-allow-origin"]).toBeUndefined();
 	});
 });
