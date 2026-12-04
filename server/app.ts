@@ -1,28 +1,30 @@
 // Builds the Express app. Importing this file has no side effects beyond Mongoose's strictQuery setting: it doesn't
-// load .env, connect to MongoDB or listen. server/server.js does those, and tests import the app directly.
+// load .env, connect to MongoDB or listen. server/server.ts does those, and tests import the app directly.
 //
-// Order matters: logging, security headers and body parsing first, then the API routers, the JSON 404 for unknown
+// Order matters: logging, security headers and body parsing first, then the API routes, the JSON 404 for unknown
 // /api paths, the SPA fallback (production), and the one error handler last.
 
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import express from "express";
+import express, { type Express } from "express";
 import helmet from "helmet";
 import mongoose from "mongoose";
 import compression from "compression";
-import pinoHttp from "pino-http";
+import type { Logger } from "pino";
+import { pinoHttp } from "pino-http";
 
-import { parseTrustProxyHops } from "./config.js";
-import { createLogger, serializeRequest } from "./logger.js";
-import { apiNotFound, errorHandler } from "./middleware/errors.js";
-import authRoutes from "./routes/api/auth.js";
-import healthRoutes from "./routes/api/health.js";
-import logRoutes from "./routes/api/log.js";
-import programRoutes from "./routes/api/program.js";
-import programsRoutes from "./routes/api/programs.js";
-import ProgramsListRoutes from "./routes/api/programs-list.js";
+import { parseAppUrl, parseTrustProxyHops } from "./config.ts";
+import { createLogger, serializeRequest } from "./logger.ts";
+import { apiNotFound, errorHandler } from "./middleware/errors.ts";
+import { createRoute } from "./route.ts";
+import * as auth from "./routes/auth.ts";
+import * as health from "./routes/health.ts";
+import * as log from "./routes/log.ts";
+import * as program from "./routes/program.ts";
+import * as programs from "./routes/programs.ts";
+import * as programsList from "./routes/programs-list.ts";
 
-// Request bodies are JSON. Step 7 revisits the limit with sync batching.
+// Request bodies are JSON. POST /api/sync gets its own 256 kb limit in step 9 (ADR 0020 addendum).
 export const JSON_BODY_LIMIT = "100kb";
 
 // The CSP for the SPA: everything from this origin, plus Google Fonts (the stylesheet and the font files). Vite inlines
@@ -44,15 +46,26 @@ export const CSP_DIRECTIVES = {
 // the schemas (strict: "throw") when the data model is rebuilt in step 9.
 mongoose.set("strictQuery", false);
 
+/** The options of createApp, all optional: they are for tests and for overriding the environment. */
+export interface AppOptions {
+	logger?: Logger;
+	trustProxyHops?: number;
+	/** The app's own origin; default `new URL(APP_URL).origin`. */
+	appOrigin?: string;
+	routes?: (app: Express) => void;
+}
+
 /**
  * Builds the app. The options are for tests: `logger` to capture log output, `trustProxyHops` to override
- * TRUST_PROXY_HOPS, and `routes(app)` to mount extra routes ahead of the 404 and error handlers.
+ * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, and `routes(app)` to mount extra routes ahead of the 404 and
+ * error handlers.
  */
 export function createApp({
 	logger = createLogger(),
 	trustProxyHops = parseTrustProxyHops(process.env.TRUST_PROXY_HOPS),
+	appOrigin = parseAppUrl(process.env.APP_URL),
 	routes,
-} = {}) {
+}: AppOptions = {}): Express {
 	const app = express();
 
 	// A hop count, never `true`: with `true` a client could pick its own req.ip through X-Forwarded-For.
@@ -79,12 +92,9 @@ export function createApp({
 
 	// --------------- Routing ---------------
 
-	app.use("/api/health", healthRoutes);
-	app.use("/api/auth", authRoutes);
-	app.use("/api/log", logRoutes);
-	app.use("/api/program", programRoutes);
-	app.use("/api/programs", programsRoutes);
-	app.use("/api/programs-list", ProgramsListRoutes);
+	// Every endpoint of the contract goes through route() (Origin check, session, input parsing, response check).
+	const route = createRoute(app, { appOrigin, checkResponses: process.env.NODE_ENV !== "production" });
+	for (const area of [health, auth, log, program, programs, programsList]) area.register(route);
 	routes?.(app);
 	app.use("/api", apiNotFound);
 

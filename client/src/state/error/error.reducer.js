@@ -1,3 +1,5 @@
+import { isApiError } from "@/api/call";
+
 import { errorActionTypes as $ } from "./error.types";
 
 const INITIAL_STATE = {
@@ -10,7 +12,13 @@ const errorReducer = (state = INITIAL_STATE, action) => {
 	switch (action.type) {
 		case $.GET_ERROR: {
 			const { response, message } = action.payload;
-			if (response)
+			if (isApiError(action.payload))
+				return {
+					msg: action.payload.body?.error?.message ?? action.payload.message,
+					status: action.payload.status,
+					id: undefined,
+				};
+			else if (response)
 				return {
 					msg: response.data?.error?.message,
 					status: response.status,

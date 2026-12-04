@@ -7,7 +7,7 @@ import {
 	getRestLevelStyles,
 } from "@/containers/tracker/components/entry/entry.utils";
 import { getConvertedLocalProgramsList } from "@/state/programs-list/programs-list.utils";
-import { getConfig, getTokenConfig, isIncognito } from "@/state/utils";
+import { isIncognito } from "@/state/utils";
 import {
 	duplicateArrayItem,
 	extractArrayItem,
@@ -29,23 +29,6 @@ describe("getConvertedLocalProgramsList", () => {
 });
 
 describe("@/state/utils", () => {
-	it("getConfig returns JSON content-type headers, a fresh object each call", () => {
-		expect(getConfig()).toEqual({ headers: { "Content-Type": "application/json" } });
-		expect(getConfig()).not.toBe(getConfig());
-	});
-
-	it("getTokenConfig adds x-auth-token when the user has a token", () => {
-		const getState = () => ({ user: { token: "t0k" } });
-		expect(getTokenConfig(getState)).toEqual({
-			headers: { "Content-Type": "application/json", "x-auth-token": "t0k" },
-		});
-	});
-
-	it("getTokenConfig omits the header when there is no token", () => {
-		const getState = () => ({ user: { token: null } });
-		expect(getTokenConfig(getState)).toEqual(getConfig());
-	});
-
 	it("isIncognito reads user.isIncognito", () => {
 		expect(isIncognito(() => ({ user: { isIncognito: true } }))).toBe(true);
 		expect(isIncognito(() => ({ user: { isIncognito: false } }))).toBe(false);

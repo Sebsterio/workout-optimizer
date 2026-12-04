@@ -5,6 +5,8 @@
 // Set BASE_URL to test another server (default http://localhost:5000).
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:5000").replace(/\/$/, "");
+// Unsafe methods need an Origin equal to the server's APP_URL (CSRF check); a browser sends it, fetch doesn't.
+const ORIGIN = process.env.APP_URL || "http://localhost:3000";
 const stamp = Date.now();
 const user = {
 	name: "Smoke Test",
@@ -18,7 +20,7 @@ let registeredToken = null;
 
 // expected: one status code or an array of allowed codes.
 async function call(method, path, body, expected) {
-	const headers = { "Content-Type": "application/json" };
+	const headers = { "Content-Type": "application/json", Origin: ORIGIN };
 	if (token) headers["x-auth-token"] = token;
 	const res = await fetch(BASE_URL + path, {
 		method,
@@ -55,8 +57,8 @@ async function cleanup() {
 
 let failed = false;
 try {
-	// Reachability only: the endpoint answers 404 "No programs found" until a program is published.
-	await step("GET /api/programs/public", () => call("GET", "/api/programs/public", undefined, [200, 404]));
+	// Reachability only.
+	await step("GET /api/programs/public", () => call("GET", "/api/programs/public", undefined, 200));
 
 	const registered = await step("register", () => call("POST", "/api/auth/register", user, 200));
 	if (!registered?.token) throw new Error("register: no token in response");

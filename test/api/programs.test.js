@@ -1,4 +1,4 @@
-// Characterization tests for server/routes/api/programs.js.
+// Characterization tests for server/routes/programs.ts.
 import { describe, expect, it, vi } from "vitest";
 
 import { Program, ProgramsList, authGuardTests, authed, api, registerUser, useDatabase } from "./helpers.js";
@@ -9,12 +9,12 @@ const DATE = "2020-05-01T10:00:00.000Z";
 const make = (userId, id, extra = {}) => Program.create({ userId, id, name: `Program ${id}`, fields: "[]", ...extra });
 
 describe("GET /api/programs/public", () => {
-	it("404 No programs found when no program is public", async () => {
+	it("200 with [] when no program is public", async () => {
 		const user = await registerUser();
 		await make(user.id, "private-1");
 		const res = await api().get("/api/programs/public");
-		expect(res.status).toBe(404);
-		expect(res.body).toEqual({ error: { code: "not_found", message: "No programs found" } });
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual([]);
 	});
 
 	it("200 with public programs only, without a token", async () => {
@@ -79,6 +79,19 @@ describe("POST /api/programs/sync", () => {
 		expect(res.body[1]).toBe("standard");
 		expect(res.body[2]).toBeNull();
 		expect(res.body[3]).toMatchObject({ id: "a", name: "Program a" });
+	});
+
+	// ADR 0023: every query is scoped to the session user. Found by the step 7 review.
+	it("another user's private program in the saved list syncs as null; a public one is returned", async () => {
+		const owner = await registerUser();
+		const user = await registerUser();
+		await make(owner.id, "private1");
+		await make(undefined, "pub1", { isPublic: true, author: "Guest" });
+		await ProgramsList.create({ userId: user.id, saved: ["private1", "pub1"], dateModified: DATE });
+		const res = await sync(user);
+		expect(res.status).toBe(200);
+		expect(res.body[0]).toBeNull();
+		expect(res.body[1]).toMatchObject({ id: "pub1", isPublic: true });
 	});
 
 	it("200 with an empty array for an empty saved list when the dates differ", async () => {

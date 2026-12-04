@@ -10,6 +10,7 @@ export class App {
 	}
 
 	navLink(name) {
+		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		return this.header.getByRole("link", { name: new RegExp(`^${name} ${name}$`) });
 	}
 
