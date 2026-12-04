@@ -46,6 +46,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   `/api/library`, with the hybrid logical clock in `shared/src/hlc.ts`. Spike A's scenarios are API tests. The old
   endpoints still serve today's client (their `Program` model now uses `legacyPrograms`). The flaky 401 after sign-up
   (#126) was a test-helper bug, fixed in step 9. Follow-up: #128 (cap log-entry params).
+  Step 10 (#96) is done: the client runs on Dexie (`client/src/data/`) with the sync service, and Redux and its
+  packages are gone. The UI follows the record model (field ids, one value per param, icon keys, local dates).
+  Joining an account merges local data, but a device last used by another account clears first. An expired session
+  keeps local data (#124). The end-to-end suite has a two-browser sync test.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -98,7 +102,7 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- Step 10 (#96): the client on Dexie and the sync service; Redux goes.
+- Step 11 (#97): retire the old endpoints, their models and their M2 tests.
 - **The first usage-limit reset (session B, step 9):** the limit stopped the run between review rounds, so no
   subagent was running and no request was waiting. After the reset the run resumed from the fix plan posted on PR #127
   with nothing lost. The retry watchdog itself wasn't exercised.

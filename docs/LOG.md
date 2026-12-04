@@ -581,3 +581,15 @@ when the history of a past change matters.
 - 2026-12-04, **the first usage-limit stop in session B:** the 5-hour limit cut the run off during step 9's review
   fixes, which hadn't started. The fix plan was posted on PR #127 first. After the reset the run resumed from that
   plan with nothing lost; no subagent was running at the time.
+- 2026-12-04, step 10 (#96): tests first for the data layer and the sync service (test-writer). The tests were
+  checked against a throwaway reference implementation, which the implementer then reviewed and finished. The UI
+  migration followed in a second run (migrator). Forced or surprising:
+  - **A fresh device could reset an account.** Pushing every local record on sign-in would let a never-used device's
+    starter program and settings win last-write-wins, because their stamps are newer. An unchanged starter is now
+    dropped before joining.
+  - **Signing in as another user would have merged the previous account's data into the new one.** The device now
+    remembers its account (`meta.accountId`) and clears first.
+  - **Dexie throws `PrematureCommitError`** when a transaction's scope function returns a native promise from a plain
+    arrow function; the write path wraps it as `async () => fn()`.
+  - **`fake-indexeddb/auto` must load before Dexie.** The import sorter moved it, so it now sits in its own first
+    setup file.
