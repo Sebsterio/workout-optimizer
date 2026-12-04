@@ -1,5 +1,3 @@
-import React from "react";
-
 import "./column.scss";
 
 const Column = ({ head, body, isToday, isSide }) => {

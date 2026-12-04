@@ -1,9 +1,9 @@
 import axios from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { updateLogEntry } from "state/log/log.operations";
-import { modifyProgram, updateRemotePrograms } from "state/programs/programs.operations";
-import { closeAccount } from "state/user/user.operations";
+import { updateLogEntry } from "@/state/log/log.operations";
+import { modifyProgram, updateRemotePrograms } from "@/state/programs/programs.operations";
+import { closeAccount } from "@/state/user/user.operations";
 
 vi.mock("axios", () => ({
 	default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },

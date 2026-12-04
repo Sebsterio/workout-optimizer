@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Button, Heading, Input, Stack, Text } from "components";
+import { Button, Heading, Input, Stack, Text } from "@/components";
 
 const AuthForm = ({ mode, goBack, login, register, update, connect, remove }) => {
 	const [name, setName] = useState("");

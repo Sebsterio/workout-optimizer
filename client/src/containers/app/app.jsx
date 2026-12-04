@@ -1,12 +1,12 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { Route, Switch } from "react-router-dom";
 
-import Header from "components/header";
-import Spinner from "components/spinner";
-import AccountPage from "containers/account";
-import Alert from "containers/alert";
-import Modal from "containers/modal";
-import routes from "routes";
+import Header from "@/components/header";
+import Spinner from "@/components/spinner";
+import AccountPage from "@/containers/account";
+import Alert from "@/containers/alert";
+import Modal from "@/containers/modal";
+import routes from "@/routes";
 
 import "./app.scss";
 

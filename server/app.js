@@ -45,10 +45,10 @@ app.use("/api/programs-list", ProgramsListRoutes);
 
 // Serve static assets in production
 if (process.env.NODE_ENV === "production") {
-	app.use(express.static(path.join(import.meta.dirname, "..", "client", "build")));
+	app.use(express.static(path.join(import.meta.dirname, "..", "client", "dist")));
 	app.get("*", (req, res) => {
 		res.sendFile(
-			path.resolve(import.meta.dirname, "..", "client", "build", "index.html")
+			path.resolve(import.meta.dirname, "..", "client", "dist", "index.html")
 		);
 	});
 }

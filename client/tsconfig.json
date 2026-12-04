@@ -1,0 +1,15 @@
+// Type checking for the client (`npm run typecheck`).
+{
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"jsx": "react-jsx",
+		"lib": ["es2024", "dom", "dom.iterable"],
+		"types": ["vite/client"],
+		"paths": {
+			"@/*": ["./src/*"]
+		}
+	},
+	"include": ["src"]
+}

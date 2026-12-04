@@ -1,6 +1,4 @@
-import React from "react";
-
-import getDateInfo from "utils/date";
+import getDateInfo from "@/utils/date";
 
 import { Column, Entry } from "../index";
 

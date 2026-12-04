@@ -1,5 +1,3 @@
-import React from "react";
-
 import { getCompletion, getDetailsString, getIntensity, getRestLevelStyles } from "./entry.utils";
 
 import "./entry.scss";

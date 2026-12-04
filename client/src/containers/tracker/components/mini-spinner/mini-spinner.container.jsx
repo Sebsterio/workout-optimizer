@@ -1,8 +1,7 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { getIsLogSynced, getIsLogSyncing } from "state/log/log.selectors";
-import { getIsIncognito } from "state/user/user.selectors";
+import { getIsLogSynced, getIsLogSyncing } from "@/state/log/log.selectors";
+import { getIsIncognito } from "@/state/user/user.selectors";
 
 import MiniSpinner from "./mini-spinner.component";
 

@@ -1,5 +1,3 @@
-import React from "react";
-
 import "./icon.scss";
 
 const getScaleFromSize = (size) => {

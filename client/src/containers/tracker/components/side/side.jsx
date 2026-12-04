@@ -1,5 +1,3 @@
-import React from "react";
-
 import { Column, MiniSpinner, TrackerField } from "../index";
 
 const Side = ({ fields }) => {

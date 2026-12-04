@@ -5,16 +5,16 @@ import {
 	getDetailsString,
 	getIntensity,
 	getRestLevelStyles,
-} from "containers/tracker/components/entry/entry.utils";
-import { getConvertedLocalProgramsList } from "state/programs-list/programs-list.utils";
-import { getConfig, getTokenConfig, isIncognito } from "state/utils";
+} from "@/containers/tracker/components/entry/entry.utils";
+import { getConvertedLocalProgramsList } from "@/state/programs-list/programs-list.utils";
+import { getConfig, getTokenConfig, isIncognito } from "@/state/utils";
 import {
 	duplicateArrayItem,
 	extractArrayItem,
 	moveArrayItem,
 	removeArrayItem,
 	replaceArrayItem,
-} from "utils/array";
+} from "@/utils/array";
 
 describe("getConvertedLocalProgramsList", () => {
 	it("maps saved programs to their ids and passes dateModified through", () => {
@@ -28,7 +28,7 @@ describe("getConvertedLocalProgramsList", () => {
 	});
 });
 
-describe("state/utils", () => {
+describe("@/state/utils", () => {
 	it("getConfig returns JSON content-type headers, a fresh object each call", () => {
 		expect(getConfig()).toEqual({ headers: { "Content-Type": "application/json" } });
 		expect(getConfig()).not.toBe(getConfig());
@@ -52,7 +52,7 @@ describe("state/utils", () => {
 	});
 });
 
-describe("utils/array", () => {
+describe("@/utils/array", () => {
 	it("replaceArrayItem replaces by identity and returns a new array", () => {
 		const a = {};
 		const b = {};

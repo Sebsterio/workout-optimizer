@@ -4,11 +4,10 @@ import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router-dom";
 import { PersistGate } from "redux-persist/integration/react";
 
-import AppContainer from "containers/app";
-import { persistor, store } from "state";
+import AppContainer from "@/containers/app";
+import { persistor, store } from "@/state";
 
-// import * as serviceWorker from "./serviceWorker";
-import "style/global/index.scss";
+import "@/style/global/index.scss";
 
 ReactDOM.render(
 	<React.StrictMode>
@@ -22,5 +21,3 @@ ReactDOM.render(
 	</React.StrictMode>,
 	document.getElementById("root")
 );
-
-// serviceWorker.unregister();

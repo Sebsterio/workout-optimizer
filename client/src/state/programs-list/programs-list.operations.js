@@ -1,6 +1,6 @@
 import axios from "axios";
 
-import { getError } from "state/error/error.actions";
+import { getError } from "@/state/error/error.actions";
 
 import { getTokenConfig, isIncognito } from "../utils";
 

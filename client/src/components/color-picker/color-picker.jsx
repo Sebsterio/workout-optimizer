@@ -1,6 +1,4 @@
-import React from "react";
-
-import { Picker } from "components/picker";
+import { Picker } from "@/components/picker";
 
 export const ColorPicker = ({ items, selectedId, onSelect: handleSelect }) => {
 	return (

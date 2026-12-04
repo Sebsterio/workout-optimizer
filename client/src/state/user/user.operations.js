@@ -1,23 +1,23 @@
 import axios from "axios";
 
 // error
-import { clearError, getError } from "state/error/error.actions";
-import { clearLocalLog } from "state/log/log.actions";
+import { clearError, getError } from "@/state/error/error.actions";
+import { clearLocalLog } from "@/state/log/log.actions";
 // log
-import { createRemoteLog, removeRemoteLog, syncLog } from "state/log/log.operations";
-import { clearLocalProgramsList } from "state/programs-list/programs-list.actions";
+import { createRemoteLog, removeRemoteLog, syncLog } from "@/state/log/log.operations";
+import { clearLocalProgramsList } from "@/state/programs-list/programs-list.actions";
 // programs-list
 import {
 	createRemoteProgramsList,
 	removeRemoteProgramsList,
-} from "state/programs-list/programs-list.operations";
-import { clearLocalPrograms, setCurrentStandardProgram } from "state/programs/programs.actions";
+} from "@/state/programs-list/programs-list.operations";
+import { clearLocalPrograms, setCurrentStandardProgram } from "@/state/programs/programs.actions";
 // programs
 import {
 	removeAllRemotePrivatePrograms,
 	syncPrograms,
 	updateRemotePrograms,
-} from "state/programs/programs.operations";
+} from "@/state/programs/programs.operations";
 
 // other
 import { getConfig, getTokenConfig } from "../utils";

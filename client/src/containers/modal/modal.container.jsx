@@ -1,8 +1,7 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { closeModal } from "state/modal/modal.actions";
-import { getData, getIsOpen, getMode } from "state/modal/modal.selectors";
+import { closeModal } from "@/state/modal/modal.actions";
+import { getData, getIsOpen, getMode } from "@/state/modal/modal.selectors";
 
 import Modal from "./modal";
 

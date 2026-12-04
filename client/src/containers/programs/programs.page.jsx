@@ -1,7 +1,6 @@
-import React from "react";
 import { Redirect } from "react-router-dom";
 
-import { Button, Heading, Menu, Page, Row, Stack } from "components";
+import { Button, Heading, Menu, Page, Row, Stack } from "@/components";
 
 import { ProgramsListFetched, ProgramsListSaved } from "./components";
 

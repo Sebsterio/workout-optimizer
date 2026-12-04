@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 import {
 	Button,
@@ -10,7 +10,7 @@ import {
 	Stack,
 	TextArea,
 	TextInput,
-} from "components";
+} from "@/components";
 
 import { ProgramFieldSnippet } from "./components";
 

@@ -1,10 +1,9 @@
-import React from "react";
 import { connect } from "react-redux";
 import { withRouter } from "react-router-dom";
 
-import { closeModal } from "state/modal/modal.actions";
-import { activateProgram, saveFetchedProgram } from "state/programs/programs.operations";
-import { getIsActivated, getIsSaved } from "state/programs/programs.selectors";
+import { closeModal } from "@/state/modal/modal.actions";
+import { activateProgram, saveFetchedProgram } from "@/state/programs/programs.operations";
+import { getIsActivated, getIsSaved } from "@/state/programs/programs.selectors";
 
 import ProgramPreview from "./program-preview";
 
