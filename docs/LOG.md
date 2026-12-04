@@ -535,3 +535,19 @@ when the history of a past change matters.
     to typecheck shared's `.ts` imports.
   - **dotenv 8's types don't resolve under `nodenext`;** `server/dotenv.d.ts` declares them until dotenv goes (step
     12's dependency bumps).
+- 2026-12-04, step 7 merged (PR #120, b71a2af). The reviewer's first pass found that the old programs sync read
+  other users' private programs by id; fixed in the PR (scoped read), with three smaller fixes. Follow-up #121.
+- 2026-12-04, step 8 (#94), Better Auth. Forced or surprising (the verified facts are in ADR 0024's addendum):
+  - **Better Auth skips its origin check under Vitest** (`NODE_ENV=test` or `TEST`). Found by the test-writer;
+    `disableOriginCheck: false` makes it explicit.
+  - **Better Auth deletes an account without a password when the session is fresh;** a `before` hook requires it.
+  - **Playwright's `extraHTTPHeaders` broke Google Fonts:** a per-context `X-Forwarded-For` (to keep each test under
+    the sign-up limit) went to fonts.googleapis.com too and failed its CORS preflight, with console errors in 15
+    tests. The fixture adds the header to the app's `/api/` requests only, with `context.route`.
+  - **Better Auth's client captures `fetch` at import;** `client/src/api/auth.ts` passes a `customFetchImpl` that
+    looks `fetch` up per call, so tests can stub it.
+  - **The old client deleted the log, list and programs before the password was checked** on account deletion. Now
+    one `delete-user` call does it all on the server, after the password check.
+  - **Old browsers kept the JWT in persisted state;** a redux-persist migration (version 1) drops `user.token`.
+  - `npm run dev` + smoke on the dev database created Better Auth's collections there. The old `users` collection
+    is abandoned (ADR 0013); the user is asked to drop it.
