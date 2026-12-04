@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 
-const auth = require("../../middleware/auth");
-const Log = require("../../models/log");
+import auth from "../../middleware/auth.js";
+import Log from "../../models/log.js";
 
 const router = express.Router();
 
@@ -92,4 +92,4 @@ router.post("/entry", auth, async (req, res) => {
 
 // ----------------------------------------------------------------
 
-module.exports = router;
+export default router;

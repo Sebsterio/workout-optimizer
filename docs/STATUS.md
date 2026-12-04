@@ -1,12 +1,16 @@
 # Status
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 A snapshot of the current state: rewrite it when the state changes, don't append to it. History is in
 [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M3 (stack decisions) is done, prompt audit included (#79). M4 is next; its unattended-run setup is done.
+- **Milestone:** M4 (migration) is running unattended on the `m4` branch (ADR 0028), session A (steps 1–6). M3 is
+  done, prompt audit included (#79).
+- **M4 progress:** step 1 (#87, workspaces and TypeScript scaffolding) is done: npm workspaces `client`, `server`,
+  `shared` with one root lockfile; ESM in the root, `server` and `shared` (the client follows with Vite in step 2);
+  TypeScript 6.0.3 configs and `npm run typecheck`; the server runs `server/server.js` with `node --watch` in dev.
 - **Stack decided** (ADRs 0016–0027, [index](decisions/README.md)):
   - TypeScript 6 in npm workspaces (`client`, `server`, `shared`), with Zod schemas shared by client and server.
   - Vite 8, React 19 and React Router 8.
@@ -22,9 +26,8 @@ A snapshot of the current state: rewrite it when the state changes, don't append
   - Password reset by email is in v1 and built in M6.
 - **M4 plan:** 12 ordered issues, #87–#98, listed in epic #28. Every open bug and security issue is mapped to the step
   that closes it.
-- **Build:** on Node 26.14, `npm ci`, `npm ci --prefix client` and `npm run client-build` pass, locally and in CI
-  (`install-build`). `npm run dev` and production mode run, and `node scripts/smoke.mjs` passes against both. Client
-  lint (ESLint and stylelint) is clean.
+- **Build:** on Node 26.14, one root `npm ci`, `npm run typecheck`, `npm run lint` and `npm run client-build` pass,
+  locally and in CI. `node scripts/smoke.mjs` passes against `npm run dev`.
 - **Tests** (characterization, M2; commands in the README "Testing" section):
   - Vitest, `npm test`:
     - API tests, `test/api`: all 19 endpoints and a route inventory, against an in-memory MongoDB 7.0.48;
@@ -58,10 +61,10 @@ A snapshot of the current state: rewrite it when the state changes, don't append
     on a real PR is covered by tests only (#104).
 
 ## Next step
-- The user applies the runbook fix on #104 (step 7 of the step loop: read the head SHA in its own command, then
-  merge alone), by PR into `m4`. Then the user launches session A (steps 1–6) from the command in the M4 run
-  setup summary: Windows Terminal, `CLAUDE_CODE_RETRY_WATCHDOG=1`, `/autocompact 400K` and the `/goal` text.
-- Waiting on the user: deleting the leftover spike folder `C:/wo-spike-toolchain`.
+- Session A continues with step 2 (#88): Vite, ESLint 10 flat config and stylelint (CRA out).
+- Waiting on the user:
+  - the CLAUDE.md "Commands" update for one root `npm ci`, posted as a diff on #104;
+  - deleting the leftover spike folder `C:/wo-spike-toolchain`.
 
 ## Open decisions (the user's)
 Flags from the prompt audits, left unedited:

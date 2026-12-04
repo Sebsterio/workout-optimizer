@@ -23,3 +23,6 @@ yarn-debug.log*
 yarn-error.log*
 
 .env
+
+# stylelint cache (.stylelintrc.js sets cache: true)
+.stylelintcache

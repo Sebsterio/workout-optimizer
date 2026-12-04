@@ -3,21 +3,18 @@
 // This is the only file that knows how the app is built (server/app.js exports an Express app). If M4 changes the
 // server framework, change `api()` here and the tests stay as they are.
 //
-// The app and Mongoose are loaded with Node's own require, so the app and the tests share one Mongoose instance.
-import { createRequire } from "node:module";
+// The app and the tests both import Mongoose through the same module, so they share one Mongoose instance.
+import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import app from "../../server/app.js";
+import Log from "../../server/models/log.js";
+import Program from "../../server/models/program.js";
+import ProgramsList from "../../server/models/programs-list.js";
+import User from "../../server/models/user.js";
 
-const require = createRequire(import.meta.url);
-
-export const mongoose = require("mongoose");
-export const app = require("../../server/app.js");
-export const User = require("../../server/models/user.js");
-export const Log = require("../../server/models/log.js");
-export const Program = require("../../server/models/program.js");
-export const ProgramsList = require("../../server/models/programs-list.js");
-
-export const jwt = require("jsonwebtoken");
+export { app, jwt, Log, mongoose, Program, ProgramsList, User };
 
 /** A supertest agent for the app. */
 export const api = () => request(app);

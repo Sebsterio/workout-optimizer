@@ -1,17 +1,17 @@
 // Builds the Express app. Importing this file has no side effects beyond Mongoose's strictQuery setting: it doesn't
-// load .env, connect to MongoDB or listen. server.js does those, and tests import the app directly.
+// load .env, connect to MongoDB or listen. server/server.js does those, and tests import the app directly.
 
-const express = require("express");
-const mongoose = require("mongoose");
-const path = require("path");
-const cors = require("cors");
-const compression = require("compression");
+import express from "express";
+import mongoose from "mongoose";
+import path from "path";
+import cors from "cors";
+import compression from "compression";
 
-const authRoutes = require("./routes/api/auth");
-const logRoutes = require("./routes/api/log");
-const programRoutes = require("./routes/api/program");
-const programsRoutes = require("./routes/api/programs");
-const ProgramsListRoutes = require("./routes/api/programs-list");
+import authRoutes from "./routes/api/auth.js";
+import logRoutes from "./routes/api/log.js";
+import programRoutes from "./routes/api/program.js";
+import programsRoutes from "./routes/api/programs.js";
+import ProgramsListRoutes from "./routes/api/programs-list.js";
 
 const app = express();
 
@@ -22,7 +22,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 if (process.env.NODE_ENV !== "production") {
-	const morgan = require("morgan");
+	const { default: morgan } = await import("morgan");
 	app.use(morgan("dev"));
 }
 
@@ -45,12 +45,12 @@ app.use("/api/programs-list", ProgramsListRoutes);
 
 // Serve static assets in production
 if (process.env.NODE_ENV === "production") {
-	app.use(express.static(path.join(__dirname, "..", "client", "build")));
+	app.use(express.static(path.join(import.meta.dirname, "..", "client", "build")));
 	app.get("*", (req, res) => {
 		res.sendFile(
-			path.resolve(__dirname, "..", "client", "build", "index.html")
+			path.resolve(import.meta.dirname, "..", "client", "build", "index.html")
 		);
 	});
 }
 
-module.exports = app;
+export default app;

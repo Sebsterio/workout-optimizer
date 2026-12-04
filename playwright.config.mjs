@@ -1,4 +1,4 @@
-// End-to-end tests (M2): Chromium against a production build of the client, served by server.js and backed by an
+// End-to-end tests (M2): Chromium against a production build of the client, served by server/server.js and backed by an
 // in-memory MongoDB (test/e2e/server.mjs). Build first: `npm run client-build; npm run test:e2e`.
 import { defineConfig, devices } from "@playwright/test";
 

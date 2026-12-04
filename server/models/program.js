@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const Schema = mongoose.Schema;
 
@@ -22,4 +22,4 @@ const ProgramSchema = new Schema({
 
 const Program = mongoose.model("program", ProgramSchema);
 
-module.exports = Program;
+export default Program;

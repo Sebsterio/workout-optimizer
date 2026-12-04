@@ -31,11 +31,13 @@ Copy-Item client/.env.example client/.env
 
 ```powershell
 npm ci
-npm ci --prefix client
 npm run dev
 ```
 
-`npm run dev` starts the API on http://localhost:5000 (restarted by nodemon on changes) and the client dev server on
+The repo is one npm workspace project: `client/` (the React app), `server/` (the Express API) and `shared/` (code both
+use). One `npm ci` at the root installs all three, from the one root `package-lock.json`.
+
+`npm run dev` starts the API on http://localhost:5000 (restarted by `node --watch` on changes) and the client dev server on
 http://localhost:3000, which proxies `/api` to the API. Open http://localhost:3000.
 
 ### Smoke test
@@ -59,6 +61,13 @@ $env:NODE_ENV='production'; npm start
 The API then serves the built client from `client/build` at http://localhost:5000. Run
 `Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
 mode.
+
+### Checks
+
+```powershell
+npm run lint        # ESLint and stylelint on the client; fails on any warning
+npm run typecheck   # TypeScript (tsc --noEmit) in every workspace
+```
 
 ## Testing
 The tests pin today's behaviour, known bugs included, so later migrations can be checked against it (M2). None of them

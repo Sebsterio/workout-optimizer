@@ -1,9 +1,9 @@
-const express = require("express");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
+import express from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
-const auth = require("../../middleware/auth");
-const User = require("../../models/user");
+import auth from "../../middleware/auth.js";
+import User from "../../models/user.js";
 
 const router = express.Router();
 
@@ -119,4 +119,4 @@ router.post("/delete", auth, async (req, res) => {
 
 // ----------------------------------------------------------------
 
-module.exports = router;
+export default router;

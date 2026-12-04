@@ -4,43 +4,41 @@
 	"version": "1.0.0",
 	"author": "Sebastian Rosloniec",
 	"license": "MIT",
-	"main": "server.js",
+	"private": true,
+	"type": "module",
+	"workspaces": [
+		"client",
+		"server",
+		"shared"
+	],
 	"scripts": {
-		"client": "npm start --prefix client",
+		"dev": "concurrently --kill-others-on-fail \"npm run dev -w server\" \"npm start -w client\"",
+		"start": "npm start -w server",
+		"server": "npm run dev -w server",
+		"client": "npm start -w client",
+		"client-build": "npm run build -w client",
 		"test": "node scripts/vitest.mjs run",
 		"test:api": "node scripts/vitest.mjs run --project api",
 		"test:e2e": "playwright test",
 		"test:e2e:ui": "playwright test --ui",
 		"test:e2e:debug": "playwright test --debug",
 		"client-test": "node scripts/vitest.mjs run --project unit",
-		"client-install": "npm install --prefix client",
-		"client-build": "npm run build --prefix client",
-		"lint": "npm run lint:script --prefix client -- --max-warnings 0 && npm run lint:styles --prefix client",
-		"start": "node server.js",
-		"server": "nodemon server.js",
-		"dev": "concurrently --kill-others-on-fail \"npm run server\" \"npm run client\"",
-		"deploy": "git push origin && git push heroku master",
-		"heroku-postbuild": "cd client && npm install && npm install --only=dev --no-shrinkwrap && npm run build"
-	},
-	"dependencies": {
-		"bcryptjs": "^2.4.3",
-		"body-parser": "^1.19.0",
-		"compression": "^1.7.4",
-		"concurrently": "^3.6.0",
-		"config": "^3.0.1",
-		"cors": "^2.8.5",
-		"dotenv": "^8.2.0",
-		"express": "^4.16.3",
-		"jsonwebtoken": "^9.0.2",
-		"mongoose": "^6.13.13"
+		"lint": "npm run lint:script -w client -- --max-warnings 0 && npm run lint:styles -w client",
+		"typecheck": "npm run typecheck --workspaces"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.2",
+		"@types/node": "^26.6.11",
+		"concurrently": "^3.6.0",
 		"mongodb-memory-server": "^11.4.0",
-		"morgan": "^1.10.0",
-		"nodemon": "^3.0.3",
 		"supertest": "^7.3.2",
+		"typescript": "~6.0.3",
 		"vitest": "^5.1.2"
+	},
+	"overrides": {
+		"react-scripts": {
+			"typescript": "$typescript"
+		}
 	},
 	"engines": {
 		"node": "26.x",

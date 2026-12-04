@@ -1,4 +1,4 @@
-// #38: an unhandled rejection in a route handler takes the whole server down. This needs the real server.js in a child
+// #38: an unhandled rejection in a route handler takes the whole server down. This needs the real server/server.js in a child
 // process, because the same rejection inside the test process would fail the Vitest run.
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
@@ -24,12 +24,12 @@ afterEach(() => {
 	child = undefined;
 });
 
-/** Starts `node server.js` against its own database and resolves once it has listened and connected. */
+/** Starts `node server/server.js` against its own database and resolves once it has listened and connected. */
 async function startServer() {
 	const port = await freePort();
 	const mongoUri = inject("mongoUri").replace(/\/?$/, "/crash-test");
 	let output = "";
-	child = spawn(process.execPath, ["server.js"], {
+	child = spawn(process.execPath, ["server/server.js"], {
 		cwd: root,
 		env: { ...process.env, MONGO_URI: mongoUri, PORT: String(port), JWT_SECRET: "test-jwt-secret", NODE_ENV: "test" },
 		stdio: ["ignore", "pipe", "pipe"],
