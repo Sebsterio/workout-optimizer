@@ -2,7 +2,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Guarded, RequireAccount, RouteErrorBoundary } from "@/containers/guards";
 import { addLocalSavedProgram } from "@/state/programs/programs.actions";
@@ -56,13 +56,18 @@ describe("Route table", () => {
 		expect(screen.getByRole("heading", { name: "Programs Page" })).toBeVisible();
 	});
 
+	// RR stores the index of the current entry in globalThis.history.state; MemoryRouter doesn't, so tests set it
+	afterEach(() => globalThis.history.replaceState(null, ""));
+
 	it("Done returns to the programs list when the editor was opened directly", async () => {
+		globalThis.history.replaceState({ idx: 0 }, "");
 		renderApp("/programs/p1/edit", { store: withProgram() });
 		await userEvent.click(screen.getByRole("button", { name: "Done" }));
 		expect(getPath()).toBe("/programs/private");
 	});
 
 	it("Done goes back to the previous page when there is one", async () => {
+		globalThis.history.replaceState({ idx: 2 }, "");
 		renderApp(["/", "/programs/private", "/programs/p1/edit"], { store: withProgram() });
 		await userEvent.click(screen.getByRole("button", { name: "Done" }));
 		expect(getPath()).toBe("/programs/private");

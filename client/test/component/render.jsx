@@ -24,7 +24,7 @@ export const getPath = () => probe.path;
 
 const wrap = (store, url, children) => (
 	<Provider store={store}>
-		<MemoryRouter initialEntries={Array.isArray(url) ? url : [url]}>
+		<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
 			{children}
 			<LocationProbe />
 		</MemoryRouter>
