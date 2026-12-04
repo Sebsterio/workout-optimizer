@@ -1,7 +1,7 @@
 // Signing in and out, and deleting the account, with the local data (the successors of the Redux logout and
 // closeAccount thunk tests: #36 sign-out failures, #44 absolute paths, the delete flow).
 import { db } from "@/data/db.ts";
-import { getMode } from "@/data/meta.ts";
+import { getMeta, getMode, setMeta } from "@/data/meta.ts";
 import { saveProgram } from "@/data/programs.ts";
 import { startSync } from "@/sync/sync-service.ts";
 import { screen, waitFor } from "@testing-library/react";
@@ -250,5 +250,116 @@ describe("Sign up", () => {
 
 		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
 		expect(await getMode()).toBe("account");
+	});
+});
+
+// #124 and the account switch: the device remembers whose data it holds (meta.accountId)
+describe("An expired session, and signing in as another user", () => {
+	const EXPIRED = "Your session has expired. Sign in again to keep syncing.";
+
+	// A device that joined account u1 and has a program; `pending` leaves its change unsent
+	const joinedDevice = async ({ pending }) => {
+		await startAccount();
+		await setMeta("accountId", "u1");
+		await userData();
+		if (!pending) await db.outbox.clear();
+	};
+
+	const signInAs = async (id, name) => {
+		let signedIn = false;
+		const signOutRequests = [];
+		server.use(
+			http.post("*/api/auth/sign-in/email", () => {
+				signedIn = true;
+				return HttpResponse.json({ user: { id, name, email: `${id}@example.com` }, token: "t" });
+			}),
+			http.post("*/api/auth/sign-out", () => {
+				signOutRequests.push(1);
+				return HttpResponse.json({ success: true });
+			})
+		);
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), `${id}@example.com`);
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+		return { isSignedIn: () => signedIn, signOutRequests };
+	};
+
+	it("shows an alert, keeps the data and the outbox, and offers to sign in (#124)", async () => {
+		await joinedDevice({ pending: true });
+		await renderAt(Account, { url: "/account" });
+
+		expect(await screen.findByText(EXPIRED)).toBeVisible();
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.outbox.get(`program:${P1}`)).toBeDefined();
+		expect(await getMode()).toBe("account");
+	});
+
+	it("shows no alert for a device that was never in account mode", async () => {
+		await renderAt(Account, { url: "/account" });
+		expect(screen.queryByText(EXPIRED)).toBeNull();
+	});
+
+	it("signing in as the same user syncs what was pending, without clearing", async () => {
+		await joinedDevice({ pending: true });
+		const fake = new FakeSyncServer();
+		server.use(http.post("*/api/sync", fake.handle));
+		let signedIn = false;
+		stop = startSync({ isSignedIn: () => signedIn, debounceMs: 60_000, intervalMs: 60_000 });
+		server.use(
+			http.post("*/api/auth/sign-in/email", () => {
+				signedIn = true;
+				return HttpResponse.json({
+					user: { id: "u1", name: "Ann", email: "u1@example.com" },
+					token: "t",
+				});
+			})
+		);
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), "u1@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+
+		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("signing in as another user, with nothing unsent: clears the previous account's data first", async () => {
+		await joinedDevice({ pending: false });
+		const confirm = vi.spyOn(globalThis, "confirm");
+		await signInAs("u2", "Bob");
+
+		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		expect(confirm).not.toHaveBeenCalled();
+		expect(await db.programs.get(P1)).toBeUndefined();
+		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
+	});
+
+	it("another user with unsent changes: asks with the count; Cancel signs the new session out and keeps the data", async () => {
+		await joinedDevice({ pending: true });
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		const { signOutRequests } = await signInAs("u2", "Bob");
+
+		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0][0]).toMatch(
+			/^\d+ changes? from the previous account (hasn't|haven't) been sent and will be lost/
+		);
+		await waitFor(() => expect(signOutRequests).toHaveLength(1));
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+		expect(screen.queryByRole("heading", { name: /Welcome/ })).toBeNull();
+	});
+
+	it("another user with unsent changes: OK clears them and joins the new account", async () => {
+		await joinedDevice({ pending: true });
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		await signInAs("u2", "Bob");
+
+		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		expect(await db.programs.get(P1)).toBeUndefined();
 	});
 });

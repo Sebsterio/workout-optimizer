@@ -4,8 +4,9 @@
 import * as authApi from "@/api/auth.ts";
 import type { SessionUser } from "@/api/auth.ts";
 import { isApiError } from "@/api/call.ts";
+import { useAlert } from "@/contexts/alert.tsx";
 import { clearLocalData, dropPristineDefaults, enqueueAll } from "@/data/local-data.ts";
-import { countPending, getMode, setMode } from "@/data/meta.ts";
+import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter } from "@/data/programs.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import {
@@ -42,18 +43,36 @@ const AuthContext = createContext<AuthValue | null>(null);
  * being newer), everything else is queued for the server, then the first sync runs; the starter program comes back
  * when the account has no program.
  */
-async function joinAccount() {
+async function joinAccount(user: SessionUser): Promise<boolean> {
+	// The data on the device belongs to the account it last joined. Another user must not inherit it.
+	const previous = await getMeta("accountId");
+	if (previous && previous !== user.id) {
+		const unsent = await countPending();
+		if (
+			unsent > 0 &&
+			!window.confirm(
+				`${unsent} ${unsent === 1 ? "change" : "changes"} from the previous account ${unsent === 1 ? "hasn't" : "haven't"} been sent and will be lost. Continue?`
+			)
+		)
+			return false;
+		await clearLocalData();
+	}
 	await dropPristineDefaults();
 	await enqueueAll();
 	await setMode("account");
+	await setMeta("accountId", user.id);
 	await syncNow();
 	await ensureStarter();
+	return true;
 }
+
+const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
 	const [user, setUser] = useState<SessionUser | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const userRef = useRef<SessionUser | null>(null);
+	const { showAlert } = useAlert();
 
 	const setSessionUser = useCallback((next: SessionUser | null) => {
 		userRef.current = next;
@@ -63,11 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	const refresh = useCallback(async () => {
 		try {
-			setSessionUser(await authApi.getSession());
+			const session = await authApi.getSession();
+			// Signed in before, no session now (#124): say so, keep the local data and the outbox
+			if (!session && userRef.current) showAlert(SESSION_EXPIRED);
+			setSessionUser(session);
 		} catch {
 			// Offline or the server is down: keep what we have.
 		}
-	}, [setSessionUser]);
+	}, [setSessionUser, showAlert]);
 
 	// The first lookup. A session without account mode (the database was cleared, the browser dropped it) joins the
 	// account like a sign-in.
@@ -79,8 +101,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				if (cancelled) return;
 				setSessionUser(session);
 				setIsLoading(false);
-				if (session && (await getMode()) !== "account") await joinAccount();
+				const mode = await getMode();
+				if (session && mode !== "account") await joinAccount(session);
 				else if (session) await syncNow();
+				else if (mode === "account") showAlert(SESSION_EXPIRED);
 			} catch {
 				if (!cancelled) setIsLoading(false);
 			}
@@ -88,22 +112,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		return () => {
 			cancelled = true;
 		};
+	}, [setSessionUser, showAlert]);
+
+	// The user kept the previous account's unsent changes: end the new session and leave the data alone
+	const abandon = useCallback(async () => {
+		await authApi.signOut().catch(() => undefined);
+		setSessionUser(null);
 	}, [setSessionUser]);
 
 	const signIn = useCallback<AuthValue["signIn"]>(
 		async (credentials) => {
-			setSessionUser(await authApi.signIn(credentials));
-			await joinAccount();
+			const user = await authApi.signIn(credentials);
+			setSessionUser(user);
+			if (!(await joinAccount(user))) await abandon();
 		},
-		[setSessionUser]
+		[setSessionUser, abandon]
 	);
 
 	const signUp = useCallback<AuthValue["signUp"]>(
 		async (details) => {
-			setSessionUser(await authApi.signUp(details));
-			await joinAccount();
+			const user = await authApi.signUp(details);
+			setSessionUser(user);
+			if (!(await joinAccount(user))) await abandon();
 		},
-		[setSessionUser]
+		[setSessionUser, abandon]
 	);
 
 	// Tries to send what is unsent first and asks before dropping what can't be sent. The session cookie is httpOnly, so

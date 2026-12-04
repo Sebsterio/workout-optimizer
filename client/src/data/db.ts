@@ -46,6 +46,8 @@ export interface MetaValues {
 	clock: Hlc;
 	cursor: number;
 	mode: "local" | "account";
+	/** The account whose data this device holds (set when joining an account; absent for a local-only device). */
+	accountId: string;
 	persistAsked: boolean;
 }
 export type MetaKey = keyof MetaValues;
