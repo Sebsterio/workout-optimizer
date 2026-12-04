@@ -636,3 +636,15 @@ when the history of a past change matters.
   - Filed for later: per-user quotas on sync and publishing (before the public deploy), the clamped-stamp echo on
     a fast device, the lint rules CRA's preset had, and type-checking the TypeScript test files.
   - `node scripts/smoke.mjs` passed against `npm run dev` (dev database, through :5000 and the :3000 proxy).
+
+## M4 close (2026-12-04)
+- **Conflict on #139 (m4 → main):** the same STATUS change landed twice, as #109 on `main` and #110 on `m4`. Later
+  `m4` commits rewrote those lines, so the 3-way merge conflicted in `docs/STATUS.md` only. #140 restored STATUS on
+  `main` to the branch-point text. That rewrote no history; rebasing `m4` would have needed a force-push.
+- **Merge method:** the user allowed rebase-merge in the repo and `main`'s ruleset (`guard-merge.mjs` blocks Claude's
+  `gh api PATCH`), then rebase-merged #139, so `main` has one commit per step. Rebase stays allowed; squash is the
+  default and rebase is for integration branches ([ADR 0029](decisions/0029-merge-methods.md)).
+- **After the merge:** the `main` push run 47435163150 passed every job. On a fresh `npm ci` checkout of `main`,
+  typecheck, lint, 631 tests, the build and 22 e2e tests passed. The merge closed every "Closes" issue and epic #28.
+- **Surprise:** the user-level `guard-edit.mjs` blocks writes anywhere under `~/.claude/`, including plan-mode plan
+  files, so a plan can't be saved while the guards are installed.

@@ -34,3 +34,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted |
 | [0027](0027-styling-plain-css-tokens-after-m4.md) | Styling: plain CSS custom properties, with the token work after M4 | Accepted |
 | [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Accepted |
+| [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |
