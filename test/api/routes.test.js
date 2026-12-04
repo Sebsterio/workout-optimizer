@@ -28,12 +28,15 @@ const COVERED = [
 	"PUT /api/programs-list",
 	"POST /api/programs-list/sync",
 	"DELETE /api/programs-list",
+	"POST /api/sync", // sync.test.js (M4 step 9)
+	"GET /api/library", // library.test.js
+	"POST /api/library",
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 16 covered contract endpoints and Better Auth's 5 paths", () => {
+	it("has exactly the 19 covered contract endpoints and Better Auth's 5 paths", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(21);
+		expect(routes).toHaveLength(24);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });

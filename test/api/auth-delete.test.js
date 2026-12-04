@@ -1,5 +1,6 @@
 // Account deletion (M4 step 8, ADR 0024, #39): POST /api/auth/delete-user asks for the password, clears our own
 // collections in one transaction (beforeDelete), then Better Auth deletes the user, its sessions and its accounts.
+import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import { createApp } from "../../server/app.ts";
 import { deleteUserData } from "../../server/auth.ts";
 import { createLogger } from "../../server/logger.ts";
 import { Log, ORIGIN, Program, ProgramsList, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import { LIBRARY, createDevice, day, logChange, programChange, programData, settingsChange } from "./sync-helpers.js";
 
 useDatabase();
 
@@ -34,6 +36,31 @@ async function seed(user) {
 	await ProgramsList.create({ userId: user.id, saved: ["p1"] });
 	const second = await api().post("/api/auth/sign-in/email").set("X-Forwarded-For", uniqueIp()).send({ email: user.email, password: user.password });
 	return cookieHeader(second);
+}
+
+/**
+ * One sync record of each type, pushed through POST /api/sync, and a published copy of a program through
+ * POST /api/library (M4 step 9). Returns the program's id.
+ */
+async function seedSync(user) {
+	const device = createDevice(user);
+	const programId = randomUUID();
+	await device.push([logChange(day(0), "standard-arms", device.stamp()), programChange(programId, device.stamp()), settingsChange(device.stamp(), programId)]);
+	const published = await authed("post", LIBRARY, user.token).send(programData({ name: `Shared by ${user.name}` }));
+	expect(published.status).toBe(201);
+	return programId;
+}
+
+/** What the user has in the step 9 collections: sync records and the revision counter (by ObjectId userId), published copies (by authorId). */
+async function syncHoldings(user) {
+	const id = oid(user.id);
+	return {
+		programs: await collection("programs").countDocuments({ userId: id }),
+		logEntries: await collection("logEntries").countDocuments({ userId: id }),
+		settings: await collection("settings").countDocuments({ userId: id }),
+		syncCounters: await collection("syncCounters").countDocuments({ userId: id }),
+		publicPrograms: await collection("publicPrograms").countDocuments({ authorId: id }),
+	};
 }
 
 /** The count of everything the user has, per collection. */
@@ -143,23 +170,89 @@ describe("POST /api/auth/delete-user", () => {
 	it("#39: no document in any collection mentions the user's id or email afterwards", async () => {
 		const user = await registerUser({ name: "Ann" });
 		await seed(user);
+		await seedSync(user);
 		await authed("post", "/api/program/publish", user.token).send({ name: "Open", fields: "[]" });
 		// A bystander, so the scan can't pass just because the database is empty.
 		const bystander = await registerUser();
 		await seed(bystander);
+		await seedSync(bystander);
 
-		// The scan finds the user where it should before the deletion, in every collection that holds user data.
+		// The scan finds the user where it should before the deletion, in every collection that holds user data: the old
+		// ones (legacyPrograms is the old program model's collection since step 9) and the new sync records, their
+		// revision counter and the published copy.
 		const before = await leftovers(user);
-		expect(Object.keys(before).sort()).toEqual(["account", "logs", "programs", "programs-lists", "session", "user"]);
+		expect(Object.keys(before).sort()).toEqual([
+			"account",
+			"legacyPrograms",
+			"logEntries",
+			"logs",
+			"programs",
+			"programs-lists",
+			"publicPrograms",
+			"session",
+			"settings",
+			"syncCounters",
+			"user",
+		]);
 
 		const res = await authed("post", DELETE, user.token).send({ password: user.password });
 		expect(res.status).toBe(200);
 
 		const collections = (await mongoose.connection.db.listCollections().toArray()).map((c) => c.name);
-		expect(collections).toEqual(expect.arrayContaining(["user", "session", "account", "verification", "rateLimit", "logs", "programs", "programs-lists"]));
+		expect(collections).toEqual(
+			expect.arrayContaining([
+				"user",
+				"session",
+				"account",
+				"verification",
+				"rateLimit",
+				"logs",
+				"legacyPrograms",
+				"programs-lists",
+				"programs",
+				"logEntries",
+				"settings",
+				"syncCounters",
+				"publicPrograms",
+			])
+		);
 		expect(await leftovers(user)).toEqual({});
 		// The bystander is untouched.
-		expect(await leftovers(bystander)).toMatchObject({ user: 1, session: 2, account: 1, logs: 1, programs: 1, "programs-lists": 1 });
+		expect(await leftovers(bystander)).toMatchObject({
+			user: 1,
+			session: 2,
+			account: 1,
+			logs: 1,
+			legacyPrograms: 1,
+			"programs-lists": 1,
+			programs: 1,
+			logEntries: 1,
+			settings: 1,
+			syncCounters: 1,
+			publicPrograms: 1,
+		});
+	});
+
+	it("deletes the user's sync records, revision counter and published copies; another user's survive and still sync", async () => {
+		const user = await registerUser({ name: "Ann" });
+		const other = await registerUser({ name: "Bob" });
+		await seedSync(user);
+		const otherProgramId = await seedSync(other);
+		expect(await syncHoldings(user)).toEqual({ programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 });
+
+		const res = await authed("post", DELETE, user.token).send({ password: user.password });
+		expect(res.status).toBe(200);
+
+		expect(await syncHoldings(user)).toEqual({ programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 });
+		expect(await syncHoldings(other)).toEqual({ programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 });
+
+		// Bob's records are all still there, and his published copy is the one left in the library.
+		const device = createDevice(other);
+		await device.pull();
+		expect(device.records.size).toBe(3);
+		expect(device.get("program", otherProgramId).deleted).toBe(false);
+		const library = (await api().get(LIBRARY)).body;
+		expect(library.map((p) => p.author)).toEqual(["Bob"]);
 	});
 
 	it("is one transaction: when the last collection fails, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
@@ -245,6 +338,34 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 		}
 		expect(await Program.countDocuments({ userId: user.id })).toBe(0);
 		expect(await holdings(user)).toEqual({ user: 0, sessions: 0, accounts: 0, logs: 0, programs: 0, lists: 0 });
+		expect(await leftovers(user)).toEqual({});
+	});
+
+	it("removes a sync record another session wrote after the first deletion", async () => {
+		const user = await registerUser();
+		const original = mongoose.connection.transaction.bind(mongoose.connection);
+		let calls = 0;
+		const spy = vi.spyOn(mongoose.connection, "transaction").mockImplementation(async (fn, options) => {
+			calls += 1;
+			const result = await original(fn, options);
+			// Written directly: going through /api/sync would run a transaction of its own, and the spy counts those.
+			if (calls === 1) {
+				const userId = oid(user.id);
+				const stamp = "001796358870123:00000:00000000000000aa";
+				await collection("programs").insertOne({ userId, id: "raced", hlc: stamp, rev: 1, deleted: false, data: {} });
+				await collection("syncCounters").insertOne({ userId, rev: 1 });
+				await collection("publicPrograms").insertOne({ id: randomUUID(), authorId: userId, author: "Raced", name: "R", description: "", fields: [], publishedAt: new Date() });
+			}
+			return result;
+		});
+		try {
+			const res = await authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
+			expect(res.status).toBe(200);
+			expect(calls).toBe(2);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(await syncHoldings(user)).toEqual({ programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 });
 		expect(await leftovers(user)).toEqual({});
 	});
 
