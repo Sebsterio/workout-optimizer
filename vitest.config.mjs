@@ -16,77 +16,71 @@ import { defineConfig } from "vitest/config";
 const clientSrc = fileURLToPath(new URL("./client/src/", import.meta.url));
 
 export default defineConfig({
-  test: {
-    projects: [
-      {
-        test: {
-          name: "api",
-          include: ["test/api/**/*.test.js"],
-          environment: "node",
-          globalSetup: ["test/api/global-setup.js"],
-          // BETTER_AUTH_SECRET is a dummy, not a secret: it signs the test session cookies; no .env is read.
-          // APP_URL is a dummy for the Origin check (the tests send this origin).
-          env: {
-            BETTER_AUTH_SECRET: "test-better-auth-secret-0123456789abcdef",
-            APP_URL: "http://localhost:5055",
-            LOG_LEVEL: "silent",
-          },
-          testTimeout: 20_000,
-          hookTimeout: 120_000,
-        },
-      },
-      {
-        test: {
-          name: "shared",
-          include: ["shared/test/**/*.test.ts"],
-          environment: "node",
-        },
-      },
-      {
-        root: "./client",
-        resolve: {
-          alias: [{ find: /^@\//, replacement: clientSrc }],
-        },
-        test: {
-          name: "unit",
-          include: ["test/unit/**/*.test.js"],
-          environment: "node",
-        },
-      },
-      {
-        root: "./client",
-        resolve: {
-          alias: [{ find: /^@\//, replacement: clientSrc }],
-        },
-        test: {
-          name: "data",
-          include: [
-            "test/unit/data/**/*.test.ts",
-            "test/unit/sync/**/*.test.ts",
-          ],
-          environment: "jsdom",
-          setupFiles: ["./test/unit/setup-data.ts"],
-          restoreMocks: true,
-        },
-      },
-      {
-        root: "./client",
-        plugins: [react()],
-        resolve: {
-          alias: [{ find: /^@\//, replacement: clientSrc }],
-        },
-        test: {
-          name: "component",
-          include: ["test/component/**/*.test.{js,jsx}"],
-          environment: "jsdom",
-          setupFiles: [
-            "./test/component/setup-indexeddb.js",
-            "./test/component/setup.js",
-          ],
-          css: false,
-          restoreMocks: true,
-        },
-      },
-    ],
-  },
+	test: {
+		projects: [
+			{
+				test: {
+					name: "api",
+					include: ["test/api/**/*.test.js"],
+					environment: "node",
+					globalSetup: ["test/api/global-setup.js"],
+					// BETTER_AUTH_SECRET is a dummy, not a secret: it signs the test session cookies; no .env is read.
+					// APP_URL is a dummy for the Origin check (the tests send this origin).
+					env: {
+						BETTER_AUTH_SECRET: "test-better-auth-secret-0123456789abcdef",
+						APP_URL: "http://localhost:5055",
+						LOG_LEVEL: "silent",
+					},
+					testTimeout: 20_000,
+					hookTimeout: 120_000,
+				},
+			},
+			{
+				test: {
+					name: "shared",
+					include: ["shared/test/**/*.test.ts"],
+					environment: "node",
+				},
+			},
+			{
+				root: "./client",
+				resolve: {
+					alias: [{ find: /^@\//, replacement: clientSrc }],
+				},
+				test: {
+					name: "unit",
+					include: ["test/unit/**/*.test.js"],
+					environment: "node",
+				},
+			},
+			{
+				root: "./client",
+				resolve: {
+					alias: [{ find: /^@\//, replacement: clientSrc }],
+				},
+				test: {
+					name: "data",
+					include: ["test/unit/data/**/*.test.ts", "test/unit/sync/**/*.test.ts"],
+					environment: "jsdom",
+					setupFiles: ["./test/unit/setup-data.ts"],
+					restoreMocks: true,
+				},
+			},
+			{
+				root: "./client",
+				plugins: [react()],
+				resolve: {
+					alias: [{ find: /^@\//, replacement: clientSrc }],
+				},
+				test: {
+					name: "component",
+					include: ["test/component/**/*.test.{js,jsx}"],
+					environment: "jsdom",
+					setupFiles: ["./test/component/setup-indexeddb.js", "./test/component/setup.js"],
+					css: false,
+					restoreMocks: true,
+				},
+			},
+		],
+	},
 });
