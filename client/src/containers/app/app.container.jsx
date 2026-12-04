@@ -1,7 +1,7 @@
 import { connect } from "react-redux";
 
 import { loadUser } from "@/state/user/user.operations";
-import { getIsAuthenticated, getIsIncognito, getIsLoading } from "@/state/user/user.selectors";
+import { getIsAuthenticated, getIsIncognito } from "@/state/user/user.selectors";
 
 import App from "./app";
 
@@ -10,7 +10,6 @@ import App from "./app";
 const mapStateToProps = (state) => ({
 	isAuthenticated: getIsAuthenticated(state),
 	isIncognito: getIsIncognito(state),
-	isLoading: getIsLoading(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

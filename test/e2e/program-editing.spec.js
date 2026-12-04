@@ -32,15 +32,15 @@ test("duplicate the standard program, rename it, change descriptions, and keep i
 	// Rename and describe
 	await programs.edit("Standard program (copy)");
 	await editor.expectOpen();
-	await expect(page).toHaveURL(/\/edit-program$/);
+	await expect(page).toHaveURL(editor.urlPattern);
 	await expect(editor.saveButton).toBeDisabled();
 	await editor.rename(copyName);
 	await editor.describe(description);
 	await expect(editor.saveButton).toBeEnabled();
 	const beforeSave = api.mark();
 	await editor.save();
-	// The client posts the update to "api/program/update" without a leading slash (#44,
-	// https://github.com/Sebsterio/workout-optimizer/issues/44); from /edit-program that still resolves to /api.
+	// The update goes to the absolute "/api/program/update" (made absolute in M4 step 4: from the editor's nested URL
+	// the old relative path missed the API; #44 tracks the other relative paths).
 	expect((await api.waitFor("POST", "/api/program/update", { after: beforeSave })).status).toBe(200);
 	await expect(editor.saveButton).toBeDisabled();
 

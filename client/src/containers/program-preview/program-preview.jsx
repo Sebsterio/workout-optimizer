@@ -1,4 +1,7 @@
+import { useNavigate } from "react-router";
+
 import { Button, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
+import { PRIVATE_PROGRAMS_PATH } from "@/routes/paths";
 
 import { FieldPreview } from "./components";
 
@@ -12,9 +15,8 @@ const ProgramPreview = ({
 	save,
 	activate,
 	closeModal,
-	// withRouter
-	history,
 }) => {
+	const navigate = useNavigate();
 	const { name, description, fields, dateModified } = program;
 
 	const handleSave = () => {
@@ -24,7 +26,7 @@ const ProgramPreview = ({
 	const handleActivate = () => {
 		activate();
 		closeModal();
-		history.replace("/programs/private");
+		navigate(PRIVATE_PROGRAMS_PATH, { replace: true });
 	};
 
 	const menuHeader = <Heading small text={name}></Heading>;

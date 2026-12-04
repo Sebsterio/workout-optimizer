@@ -30,9 +30,4 @@ export class App {
 	alertText() {
 		return this.page.locator(".alert__message");
 	}
-
-	// After an uncaught render error React unmounts the whole tree, so nothing is left inside <main> (or no <main>).
-	async expectMainEmpty() {
-		await expect(this.page.locator("main *")).toHaveCount(0);
-	}
 }

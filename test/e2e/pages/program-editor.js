@@ -1,8 +1,18 @@
 import { expect } from "@playwright/test";
 
 export class ProgramEditor {
+	// The editor's URL is /programs/<id>/edit
+	static urlPattern = /\/programs\/[^/]+\/edit$/;
+	// The URL from before ids were in it; it redirects to the programs page
+	static legacyPath = "/edit-program";
+
+	static pathFor(programId) {
+		return `/programs/${programId}/edit`;
+	}
+
 	constructor(page) {
 		this.page = page;
+		this.urlPattern = ProgramEditor.urlPattern;
 		this.heading = page.getByRole("heading", { name: "Edit Program" });
 		this.nameInput = page.getByLabel("Program Name:", { exact: true });
 		this.descriptionInput = page.getByLabel("Description:", { exact: true });
@@ -10,6 +20,15 @@ export class ProgramEditor {
 		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
 		this.publishButton = page.getByRole("button", { name: /^(Publish|Publishing|Published)$/ });
+	}
+
+	// A full page load of the editor for `programId`
+	async goto(programId) {
+		await this.page.goto(ProgramEditor.pathFor(programId));
+	}
+
+	async gotoLegacy() {
+		await this.page.goto(ProgramEditor.legacyPath);
 	}
 
 	async expectOpen() {

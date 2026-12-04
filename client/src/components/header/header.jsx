@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink } from "react-router";
 
 import "./header.scss";
 
@@ -11,7 +11,7 @@ const Header = ({ routes }) => {
 					{routes
 						.filter((route) => route.inNavBar)
 						.map(({ path, icon, name }) => (
-							<NavLink className="nav-link" to={path} key={path}>
+							<NavLink className="nav-link" to={path} key={path} end={path === "/"}>
 								<img className="nav-link__icon" src={icon} alt={name} />
 								<span className="nav-link__text">{name}</span>
 							</NavLink>

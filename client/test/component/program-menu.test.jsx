@@ -1,14 +1,13 @@
-// The program editor (route "/edit-program", main container: containers/program-menu).
+// The program editor (route "/programs/:programId/edit", main container: containers/program-menu).
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { ProgramMenu } from "@/containers/program-menu";
 import { addLocalSavedProgram } from "@/state/programs/programs.actions";
 
-import { makeStore, renderAt } from "./render.jsx";
-import { setEditedProgram, signedIn } from "./seed.js";
+import { makeStore, renderApp } from "./render.jsx";
+import { signedIn } from "./seed.js";
 import { server } from "./server.js";
 
 const privateProgram = {
@@ -21,17 +20,20 @@ const privateProgram = {
 	fields: [{ name: "arms" }, { name: "back" }],
 };
 
+const editUrl = (id = "p1") => `/programs/${id}/edit`;
+const renderEditor = (store = storeEditing(), id = "p1") =>
+	renderApp(editUrl(id), { store, start: false });
+
 const storeEditing = (program = privateProgram) => {
 	const store = makeStore();
 	signedIn(store);
 	store.dispatch(addLocalSavedProgram(program));
-	store.dispatch(setEditedProgram(program.id));
 	return store;
 };
 
 describe("Program editor", () => {
 	it("shows the program's name, description and fields", () => {
-		renderAt(ProgramMenu, { url: "/edit-program", store: storeEditing() });
+		renderEditor();
 		expect(screen.getByRole("heading", { name: "Edit Program" })).toBeVisible();
 		expect(screen.getByLabelText("Program Name:")).toHaveValue("My program");
 		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push");
@@ -40,7 +42,7 @@ describe("Program editor", () => {
 	});
 
 	it("keeps Save and Cancel disabled until something is edited, and Cancel restores the values", async () => {
-		renderAt(ProgramMenu, { url: "/edit-program", store: storeEditing() });
+		renderEditor();
 		const save = screen.getByRole("button", { name: "Save" });
 		const cancel = screen.getByRole("button", { name: "Cancel" });
 		expect(save).toBeDisabled();
@@ -55,10 +57,7 @@ describe("Program editor", () => {
 	});
 
 	it("disables Publish for a public program", () => {
-		renderAt(ProgramMenu, {
-			url: "/edit-program",
-			store: storeEditing({ ...privateProgram, id: "pub", isPublic: true }),
-		});
+		renderEditor(storeEditing({ ...privateProgram, id: "pub", isPublic: true }), "pub");
 		expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
 	});
 
@@ -75,7 +74,7 @@ describe("Program editor", () => {
 			})
 		);
 		const store = storeEditing();
-		renderAt(ProgramMenu, { url: "/edit-program", store });
+		renderEditor(store);
 
 		await userEvent.type(screen.getByLabelText("Program Name:"), " v2");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));

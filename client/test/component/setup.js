@@ -9,6 +9,10 @@ import { server } from "./server.js";
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 
+// A test that must log an error pushes a RegExp here (e.g. a render error caught by an error boundary); matching calls
+// are ignored for that test only.
+globalThis.expectedConsole = [];
+
 let errorSpy;
 let warnSpy;
 beforeEach(() => {
@@ -18,7 +22,11 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	server.resetHandlers();
-	const logged = [...errorSpy.mock.calls, ...warnSpy.mock.calls];
+	const expected = globalThis.expectedConsole;
+	globalThis.expectedConsole = [];
+	const logged = [...errorSpy.mock.calls, ...warnSpy.mock.calls].filter(
+		(args) => !expected.some((pattern) => pattern.test(args.map(String).join(" ")))
+	);
 	errorSpy.mockRestore();
 	warnSpy.mockRestore();
 	expect(logged, "unexpected console.error or console.warn").toEqual([]);

@@ -14,9 +14,6 @@ const INITIAL_STATE = {
 	updating: false,
 	dateModified: new Date(),
 
-	// ID of currently edited program
-	editing: null,
-
 	// Synced as a list (IDs) and individually (data); persisted
 	// first item == current-program
 	saved: [
@@ -144,13 +141,6 @@ const programsReducer = (state = INITIAL_STATE, action) => {
 			return {
 				...state,
 				saved: [standardProgram],
-			};
-		}
-
-		case $.SET_EDITED_PROGRAM: {
-			return {
-				...state,
-				editing: action.payload,
 			};
 		}
 
