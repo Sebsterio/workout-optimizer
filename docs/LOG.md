@@ -585,11 +585,22 @@ when the history of a past change matters.
   checked against a throwaway reference implementation, which the implementer then reviewed and finished. The UI
   migration followed in a second run (migrator). Forced or surprising:
   - **A fresh device could reset an account.** Pushing every local record on sign-in would let a never-used device's
-    starter program and settings win last-write-wins, because their stamps are newer. An unchanged starter is now
-    dropped before joining.
+    starter program and settings win last-write-wins, because their stamps are newer. First fixed by dropping an
+    unchanged starter; the review found that missed a device with any log entry, so the defaults now carry a floor
+    stamp (wall 0) instead.
   - **Signing in as another user would have merged the previous account's data into the new one.** The device now
     remembers its account (`meta.accountId`) and clears first.
   - **Dexie throws `PrematureCommitError`** when a transaction's scope function returns a native promise from a plain
     arrow function; the write path wraps it as `async () => fn()`.
   - **`fake-indexeddb/auto` must load before Dexie.** The import sorter moved it, so it now sits in its own first
     setup file.
+- 2026-12-04, step 10's review (PR #129), round 1, all fixed with tests:
+  - **High:**
+    - Data could still cross accounts: at startup with another user's session, and in the window before a join
+      cleared the old data. Sync is now gated on `meta.accountId` equalling the session's user.
+    - The fresh-stamped defaults could overwrite an account's edited ones.
+    - One record the server refused blocked all syncing.
+  - **Medium:**
+    - A stuck outbox entry when a pulled change won.
+    - Clearing while a sync was running.
+  - **Low:** no timeout on sync requests.

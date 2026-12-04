@@ -75,10 +75,15 @@ Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-servi
   longer forked on its first edit.
 - **Joining an account** (sign-up or sign-in) pushes every local record with the cursor at 0, and the server's
   last-write-wins merges them. Two refinements:
-  - A device holding only the unchanged starter program drops it first, so a fresh device can't override the
-    account's current program or its edited starter with newer stamps.
+  - **The defaults carry a floor stamp.** The starter program and the default settings that the app writes itself
+    are stamped `wall 0, counter 0` for this node, without advancing the clock. A fresh device then can't override
+    an account's current program or its edited starter, and any real edit on any device wins over them.
   - A device last used by a **different account** clears its data first, after asking when that account's changes
     are still unsent. Data never moves from one account to another.
+- **Sync runs for one identity:** only when the device's `accountId` is the session's user. A pulled answer is applied
+  only if that still holds inside its transaction. Clearing the device first pauses sync and waits for a running one.
+- **A record the server refuses** (400) is set aside, counted as `rejected`, and doesn't block the rest. Writes are
+  checked against the shared schemas first, so the UI normally can't produce one.
 - **An expired session** (#124) keeps the local data and the outbox, says so, and offers sign-in. Signing in again
   as the same user sends what's waiting.
 - **Logout** tries a sync first, asks before losing unsent changes, then clears the database.
