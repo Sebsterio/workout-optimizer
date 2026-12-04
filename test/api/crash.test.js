@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { startServer, useChildServer } from "./child-server.js";
+import { cookieHeader } from "./cookies.js";
 
 useChildServer();
 
@@ -15,7 +16,7 @@ async function sendBadSync(base) {
 		body: JSON.stringify({ name: "Crash", email, password: "password-crash" }),
 	});
 	expect(reg.status).toBe(200);
-	const cookie = reg.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+	const cookie = cookieHeader(reg);
 	return fetch(`${base}/api/sync`, {
 		method: "POST",
 		headers: { "content-type": "application/json", origin: process.env.APP_URL, cookie },

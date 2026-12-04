@@ -9,10 +9,6 @@
 		"noEmit": true,
 		"target": "es2024",
 		"skipLibCheck": true,
-		"forceConsistentCasingInFileNames": true,
-		// JavaScript files are part of each program but not checked yet. Both go when the code is TypeScript
-		// (allowJs off in M4 step 12).
-		"allowJs": true,
-		"checkJs": false
+		"forceConsistentCasingInFileNames": true
 	}
 }
