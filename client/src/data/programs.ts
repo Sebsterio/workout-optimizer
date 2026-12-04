@@ -8,6 +8,8 @@ import { putProgram, putSettings, write } from "./write.ts";
 
 export type SavedProgram = ProgramData & { id: string };
 
+const COPY_SUFFIX = " (copy)";
+
 const byName = (a: SavedProgram, b: SavedProgram) => a.name.localeCompare(b.name);
 
 /** Saved programs are the program records that aren't tombstones. Call inside a transaction or on its own. */
@@ -24,8 +26,9 @@ async function currentIdIn(database: AppDatabase): Promise<string> {
 /** Writes the starter program and points the settings at it, unless a program is saved. Only inside `write`. */
 async function ensureStarterIn(database: AppDatabase) {
 	if ((await loadSaved(database)).length > 0) return;
-	await putProgram(database, STARTER_PROGRAM_ID, starterProgram);
-	await putSettings(database, { currentProgramId: STARTER_PROGRAM_ID });
+	// Defaults, not choices: stamped with the floor stamp so they never win over an account's own records
+	await putProgram(database, STARTER_PROGRAM_ID, starterProgram, { isDefault: true });
+	await putSettings(database, { currentProgramId: STARTER_PROGRAM_ID }, { isDefault: true });
 }
 
 /** First start, or after the local data was cleared: writes the starter program. Does nothing otherwise. */
@@ -58,7 +61,9 @@ export const duplicateProgram = (id: string, database: AppDatabase = db) =>
 		const source = await database.programs.get(id);
 		if (!source?.data) throw new Error(`Program ${id} not found`);
 		const copyId = crypto.randomUUID();
-		await putProgram(database, copyId, { ...source.data, name: `${source.data.name} (copy)` });
+		// The name must stay within the schema's 100 characters
+		const base = source.data.name.slice(0, 100 - COPY_SUFFIX.length);
+		await putProgram(database, copyId, { ...source.data, name: base + COPY_SUFFIX });
 		return copyId;
 	});
 

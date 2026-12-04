@@ -9,14 +9,14 @@ import App from "./app";
 // Startup: drop what the old (Redux) app left in localStorage, make sure there is a program, and start the sync
 // service, which stays idle until the user is signed in.
 const AppContainer = () => {
-	const { isSignedIn, refresh } = useAuth();
+	const { userId, refresh } = useAuth();
 
 	useEffect(() => {
 		removeLegacyStorage();
 		ensureStarter();
 	}, []);
 
-	useEffect(() => startSync({ isSignedIn, onUnauthorized: refresh }), [isSignedIn, refresh]);
+	useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
 
 	return <App />;
 };

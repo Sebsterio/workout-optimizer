@@ -7,6 +7,9 @@ import { DetailsSection, LevelsSection } from "./components";
 
 // The value a param starts with: the entry's (or the template's) own, else the field's default. A "done" box starts
 // ticked on a day that has begun (logging it) and unticked in the future (planning it).
+// The sync accepts notes up to this long (shared/src/sync.ts)
+const MAX_NOTES = 1000;
+
 const startingValue = (param, source, isFuture) => {
 	if (param.label === "done") return isFuture ? false : (source?.params[param.id] ?? true);
 	return source?.params[param.id] ?? param.default ?? (param.type === "checkbox" ? false : 0);
@@ -82,7 +85,7 @@ const LogEntryMenu = ({
 
 				<Row stretch>
 					{/* prettier-ignore */}
-					<TextInput name="notes"	placeholder="Notes"	value={notes}	handler={setNotes}	/>
+					<TextInput name="notes"	placeholder="Notes"	value={notes}	handler={(text) => setNotes(text.slice(0, MAX_NOTES))}	/>
 				</Row>
 
 				{!!field.params.length && (

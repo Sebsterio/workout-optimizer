@@ -6,8 +6,14 @@
 // Stamping inside the transaction is what keeps one node's stamps increasing across browser tabs: IndexedDB runs
 // overlapping read-write transactions one after the other, also across tabs, so each one reads the clock the previous
 // one left. A clock held in memory per tab would hand out the same stamp twice.
-import { nextHlc } from "@workout-optimizer/shared";
-import type { Hlc, LogEntryData, ProgramData, SettingsData } from "@workout-optimizer/shared";
+import {
+	LogEntryData,
+	ProgramData,
+	SettingsData,
+	formatHlc,
+	nextHlc,
+} from "@workout-optimizer/shared";
+import type { Hlc } from "@workout-optimizer/shared";
 
 import { scheduleSync } from "../sync/sync-service.ts";
 
@@ -23,19 +29,67 @@ async function stamp(database: AppDatabase): Promise<Hlc> {
 	return hlc;
 }
 
+/**
+ * The stamp of a default (the starter program, the default settings): the lowest there is, for this node, and the
+ * clock isn't advanced. Any real edit on any device is newer, so a default can't overwrite an account's own record
+ * when it is pushed; it still reaches the server of a brand-new account. A record that already exists (a real stamp,
+ * maybe a tombstone) keeps getting real stamps, so it isn't turned back into a default.
+ */
+async function stampFor(database: AppDatabase, isDefault: boolean, exists: boolean): Promise<Hlc> {
+	if (!isDefault || exists) return stamp(database);
+	return formatHlc({ wall: 0, counter: 0, node: await nodeIn(database) });
+}
+
+/**
+ * Checks data against the shared schema before it is written: the server refuses anything else, and a record it
+ * refuses can't sync. A failure is a normal error for the caller to show. Returns the parsed data.
+ */
+function valid<T>(
+	schema: {
+		safeParse: (data: unknown) => {
+			success: boolean;
+			data?: T;
+			error?: { issues: { path: PropertyKey[]; message: string }[] };
+		};
+	},
+	data: unknown
+): T {
+	const result = schema.safeParse(data);
+	if (result.success) return result.data as T;
+	const issue = result.error?.issues[0];
+	throw new Error(
+		`That can't be saved: ${issue ? `${issue.path.join(".")} ${issue.message}`.trim() : "invalid data"}`
+	);
+}
+
 /** Writes or (with `data` null) deletes a program record. Only inside `write`. */
-export async function putProgram(database: AppDatabase, id: string, data: ProgramData | null) {
-	const hlc = await stamp(database);
+export async function putProgram(
+	database: AppDatabase,
+	id: string,
+	data: ProgramData | null,
+	options: { isDefault?: boolean } = {}
+) {
+	const checked = data ? valid<ProgramData>(ProgramData, data) : null;
+	const hlc = await stampFor(database, !!options.isDefault, !!(await database.programs.get(id)));
 	await database.programs.put(
-		data ? { id, hlc, deleted: false, data } : { id, hlc, deleted: true }
+		checked ? { id, hlc, deleted: false, data: checked } : { id, hlc, deleted: true }
 	);
 	await database.outbox.put({ key: outboxKey("program", id), type: "program", id, hlc });
 }
 
 /** Writes the settings record. Only inside `write`. */
-export async function putSettings(database: AppDatabase, data: SettingsData) {
-	const hlc = await stamp(database);
-	await database.settings.put({ id: "settings", hlc, deleted: false, data });
+export async function putSettings(
+	database: AppDatabase,
+	data: SettingsData,
+	options: { isDefault?: boolean } = {}
+) {
+	const checked = valid<SettingsData>(SettingsData, data);
+	const hlc = await stampFor(
+		database,
+		!!options.isDefault,
+		!!(await database.settings.get("settings"))
+	);
+	await database.settings.put({ id: "settings", hlc, deleted: false, data: checked });
 	await database.outbox.put({
 		key: outboxKey("settings", "settings"),
 		type: "settings",
@@ -52,10 +106,11 @@ export async function putLogEntry(
 	data: LogEntryData | null
 ) {
 	const id = `${date}:${fieldId}`;
+	const checked = data ? valid<LogEntryData>(LogEntryData, data) : null;
 	const hlc = await stamp(database);
 	await database.logEntries.put(
-		data
-			? { id, hlc, deleted: false, data, date, fieldId }
+		checked
+			? { id, hlc, deleted: false, data: checked, date, fieldId }
 			: { id, hlc, deleted: true, date, fieldId }
 	);
 	await database.outbox.put({ key: outboxKey("logEntry", id), type: "logEntry", id, hlc });

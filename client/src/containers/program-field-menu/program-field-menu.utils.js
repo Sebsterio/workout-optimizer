@@ -24,7 +24,13 @@ export const getUniqueLabel = (arr) => {
 };
 
 export const getValueFromInput = (type, checked, value) =>
-	type === "checkbox" ? checked : type === "number" ? Number(value) || 0 : value;
+	type === "checkbox"
+		? checked
+		: type === "number"
+			? Number.isFinite(Number(value))
+				? Number(value)
+				: 0
+			: value;
 
 export const isInputValid = (name, val, arr) => {
 	if (name === "label") {

@@ -2,7 +2,14 @@ import { Button, Col, Icon, Row, Snippet } from "@/components";
 
 import { getFieldIcon } from "@/assets/icons/field-icons";
 
-export const ProgramFieldSnippet = ({ field, onEdit, onDuplicate, onDelete, onMove }) => {
+export const ProgramFieldSnippet = ({
+	field,
+	canDuplicate = true,
+	onEdit,
+	onDuplicate,
+	onDelete,
+	onMove,
+}) => {
 	const { name, icon } = field;
 
 	return (
@@ -14,7 +21,7 @@ export const ProgramFieldSnippet = ({ field, onEdit, onDuplicate, onDelete, onMo
 
 			<Col>
 				<Button handler={onDelete} text="Delete" />
-				<Button handler={onDuplicate} text="Duplicate" />
+				<Button handler={onDuplicate} text="Duplicate" disabled={!canDuplicate} />
 			</Col>
 
 			<Col>

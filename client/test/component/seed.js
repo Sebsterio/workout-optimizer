@@ -1,6 +1,6 @@
 // Database seeding helpers shared by the component tests (the database itself is fresh for every test, setup.js).
 import { db } from "@/data/db.ts";
-import { setMode } from "@/data/meta.ts";
+import { setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter, saveProgram, setCurrentProgram } from "@/data/programs.ts";
 
 // The app's first start: the starter program is saved (App does this at startup)
@@ -16,6 +16,7 @@ export const startLocal = async () => {
 export const startAccount = async () => {
 	await ensureStarter();
 	await setMode("account");
+	await setMeta("accountId", "u1"); // the device holds the account of `user`
 };
 
 export const user = { id: "u1", name: "Ann" };

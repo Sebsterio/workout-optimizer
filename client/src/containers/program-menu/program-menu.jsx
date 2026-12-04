@@ -1,5 +1,5 @@
 import { useAlert } from "@/contexts/alert";
-import { deleteField, duplicateField, moveField } from "@/data/program-fields";
+import { MAX_FIELDS, deleteField, duplicateField, moveField } from "@/data/program-fields";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -111,6 +111,7 @@ const ProgramMenu = ({
 						<ProgramFieldSnippet
 							key={field.id}
 							field={field}
+							canDuplicate={fields.length < MAX_FIELDS}
 							onDelete={() => modify(program, { fields: deleteField(fields, field.id) })}
 							onDuplicate={() => modify(program, { fields: duplicateField(fields, field.id) })}
 							onMove={(direction) =>

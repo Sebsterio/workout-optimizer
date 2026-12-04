@@ -1,12 +1,14 @@
 // Signing in and out, and deleting the account, with the local data (the successors of the Redux logout and
 // closeAccount thunk tests: #36 sign-out failures, #44 absolute paths, the delete flow).
+import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
 import { getMeta, getMode, setMeta } from "@/data/meta.ts";
 import { saveProgram } from "@/data/programs.ts";
-import { startSync } from "@/sync/sync-service.ts";
+import { startSync, syncNow } from "@/sync/sync-service.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Account from "@/containers/account";
@@ -30,7 +32,7 @@ afterEach(() => {
 const withSync = () => {
 	const fake = new FakeSyncServer();
 	server.use(http.post("*/api/sync", fake.handle));
-	stop = startSync({ isSignedIn: () => true, debounceMs: 60_000, intervalMs: 60_000 });
+	stop = startSync({ userId: () => "u1", debounceMs: 60_000, intervalMs: 60_000 });
 	return fake;
 };
 
@@ -235,7 +237,11 @@ describe("Sign up", () => {
 			})
 		);
 		await renderAt(Account, { url: "/account" });
-		stop = startSync({ isSignedIn: () => signedIn, debounceMs: 60_000, intervalMs: 60_000 });
+		stop = startSync({
+			userId: () => (signedIn ? "u1" : null),
+			debounceMs: 60_000,
+			intervalMs: 60_000,
+		});
 		await saveProgram(P1, {
 			name: "Mine",
 			description: "",
@@ -283,7 +289,7 @@ describe("An expired session, and signing in as another user", () => {
 		await userEvent.type(screen.getByLabelText("Email"), `${id}@example.com`);
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
-		return { isSignedIn: () => signedIn, signOutRequests };
+		return { userId: () => (signedIn ? "u1" : null), signOutRequests };
 	};
 
 	it("shows an alert, keeps the data and the outbox, and offers to sign in (#124)", async () => {
@@ -307,7 +313,11 @@ describe("An expired session, and signing in as another user", () => {
 		const fake = new FakeSyncServer();
 		server.use(http.post("*/api/sync", fake.handle));
 		let signedIn = false;
-		stop = startSync({ isSignedIn: () => signedIn, debounceMs: 60_000, intervalMs: 60_000 });
+		stop = startSync({
+			userId: () => (signedIn ? "u1" : null),
+			debounceMs: 60_000,
+			intervalMs: 60_000,
+		});
 		server.use(
 			http.post("*/api/auth/sign-in/email", () => {
 				signedIn = true;
@@ -361,5 +371,101 @@ describe("An expired session, and signing in as another user", () => {
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		expect(await db.programs.get(P1)).toBeUndefined();
+	});
+});
+
+// Review fix: the sync works only for the account whose data the device holds (meta.accountId === the session's user)
+describe("data never crosses accounts", () => {
+	// The app's wiring: the sync service gets its user from the auth context
+	const WithSync = ({ children }) => {
+		const { userId, refresh } = useAuth();
+		useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
+		return children;
+	};
+	const Page = () => (
+		<WithSync>
+			<Account />
+		</WithSync>
+	);
+
+	const deviceOfU1 = async () => {
+		await startAccount();
+		await setMeta("accountId", "u1");
+		await userData(); // an unsent program of u1
+	};
+	const syncServer = () => {
+		const fake = new FakeSyncServer();
+		server.use(http.post("*/api/sync", fake.handle));
+		return fake;
+	};
+	const u2 = { id: "u2", name: "Bob" };
+
+	it("startup with another user's session: asks; Cancel signs the session out, keeps the data and pushes nothing", async () => {
+		await deviceOfU1();
+		const fake = syncServer();
+		const signOut = [];
+		server.use(
+			http.post("*/api/auth/sign-out", () => {
+				signOut.push(1);
+				return HttpResponse.json({ success: true });
+			})
+		);
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		await renderAt(Page, { url: "/account", user: u2 });
+
+		await waitFor(() => expect(signOut).toHaveLength(1));
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(fake.requests).toEqual([]);
+	});
+
+	it("Cancel whose sign-out fails, then a reload: the session stays but nothing is pushed", async () => {
+		await deviceOfU1();
+		const fake = syncServer();
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
+		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		const first = await renderAt(Page, { url: "/account", user: u2 });
+		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
+		first.unmount();
+
+		// A reload: the same session cookie, the same device
+		await renderAt(Page, { url: "/account", user: u2 });
+		await waitFor(() => expect(globalThis.confirm).toHaveBeenCalledTimes(2));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(fake.requests).toEqual([]);
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("a sync trigger between the sign-in and the clear pushes nothing of the previous account", async () => {
+		await deviceOfU1();
+		const fake = syncServer();
+		server.use(
+			http.post("*/api/auth/sign-in/email", () =>
+				HttpResponse.json({ user: { id: "u2", name: "Bob", email: "u2@example.com" }, token: "t" })
+			)
+		);
+		// The user is looking at the confirm: syncs are triggered meanwhile
+		vi.spyOn(globalThis, "confirm").mockImplementation(() => {
+			globalThis.dispatchEvent(new Event("online"));
+			void syncNow();
+			return true;
+		});
+		await renderAt(Page, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+
+		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		expect(fake.records.has(`program:${P1}`)).toBe(false);
+		expect(
+			fake
+				.pushes()
+				.flatMap((r) => r.changes)
+				.some((c) => c.id === P1)
+		).toBe(false);
 	});
 });
