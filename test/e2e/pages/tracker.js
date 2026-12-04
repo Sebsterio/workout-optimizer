@@ -18,6 +18,7 @@ export class TrackerPage {
 	}
 
 	field(name) {
+		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		return this.page.locator(".tracker-field").filter({ hasText: new RegExp(`^${name}$`) });
 	}
 
@@ -33,6 +34,7 @@ export class TrackerPage {
 	async addEntry({ field, level }) {
 		await (await this.todayCell(field)).click();
 		await expect(this.modalTitle).toHaveText("New Exercise");
+		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		await this.page.getByRole("button", { name: new RegExp(`^${level} Rest:`) }).click();
 		await expect(this.modalTitle).toHaveCount(0);
 	}
