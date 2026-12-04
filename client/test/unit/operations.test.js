@@ -17,7 +17,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const program = { id: "p1", name: "P", fields: [{ name: "Arms" }], isPublic: false };
 
 const baseState = () => ({
-	user: { isIncognito: false, token: "tok", id: "u1" },
+	user: { isIncognito: false, id: "u1" },
 	log: { entries: { "2020_Jan_5": { Arms: 1 } } },
 	programs: { saved: [program], dateModified: null },
 });
@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe("updateRemoteProgram (through modifyProgram)", () => {
-	it("posts to the absolute path '/api/program/update' with the token header", async () => {
+	it("posts to the absolute path '/api/program/update' and sends no x-auth-token (the session is a cookie)", async () => {
 		const fetchMock = stubFetch(() => ok());
 		const { dispatch } = makeStore(baseState());
 		dispatch(modifyProgram({ program, replaceProps: { name: "N" } }));
@@ -61,7 +61,7 @@ describe("updateRemoteProgram (through modifyProgram)", () => {
 		const [req] = requests(fetchMock);
 		expect(req.url).toBe("/api/program/update");
 		expect(req.method).toBe("POST");
-		expect(req.headers["x-auth-token"]).toBe("tok");
+		expect(req.headers["x-auth-token"]).toBeUndefined();
 	});
 
 	// #44 (https://github.com/Sebsterio/workout-optimizer/issues/44) for this request: the editor now lives at
@@ -137,35 +137,57 @@ describe("updateLogEntry", () => {
 });
 
 describe("closeAccount", () => {
-	const setup = () => {
-		const fetchMock = stubFetch(() => ok());
+	// Better Auth's answer to a wrong password: 400 { code, message }
+	const wrongPassword = () =>
+		Response.json({ code: "INVALID_PASSWORD", message: "Invalid password" }, { status: 400 });
+
+	const setup = (respond = () => ok()) => {
+		const fetchMock = stubFetch(respond);
 		vi.stubGlobal("localStorage", { clear: vi.fn() });
 		const store = makeStore(baseState());
 		store.dispatch(closeAccount({ password: "pw" }));
 		return { ...store, fetchMock };
 	};
 
-	it("posts the form to the absolute path '/api/auth/delete'", async () => {
+	// Better Auth's client sends an absolute URL on the app's own origin
+	const pathOf = (r) => new URL(r.url, "http://localhost").pathname;
+
+	it("posts only the password to '/api/auth/delete-user', and nothing else", async () => {
 		const { fetchMock } = setup();
 		await flush();
-		const req = requests(fetchMock).find((r) => r.url.endsWith("auth/delete"));
-		expect(req.url).toBe("/api/auth/delete");
+		const reqs = requests(fetchMock);
+		expect(reqs.map(pathOf).filter((p) => p !== "/api/auth/sign-out")).toEqual([
+			"/api/auth/delete-user",
+		]);
+		const req = reqs.find((r) => pathOf(r) === "/api/auth/delete-user");
 		expect(req.method).toBe("POST");
 		expect(req.body).toEqual({ password: "pw" });
-		expect(req.headers["x-auth-token"]).toBe("tok");
+		expect(req.headers["x-auth-token"]).toBeUndefined();
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/44 (fixed in M4 step 7)
-	it("#44: uses an absolute path for the account delete request", async () => {
+	it("#44: sends the account delete request to an absolute path", async () => {
 		const { fetchMock } = setup();
 		await flush();
-		const req = requests(fetchMock).find((r) => r.url.endsWith("auth/delete"));
-		expect(req.url.startsWith("/")).toBe(true);
+		const req = requests(fetchMock).find((r) => pathOf(r) === "/api/auth/delete-user");
+		expect(/^(https?:\/\/[^/]+)?\/api\//.test(String(req.url))).toBe(true);
 	});
 
 	it("logs out (clears localStorage) after the delete succeeds", async () => {
 		setup();
 		await flush();
 		expect(globalThis.localStorage.clear).toHaveBeenCalledTimes(1);
+	});
+
+	it("with a wrong password: raises the error alert and deletes nothing, locally or remotely", async () => {
+		const { fetchMock, actions } = setup(() => wrongPassword());
+		await flush();
+		// one request only: no log, programs-list or programs deletion
+		expect(requests(fetchMock).map(pathOf)).toEqual(["/api/auth/delete-user"]);
+		expect(globalThis.localStorage.clear).not.toHaveBeenCalled();
+		expect(actions.map((a) => a.type)).toEqual(["CLEAR_ERROR", "GET_ERROR"]);
+		const alert = actions.find((a) => a.type === "GET_ERROR").payload;
+		expect(alert.status).toBe(400);
+		expect(alert.message).toBe("Invalid password");
 	});
 });

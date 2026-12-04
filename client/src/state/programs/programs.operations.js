@@ -22,10 +22,9 @@ export const syncPrograms = () => (dispatch, getState) => {
 	dispatch($.downloadingPrograms({ note: "saved" }));
 
 	const { dateModified } = getState().programs;
-	const token = getState().user.token;
 
 	// TODO: use GET and stringify date correctly to pass as query
-	call(endpoints.syncPrograms, { body: { dateModified }, token })
+	call(endpoints.syncPrograms, { body: { dateModified } })
 		.then((result) => {
 			// no content (local collection up to date)
 			if (result === undefined) return dispatch($.programsUpToDate());
@@ -101,9 +100,8 @@ export const removeRemotePrivateProgram = (program) => (dispatch, getState) => {
 	dispatch($.removingRemoteProgram(program));
 
 	const { id } = program;
-	const token = getState().user.token;
 
-	call(endpoints.deleteProgram, { params: { id }, token })
+	call(endpoints.deleteProgram, { params: { id } })
 		.then(() => dispatch($.remoteProgramRemoved(program)))
 		.catch((err) => dispatch(getError(err, "REMOVE_REMOTE_PROGRAM_FAIL")));
 };
@@ -111,10 +109,9 @@ export const removeRemotePrivateProgram = (program) => (dispatch, getState) => {
 // ------------------- removeAllRemotePrivatePrograms ---------------------
 
 // DELETE all private programs corresponding to userId
-export const removeAllRemotePrivatePrograms = () => (dispatch, getState) => {
+export const removeAllRemotePrivatePrograms = () => (dispatch) => {
 	dispatch($.removingAllRemotePrivatePrograms());
-	const token = getState().user.token;
-	call(endpoints.deleteAllPrograms, { token })
+	call(endpoints.deleteAllPrograms)
 		.then(() => dispatch($.allRemotePrivateProgramsRemoved()))
 		.catch((err) => dispatch(getError(err, "REMOVE_ALL_REMOTE_PROGRAMS_FAIL")));
 };
@@ -185,9 +182,8 @@ export const createRemoteProgram = (program) => (dispatch, getState) => {
 	dispatch($.creatingRemoteProgram(program));
 
 	const remoteProgram = convertLocalProgram(program);
-	const token = getState().user.token;
 
-	call(endpoints.createProgram, { body: remoteProgram, token })
+	call(endpoints.createProgram, { body: remoteProgram })
 		.then(() => dispatch($.remoteProgramCreated(program)))
 		.catch((err) => {
 			dispatch($.remoteProgramCreateFail(program));
@@ -218,9 +214,8 @@ const updateRemoteProgram = (program) => (dispatch, getState) => {
 	dispatch($.updatingRemoteProgram(program));
 
 	const remoteProgram = convertLocalProgram(program);
-	const token = getState().user.token;
 
-	call(endpoints.updateProgram, { body: remoteProgram, token })
+	call(endpoints.updateProgram, { body: remoteProgram })
 		.then((res) => {
 			console.log(res);
 			if (res?.status === 404) dispatch(createRemoteProgram(program));
@@ -236,13 +231,12 @@ const updateRemoteProgram = (program) => (dispatch, getState) => {
 // --------------------- publishProgram ----------------------
 
 // Duplicate program with given id in db and set copy as public
-export const publishProgram = (program) => (dispatch, getState) => {
+export const publishProgram = (program) => (dispatch) => {
 	dispatch($.publishingProgram(program));
 
-	const token = getState().user.token;
 	const remoteProgram = convertLocalProgram(program);
 
-	call(endpoints.publishProgram, { body: remoteProgram, token })
+	call(endpoints.publishProgram, { body: remoteProgram })
 		.then(() => dispatch($.programPublished(program)))
 		.catch((err) => {
 			dispatch($.programPublishFail(program));

@@ -21,9 +21,8 @@ export const createRemoteLog = () => (dispatch, getState) => {
 		userId: getState().user.id,
 		entries: convertLocalEntries(localLog.entries),
 	};
-	const token = getState().user.token;
 
-	call(endpoints.createLog, { body: newRemoteLog, token })
+	call(endpoints.createLog, { body: newRemoteLog })
 		.then(() => dispatch($.remoteLogCreated()))
 		.catch((err) => {
 			dispatch($.createRemoteLogFail());
@@ -42,9 +41,8 @@ export const syncLog = () => async (dispatch, getState) => {
 
 	try {
 		const dateModifiedLocal = getState().log.dateModified;
-		const token = getState().user.token;
 
-		const result = await call(endpoints.syncLog, { body: { dateModifiedLocal }, token });
+		const result = await call(endpoints.syncLog, { body: { dateModifiedLocal } });
 
 		if (result === undefined) return dispatch($.logUpToDate());
 		else return dispatch($.logSynced(convertRemoteLog(result)));
@@ -69,9 +67,8 @@ export const updateLogEntry = (data) => (dispatch, getState) => {
 	const entryName = data.dateStr.replace(/ /g, "_");
 	const entryValue = getState().log.entries[entryName];
 	const remoteEntry = convertLocalEntry(entryName, entryValue);
-	const token = getState().user.token;
 
-	call(endpoints.updateLogEntry, { body: { ...remoteEntry, dateModified }, token })
+	call(endpoints.updateLogEntry, { body: { ...remoteEntry, dateModified } })
 		.then(() => dispatch($.remoteLogUpdated()))
 		.catch((err) => {
 			dispatch($.updateRemoteLogFail());
@@ -83,8 +80,8 @@ export const updateLogEntry = (data) => (dispatch, getState) => {
 
 // DELETE entire log from db
 // TODO: add status actions (or not?)
-export const removeRemoteLog = (token) => (dispatch) => {
-	call(endpoints.deleteLog, { token })
+export const removeRemoteLog = () => (dispatch) => {
+	call(endpoints.deleteLog)
 		.then(() => dispatch($.clearLocalLog()))
 		.catch((err) => dispatch(getError(err, "REMOVE_REMOTE_LOG_FAIL")));
 };

@@ -1,24 +1,16 @@
-import { call } from "@/api/call";
-import { endpoints } from "@workout-optimizer/shared";
+import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
 
 // error
 import { clearError, getError } from "@/state/error/error.actions";
 import { clearLocalLog } from "@/state/log/log.actions";
 // log
-import { createRemoteLog, removeRemoteLog, syncLog } from "@/state/log/log.operations";
+import { createRemoteLog, syncLog } from "@/state/log/log.operations";
 import { clearLocalProgramsList } from "@/state/programs-list/programs-list.actions";
 // programs-list
-import {
-	createRemoteProgramsList,
-	removeRemoteProgramsList,
-} from "@/state/programs-list/programs-list.operations";
+import { createRemoteProgramsList } from "@/state/programs-list/programs-list.operations";
 import { clearLocalPrograms, setCurrentStandardProgram } from "@/state/programs/programs.actions";
 // programs
-import {
-	removeAllRemotePrivatePrograms,
-	syncPrograms,
-	updateRemotePrograms,
-} from "@/state/programs/programs.operations";
+import { syncPrograms, updateRemotePrograms } from "@/state/programs/programs.operations";
 
 // other
 // user
@@ -26,14 +18,14 @@ import * as $ from "./user.actions";
 
 // ------------------------ loadUser ------------------------------
 
-// Get user data using a locally saved token
-// If not registered, fresh start
+// Ask for the session (an httpOnly cookie the browser sends by itself)
+// If there is none, fresh start
 export const loadUser = () => (dispatch, getState) => {
 	dispatch($.userLoading());
-	const token = getState().user.token;
-	call(endpoints.getUser, { token })
-		.then((result) => {
-			dispatch($.userLoaded(result));
+	getSession()
+		.then((user) => {
+			if (!user) throw new Error("no session");
+			dispatch($.userLoaded(user));
 			dispatch(syncLog());
 			dispatch(syncPrograms());
 		})
@@ -50,11 +42,11 @@ export const loadUser = () => (dispatch, getState) => {
 
 // ------------------------ register ------------------------------
 
-// Create user db collection; get new token; create other db collections
+// Create the account (the server starts the session); create the other db collections
 export const register = (formData) => (dispatch) => {
 	dispatch(clearError());
 	dispatch($.userLoading());
-	call(endpoints.register, { body: formData })
+	signUp(formData)
 		.then((result) => {
 			dispatch($.authSuccess(result));
 			dispatch(createRemoteLog());
@@ -69,11 +61,11 @@ export const register = (formData) => (dispatch) => {
 
 // -------------------------- login ------------------------------
 
-// Get new token and sync store
+// Start a session and sync store
 export const login = (formData) => (dispatch) => {
 	dispatch(clearError());
 	dispatch($.userLoading());
-	call(endpoints.login, { body: formData })
+	signIn(formData)
 		.then((result) => {
 			dispatch($.authSuccess(result));
 			dispatch(syncLog());
@@ -88,7 +80,9 @@ export const login = (formData) => (dispatch) => {
 // -------------------------- logout ------------------------------
 
 // Clear store and persistor; fresh start
-export const logout = () => (dispatch) => {
+export const logout = () => async (dispatch) => {
+	// End the session on the server; a failure (e.g. offline) must not stop the local clean-up
+	await signOut().catch(() => {});
 	dispatch($.clearUserData());
 	dispatch(clearLocalLog());
 	dispatch(clearLocalPrograms());
@@ -99,14 +93,11 @@ export const logout = () => (dispatch) => {
 
 // ----------------------- closeAccount ----------------------------
 
-// Remove all user data from db
-export const closeAccount = (formData) => (dispatch, getState) => {
+// Delete the account with the password. The server deletes the user's log, programs and programs list in the same
+// transaction, after checking the password; on failure nothing is deleted.
+export const closeAccount = (formData) => (dispatch) => {
 	dispatch(clearError());
-	const token = getState().user.token;
-	dispatch(removeRemoteLog(token));
-	dispatch(removeRemoteProgramsList(token));
-	dispatch(removeAllRemotePrivatePrograms(token));
-	call(endpoints.deleteAccount, { body: formData, token })
+	deleteAccount(formData.password)
 		.then(() => dispatch(logout()))
 		.catch((err) => dispatch(getError(err, "CLOSE_ACCOUNT_FAIL")));
 };

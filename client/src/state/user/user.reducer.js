@@ -1,7 +1,6 @@
 import { userActionTypes as $ } from "./user.types";
 
 const INITIAL_STATE = {
-	token: null,
 	name: null,
 	id: null,
 	isLoading: false,

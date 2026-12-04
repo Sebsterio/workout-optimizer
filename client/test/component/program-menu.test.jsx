@@ -65,11 +65,11 @@ describe("Program editor", () => {
 		// updateRemoteProgram logs the response; keep the output clean
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		let received;
-		let token;
+		let tokenHeader;
 		server.use(
 			http.post("*/api/program/update", async ({ request }) => {
 				received = await request.json();
-				token = request.headers.get("x-auth-token");
+				tokenHeader = request.headers.get("x-auth-token");
 				return HttpResponse.json({}, { status: 200 });
 			})
 		);
@@ -81,7 +81,7 @@ describe("Program editor", () => {
 
 		await waitFor(() => expect(received).toBeDefined());
 		expect(received).toMatchObject({ id: "p1", name: "My program" });
-		expect(token).toBe("tok");
+		expect(tokenHeader).toBeNull();
 		const saved = store.getState().programs.saved.find((p) => p.id === "p1");
 		expect(saved.name).toBe("My program v2");
 	});
