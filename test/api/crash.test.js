@@ -42,3 +42,31 @@ describe("POST /api/sync with an empty body", () => {
 		expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])).toBe("running");
 	}, 60_000);
 });
+
+describe("before MongoDB has connected", () => {
+	// Final M4 review: Better Auth is built on first use and needs the connection. A sign-in with a body used to throw
+	// inside the body parser's callback, outside Express, and end the process.
+	it("a sign-in with a body answers a JSON 503 and the server stays up", async () => {
+		// Nothing listens on port 1: the connection never succeeds while the test runs.
+		const { base, exited } = await startServer({
+			database: "crash-no-db",
+			env: { MONGO_URI: "mongodb://127.0.0.1:1/crash-no-db?serverSelectionTimeoutMS=30000" },
+			waitForDatabase: false,
+		});
+		const signIn = (body) =>
+			fetch(`${base}/api/auth/sign-in/email`, {
+				method: "POST",
+				headers: { "content-type": "application/json", origin: process.env.APP_URL },
+				body,
+				signal: AbortSignal.timeout(10_000),
+			});
+		const res = await signIn(JSON.stringify({ email: "a@example.test", password: "password-123" }));
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: { code: "unavailable", message: "Database unavailable" } });
+		// Twice, and a body-less request too: none of them ends the process.
+		expect((await signIn(JSON.stringify({ email: "b@example.test", password: "password-123" }))).status).toBe(503);
+		const session = await fetch(`${base}/api/auth/get-session`, { signal: AbortSignal.timeout(10_000) });
+		expect(session.status).toBe(503);
+		expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])).toBe("running");
+	}, 60_000);
+});
