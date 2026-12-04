@@ -57,3 +57,35 @@ Options compared on 2026-12-03:
 - **Data loss on iOS.** Safari deletes the storage of a site that isn't installed after 7 days without use. Signed-in
   users have the server copy. For local-mode users, M6 decides on a nudge to install the app, or an export.
 - **Logout** clears the Dexie database, after warning the user if the outbox isn't empty.
+
+## Addendum: M4 step 10 (2026-12-04)
+Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-service.ts`, `client/src/contexts/`.
+- **The record model is the wire model** of ADR 0020's addendum, so the UI changed with it:
+  - fields have ids, and log entries refer to them, so renaming a field keeps its history;
+  - a log entry holds one value per param, instead of rows of "sets";
+  - a field stores an icon key, mapped to an image in `client/src/assets/icons/field-icons.ts`;
+  - log entries are keyed by the local calendar date (`YYYY-MM-DD`);
+  - the rest look-back is derived from the log, instead of being stored on the program (`maxCustomRest`).
+- **One clock per device, across tabs.** A stamp is made inside the Dexie read-write transaction that writes the
+  record and its outbox entry, from the clock stored in `meta`. IndexedDB serializes overlapping read-write
+  transactions, also across tabs, so one node's stamps only increase, which step 9's server relies on.
+- **Tables:** `programs`, `logEntries`, `settings` (tombstones are kept), `outbox` (one entry per record), `meta`
+  (`node`, `clock`, `cursor`, `mode`, `accountId`, `persistAsked`).
+- **A library program**, once saved, keeps the library copy's id and is the user's own: it's edited in place, no
+  longer forked on its first edit.
+- **Joining an account** (sign-up or sign-in) pushes every local record with the cursor at 0, and the server's
+  last-write-wins merges them. Two refinements:
+  - **The defaults carry a floor stamp.** The starter program and the default settings that the app writes itself
+    are stamped `wall 0, counter 0` for this node, without advancing the clock. A fresh device then can't override
+    an account's current program or its edited starter, and any real edit on any device wins over them.
+  - A device last used by a **different account** clears its data first, after asking when that account's changes
+    are still unsent. Data never moves from one account to another.
+- **Sync runs for one identity:** only when the device's `accountId` is the session's user. A pulled answer is applied
+  only if that still holds inside its transaction. Clearing the device first pauses sync and waits for a running one.
+- **A record the server refuses** (400) is set aside, counted as `rejected`, and doesn't block the rest. Writes are
+  checked against the shared schemas first, so the UI normally can't produce one.
+- **An expired session** (#124) keeps the local data and the outbox, says so, and offers sign-in. Signing in again
+  as the same user sends what's waiting.
+- **Logout** tries a sync first, asks before losing unsent changes, then clears the database.
+- **Server-only data:** TanStack Query, for the public library.
+- **UI state:** React contexts for alerts, the modal and the session.

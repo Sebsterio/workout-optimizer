@@ -1,20 +1,10 @@
-import { connect } from "react-redux";
-
-import { closeModal } from "@/state/modal/modal.actions";
-import { getData, getIsOpen, getMode } from "@/state/modal/modal.selectors";
+import { useModal } from "@/contexts/modal";
 
 import Modal from "./modal";
 
-const mapStateToProps = (state) => ({
-	data: getData(state),
-	mode: getMode(state),
-	isOpen: getIsOpen(state),
-});
+const ModalContainer = () => {
+	const { data, mode, isOpen, closeModal } = useModal();
+	return <Modal data={data} mode={mode} isOpen={isOpen} closeModal={closeModal} />;
+};
 
-const mapDispatchToProps = (dispatch) => ({
-	closeModal: () => dispatch(closeModal()),
-});
-
-const ModalContainer = (props) => <Modal {...props} />;
-
-export default connect(mapStateToProps, mapDispatchToProps)(ModalContainer);
+export default ModalContainer;

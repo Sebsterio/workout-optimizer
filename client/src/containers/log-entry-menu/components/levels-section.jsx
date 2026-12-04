@@ -3,6 +3,9 @@ import { useState } from "react";
 
 import { Button, Row } from "@/components";
 
+// The sync accepts whole numbers: intensity 0 to 10, rest 0 to 14 days
+const clamp = (value, max) => Math.min(max, Math.max(0, Math.round(Number(value)) || 0));
+
 export const LevelsSection = ({ field, intensity, rest, setIntensity, setRest, handleSubmit }) => {
 	const [customLevels, setCustomLevels] = useState(false);
 
@@ -19,16 +22,16 @@ export const LevelsSection = ({ field, intensity, rest, setIntensity, setRest, h
 					<CustomLevelInput
 						name="intensity"
 						value={intensity}
-						handler={(val) => setIntensity(Number(val))}
+						handler={(val) => setIntensity(clamp(val, 10))}
 					/>
-					<CustomLevelInput name="rest" value={rest} handler={(val) => setRest(Number(val))} />
+					<CustomLevelInput name="rest" value={rest} handler={(val) => setRest(clamp(val, 14))} />
 				</>
 			)}
 
 			{!customLevels &&
-				field.levels.map(({ label, intensity, rest }) => (
+				field.levels.map(({ id, label, intensity, rest }) => (
 					<LevelButton
-						key={label}
+						key={id}
 						label={label}
 						intensity={intensity}
 						rest={rest}

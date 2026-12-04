@@ -1,0 +1,57 @@
+import { useLiveQuery } from "dexie-react-hooks";
+
+import { db } from "./db.ts";
+import type { AppDatabase, MetaKey, MetaValues } from "./db.ts";
+
+export async function getMeta<K extends MetaKey>(
+	key: K,
+	database: AppDatabase = db
+): Promise<MetaValues[K] | undefined> {
+	// `meta` stores each key with its own value type (MetaValues); the table type can only say "some value".
+	return (await database.meta.get(key))?.value as MetaValues[K] | undefined;
+}
+
+export async function setMeta<K extends MetaKey>(
+	key: K,
+	value: MetaValues[K],
+	database: AppDatabase = db
+): Promise<void> {
+	await database.meta.put({ key, value });
+}
+
+const randomNode = () =>
+	Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
+		b.toString(16).padStart(2, "0")
+	).join("");
+
+/** The node id, created on first use. Call inside a transaction that includes `meta`. */
+export async function nodeIn(database: AppDatabase): Promise<string> {
+	const existing = await getMeta("node", database);
+	if (existing) return existing;
+	const node = randomNode();
+	await setMeta("node", node, database);
+	return node;
+}
+
+/** The device's node id (16 hex): one per database, created once. The transaction makes two tabs agree on it. */
+export const getNode = (database: AppDatabase = db) =>
+	database.transaction("rw", database.meta, () => nodeIn(database));
+
+export const getClock = async (database: AppDatabase = db) =>
+	(await getMeta("clock", database)) ?? null;
+export const getCursor = async (database: AppDatabase = db) =>
+	(await getMeta("cursor", database)) ?? 0;
+export const setCursor = (cursor: number, database: AppDatabase = db) =>
+	setMeta("cursor", cursor, database);
+export const getMode = (database: AppDatabase = db) => getMeta("mode", database);
+export const setMode = (mode: MetaValues["mode"], database: AppDatabase = db) =>
+	setMeta("mode", mode, database);
+/** Everything unsent, including the changes the server refused (they are not sent, but they are not saved either). */
+export const countPending = (database: AppDatabase = db) => database.outbox.count();
+export const countRejected = (database: AppDatabase = db) =>
+	database.outbox.filter((entry) => entry.rejected === true).count();
+
+/** `undefined` while loading, `null` before a mode was chosen. */
+export const useMode = () => useLiveQuery(async () => (await getMode()) ?? null);
+export const useRejectedCount = () => useLiveQuery(() => countRejected());
+export const usePendingCount = () => useLiveQuery(() => countPending());

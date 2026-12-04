@@ -22,7 +22,7 @@
 		"test:e2e": "playwright test",
 		"test:e2e:ui": "playwright test --ui",
 		"test:e2e:debug": "playwright test --debug",
-		"client-test": "node scripts/vitest.mjs run --project unit",
+		"client-test": "node scripts/vitest.mjs run --project unit --project data",
 		"lint": "eslint . --max-warnings 0 && npm run lint:styles -w client",
 		"typecheck": "npm run typecheck --workspaces"
 	},
@@ -43,11 +43,6 @@
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.74.0",
 		"vitest": "^5.1.2"
-	},
-	"overrides": {
-		"react-redux": {
-			"redux": "^4.0.5"
-		}
 	},
 	"engines": {
 		"node": "26.x",

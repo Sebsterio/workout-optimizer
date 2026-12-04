@@ -1,10 +1,22 @@
+import { useProgram } from "@/data/programs";
+
 import { useModifyProgram } from "@/containers/program-menu/use-modify-program";
 
 import ProgramFieldMenu from "./program-field-menu";
 
-const ProgramFieldMenuContainer = (props) => {
+// `data` is { programId, field }: the program is read live, so a save changes the program as it is now.
+const ProgramFieldMenuContainer = ({ data, closeModal }) => {
 	const modifyProgram = useModifyProgram();
-	return <ProgramFieldMenu {...props} modifyProgram={modifyProgram} />;
+	const program = useProgram(data.programId);
+	if (!program) return null;
+	return (
+		<ProgramFieldMenu
+			program={program}
+			field={data.field}
+			closeModal={closeModal}
+			modifyProgram={modifyProgram}
+		/>
+	);
 };
 
 export default ProgramFieldMenuContainer;

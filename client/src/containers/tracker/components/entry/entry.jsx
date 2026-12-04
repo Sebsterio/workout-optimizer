@@ -1,27 +1,24 @@
-import { getCompletion, getDetailsString, getIntensity, getRestLevelStyles } from "./entry.utils";
+import { getCompletion, getDetailsString } from "@/data/log-utils";
+
+import { getIntensity, getRestLevelStyles } from "./entry.utils";
 
 import "./entry.scss";
 
 const Entry = ({
-	dateStr,
+	date,
 	dateOffset,
 	field,
-	stats,
+	entry,
 	restLevel,
 	openModal,
 	isPickingDate,
 	datePicked,
 }) => {
-	let intensity, details;
-	if (stats) ({ intensity, details } = stats);
+	const intensity = entry?.intensity;
 
 	const handleClick = () => {
-		if (isPickingDate) datePicked({ dateStr, field });
-		else
-			openModal({
-				mode: "log-entry",
-				data: { dateStr, dateOffset, field, stats },
-			});
+		if (isPickingDate) datePicked({ date, dateOffset, field, entry });
+		else openModal({ mode: "log-entry", data: { date, dateOffset, field, entry } });
 	};
 
 	// Entry element (main container)
@@ -37,22 +34,19 @@ const Entry = ({
 	// Intensity element (overlay, stretched)
 	const intensityClass = `entry__exercise entry__exercise--intensity-${getIntensity(intensity)}`;
 
-	// Details elements (strings, centered)
-	const detailsClass = `entry__details entry__details--${getCompletion(details)}`;
+	// Details element (the entry's values, centered)
+	const details = entry ? getDetailsString(entry, field) : "";
+	const detailsClass = `entry__details entry__details--${getCompletion(entry, field)}`;
 
 	return (
 		<div className={entryClass} style={entryStyles} onClick={handleClick}>
 			{/* Intensity marker */}
 			{intensity >= 0 && <div className={intensityClass} />}
 
-			{/* Details strings */}
+			{/* Details string */}
 			{details && (
 				<div className={detailsClass}>
-					{details.map((entry, i) => (
-						<div className="entry__details-line" key={i}>
-							{getDetailsString(entry, field)}
-						</div>
-					))}
+					<div className="entry__details-line">{details}</div>
 				</div>
 			)}
 		</div>

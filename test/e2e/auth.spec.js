@@ -19,10 +19,14 @@ async function expectNoTokenInStorage(account) {
 		for (const [key, value] of Object.entries(area)) {
 			expect(key.toLowerCase(), `storage key ${key}`).not.toContain("token");
 			for (const secret of secrets) expect(value, `value of storage key ${key}`).not.toContain(secret);
-			// The persisted user state must not carry a token field either
 			expect(value, `value of storage key ${key}`).not.toMatch(/"token"\s*:/);
 		}
 	}
+
+	// The local database (IndexedDB) holds the user's data and the sync state, and no token either
+	const { json } = await account.localData();
+	for (const secret of secrets) expect(json, "IndexedDB content").not.toContain(secret);
+	expect(json, "IndexedDB content").not.toMatch(/"token"\s*:/);
 }
 
 async function expectHttpOnlySession(account) {
@@ -74,6 +78,8 @@ test("the session is an httpOnly cookie with no token in storage; sign-out and a
 	await account.expectChoices();
 	await page.reload();
 	await account.expectChoices();
+	// The device's data was cleared with the account: the starter program only
+	expect(await account.localCounts()).toMatchObject({ programs: 1, logEntries: 0 });
 
 	// ... and the deleted user can't sign in again
 	const beforeLogin = api.mark();

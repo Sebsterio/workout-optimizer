@@ -1,57 +1,52 @@
 // Routing: the route table (client/src/routes), the not-found view, the error boundary and the two guards.
+import { useAuth } from "@/contexts/auth";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Guarded, RequireAccount, RouteErrorBoundary } from "@/containers/guards";
-import { addLocalSavedProgram } from "@/state/programs/programs.actions";
+import { Guarded, RequireAccount, RequireStart, RouteErrorBoundary } from "@/containers/guards";
 
-import { getPath, makeStore, renderApp, renderAt } from "./render.jsx";
-import { signedIn, withStandardProgram } from "./seed.js";
+import { getPath, renderApp, renderAt } from "./render.jsx";
+import { field, startAccount, startLocal, user, withProgram } from "./seed.js";
 
 const notFound = () => screen.getByRole("heading", { name: "Page not found" });
 
-const withProgram = () => {
-	const store = makeStore();
-	withStandardProgram(store);
-	store.dispatch(
-		addLocalSavedProgram({
-			id: "p1",
-			name: "My program",
-			description: "",
-			isPublic: false,
-			fields: [{ name: "arms" }],
-		})
-	);
-	return store;
+const withMyProgram = async () => {
+	await startLocal();
+	await withProgram("p1", { name: "My program", fields: [field("standard-arms", "arms")] });
 };
 
 describe("Route table", () => {
-	it("shows the not-found view, with a link home, for an unknown URL", () => {
-		renderApp("/nowhere", { store: withProgram() });
+	it("shows the not-found view, with a link home, for an unknown URL", async () => {
+		await withMyProgram();
+		await renderApp("/nowhere");
 		expect(notFound()).toBeVisible();
 		expect(screen.getByRole("link", { name: "Go to the tracker" })).toHaveAttribute("href", "/");
 	});
 
-	it("shows the not-found view for a program id that isn't saved (no crash)", () => {
-		renderApp("/programs/does-not-exist/edit", { store: withProgram() });
-		expect(notFound()).toBeVisible();
+	it("shows the not-found view for a program id that isn't saved (no crash)", async () => {
+		await withMyProgram();
+		await renderApp("/programs/does-not-exist/edit");
+		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Edit Program" })).toBeNull();
 	});
 
-	it("opens the editor for a saved program id", () => {
-		renderApp("/programs/p1/edit", { store: withProgram() });
-		expect(screen.getByLabelText("Program Name:")).toHaveValue("My program");
+	it("opens the editor for a saved program id", async () => {
+		await withMyProgram();
+		await renderApp("/programs/p1/edit");
+		expect(await screen.findByLabelText("Program Name:")).toHaveValue("My program");
 	});
 
-	it("redirects /programs to the private list", () => {
-		renderApp("/programs", { store: withProgram() });
+	it("redirects /programs to the private list", async () => {
+		await withMyProgram();
+		await renderApp("/programs");
 		expect(getPath()).toBe("/programs/private");
 	});
 
-	it("redirects the old /edit-program URL to the private programs list", () => {
-		renderApp("/edit-program", { store: withProgram() });
+	it("redirects the old /edit-program URL to the private programs list", async () => {
+		await withMyProgram();
+		await renderApp("/edit-program");
 		expect(getPath()).toBe("/programs/private");
 		expect(screen.getByRole("heading", { name: "Programs Page" })).toBeVisible();
 	});
@@ -61,25 +56,68 @@ describe("Route table", () => {
 
 	it("Done returns to the programs list when the editor was opened directly", async () => {
 		globalThis.history.replaceState({ idx: 0 }, "");
-		renderApp("/programs/p1/edit", { store: withProgram() });
-		await userEvent.click(screen.getByRole("button", { name: "Done" }));
+		await withMyProgram();
+		await renderApp("/programs/p1/edit");
+		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
 		expect(getPath()).toBe("/programs/private");
 	});
 
 	it("Done goes back to the previous page when there is one", async () => {
 		globalThis.history.replaceState({ idx: 2 }, "");
+		await withMyProgram();
 		// The previous page differs from the fallback (/programs/private), so this tells going back from the fallback.
-		renderApp(["/", "/statistics", "/programs/p1/edit"], { store: withProgram() });
-		await userEvent.click(screen.getByRole("button", { name: "Done" }));
+		await renderApp(["/", "/statistics", "/programs/p1/edit"]);
+		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
 		expect(getPath()).toBe("/statistics");
 	});
 });
 
 describe("Start guard", () => {
-	it("shows the start page, at any URL, until the user signs in or chooses local mode", () => {
-		renderApp("/programs/private", { store: makeStore(), start: false });
+	it("shows the start page, at any URL, until the user signs in or chooses local mode", async () => {
+		await renderApp("/programs/private");
 		expect(screen.getByRole("button", { name: /offline|local/i })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Programs Page" })).toBeNull();
+	});
+
+	it("opens the app once local mode is chosen", async () => {
+		await renderApp("/programs/private");
+		await userEvent.click(screen.getByRole("button", { name: "Use offline" }));
+		expect(await screen.findByRole("heading", { name: "Programs Page" })).toBeVisible();
+	});
+
+	it("opens the app for a session, without a chosen mode (the session is enough)", async () => {
+		await renderApp("/programs/private", { user });
+		expect(await screen.findByRole("heading", { name: "Programs Page" })).toBeVisible();
+	});
+});
+
+describe("Start guard, signed-in start", () => {
+	it("never reports 'loaded, nobody signed in' while a signed-in start is going on (no flash of the signed-out screens)", async () => {
+		await startAccount();
+		const states = [];
+		const Probe = () => {
+			const { user, isLoading } = useAuth();
+			states.push({ user: user?.id ?? null, isLoading });
+			return null;
+		};
+		await renderAt(
+			() => (
+				<>
+					<Probe />
+					<Routes>
+						<Route element={<RequireStart />}>
+							<Route element={<RequireAccount />}>
+								<Route path="*" element={<p>Members only</p>} />
+							</Route>
+						</Route>
+					</Routes>
+				</>
+			),
+			{ url: "/secret", path: "*", user }
+		);
+		expect(await screen.findByText("Members only")).toBeVisible();
+		expect(states.some((state) => !state.isLoading && state.user === null)).toBe(false);
+		expect(screen.queryByText("Account required")).toBeNull();
 	});
 });
 
@@ -92,7 +130,7 @@ describe("Error boundary", () => {
 	it("shows a recoverable message instead of a blank page, and Try again re-renders", async () => {
 		globalThis.expectedConsole.push(/boom|The above error occurred/);
 		const explode = { current: true };
-		renderAt(() => (
+		await renderAt(() => (
 			<RouteErrorBoundary resetKey="a">
 				<Boom explode={explode} />
 			</RouteErrorBoundary>
@@ -112,7 +150,7 @@ describe("Error boundary", () => {
 			if (pathname === "/bad") throw new Error("boom");
 			return <p>Page {pathname}</p>;
 		};
-		renderAt(
+		await renderAt(
 			() => (
 				<Guarded>
 					<Page />
@@ -128,7 +166,7 @@ describe("Error boundary", () => {
 });
 
 describe("Account guard", () => {
-	const renderGuarded = (store) =>
+	const renderGuarded = (options) =>
 		renderAt(
 			() => (
 				<Routes>
@@ -137,18 +175,17 @@ describe("Account guard", () => {
 					</Route>
 				</Routes>
 			),
-			{ url: "/secret", path: "*", store }
+			{ url: "/secret", path: "*", ...options }
 		);
 
-	it("renders the child route when signed in", () => {
-		const store = makeStore();
-		signedIn(store);
-		renderGuarded(store);
-		expect(screen.getByText("Members only")).toBeVisible();
+	it("renders the child route when signed in", async () => {
+		await startAccount();
+		await renderGuarded({ user });
+		expect(await screen.findByText("Members only")).toBeVisible();
 	});
 
-	it("shows a message with a link to /account otherwise", () => {
-		renderGuarded(makeStore());
+	it("shows a message with a link to /account otherwise", async () => {
+		await renderGuarded();
 		expect(screen.queryByText("Members only")).toBeNull();
 		expect(screen.getByRole("link", { name: "Go to the account page" })).toHaveAttribute(
 			"href",

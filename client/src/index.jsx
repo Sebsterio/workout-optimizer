@@ -1,22 +1,32 @@
+import { AlertProvider } from "@/contexts/alert";
+import { AuthProvider } from "@/contexts/auth";
+import { ModalProvider } from "@/contexts/modal";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router";
-import { PersistGate } from "redux-persist/integration/react";
 
 import AppContainer from "@/containers/app";
-import { persistor, store } from "@/state";
 
 import "@/style/global/index.scss";
 
+// The public library is the only server data besides the sync; it is fetched when the Public list opens.
+const queryClient = new QueryClient({
+	defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+});
+
 createRoot(document.getElementById("root")).render(
 	<React.StrictMode>
-		<Provider store={store}>
-			<PersistGate persistor={persistor}>
-				<BrowserRouter useTransitions={false}>
-					<AppContainer />
-				</BrowserRouter>
-			</PersistGate>
-		</Provider>
+		<QueryClientProvider client={queryClient}>
+			<AlertProvider>
+				<AuthProvider>
+					<ModalProvider>
+						<BrowserRouter useTransitions={false}>
+							<AppContainer />
+						</BrowserRouter>
+					</ModalProvider>
+				</AuthProvider>
+			</AlertProvider>
+		</QueryClientProvider>
 	</React.StrictMode>
 );

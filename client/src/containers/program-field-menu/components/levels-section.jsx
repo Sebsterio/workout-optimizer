@@ -1,28 +1,20 @@
-import shortid from "shortid";
-
 import { Button, Input, Row, Stack, Table } from "@/components";
 
 import {
+	LIMITS,
+	clampLevelValue,
 	getSplicedArray,
-	getUniqueLabel,
 	getUpdatedArray,
 	getValueFromInput,
 	isInputValid,
+	newLevel,
 } from "../program-field-menu.utils";
 
 export const LevelsSection = ({ levels, setLevels }) => {
-	// Template level
-	const getNewDefaultLevel = () => ({
-		label: getUniqueLabel(levels),
-		intensity: 1,
-		rest: 1,
-		id: shortid.generate(),
-	});
-
-	// Push new template level to levels
+	// Push a new template level to levels
 	const addLevel = (e) => {
 		e.preventDefault();
-		setLevels([...levels, getNewDefaultLevel()]);
+		setLevels([...levels, newLevel(levels)]);
 	};
 
 	// Remove levels item with corresponding index
@@ -35,7 +27,7 @@ export const LevelsSection = ({ levels, setLevels }) => {
 	// Modify level prop value if valid
 	const updateLevel = (value, { name, type, checked, dataset }) => {
 		const { index } = dataset;
-		const newValue = getValueFromInput(type, checked, value);
+		const newValue = clampLevelValue(name, getValueFromInput(type, checked, value));
 		if (isInputValid(name, newValue, levels))
 			setLevels(getUpdatedArray(levels, index, name, newValue));
 	};
@@ -75,7 +67,7 @@ export const LevelsSection = ({ levels, setLevels }) => {
 				)}
 			</Row>
 			<Row>
-				<Button text="New level" handler={addLevel} />
+				<Button text="New level" handler={addLevel} disabled={levels.length >= LIMITS.levels} />
 			</Row>
 		</Stack>
 	);

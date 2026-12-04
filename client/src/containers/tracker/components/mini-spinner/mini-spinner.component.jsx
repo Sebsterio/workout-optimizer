@@ -5,15 +5,17 @@ import syncingIcon from "@/assets/icons/ui/syncing.svg";
 
 import "./mini-spinner.scss";
 
-const MiniSpinner = ({ isLogSyncing, isLogSynced, isIncognito }) => {
+const MiniSpinner = ({ isLogSyncing, isLogSynced, isIncognito, rejected = 0 }) => {
 	// img attributes
 	const [src, alt, modifier] = isIncognito
 		? [syncDisabledIcon, "Sync disabled"]
-		: isLogSynced
-			? [doneIcon, "Log synced"]
-			: isLogSyncing
-				? [syncingIcon, "Log syncing", "spinning"]
-				: [notSyncedIcon, "Log not synced"];
+		: rejected > 0
+			? [notSyncedIcon, `${rejected} ${rejected === 1 ? "change" : "changes"} couldn't be sent`]
+			: isLogSynced
+				? [doneIcon, "Log synced"]
+				: isLogSyncing
+					? [syncingIcon, "Log syncing", "spinning"]
+					: [notSyncedIcon, "Log not synced"];
 
 	const imgBaseClass = "mini-spinner__icon";
 	const imgModClass = ` ${imgBaseClass}--${modifier}`;

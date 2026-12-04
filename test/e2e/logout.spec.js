@@ -13,18 +13,25 @@ test("log out clears the session and local data; going offline afterwards starts
 	await account.signUp("Leaver");
 	await tracker.addEntry({ field: "chest", level: "Light" });
 	await tracker.expectEntry("chest");
-	expect((await api.waitFor("POST", "/api/log/entry")).status).toBe(200);
-	expect(await account.storedKeyCount()).toBeGreaterThan(0);
+	await tracker.expectSync("synced");
+	// The device holds the starter program and the entry
+	expect(await account.localCounts()).toMatchObject({ programs: 1, logEntries: 1 });
 
 	await app.goTo("Account");
 	const requestsBefore = api.requests.length;
 	await account.logOut();
 
-	// Back to the three choices and no header; the only request is the one that ends the session on the server
+	// Back to the three choices and no header. Everything was sent, so logging out only syncs once more (nothing to
+	// push), ends the session on the server and asks for nothing else
 	await account.expectChoices();
 	await app.expectHeaderGone();
 	expect((await api.waitFor("POST", "/api/auth/sign-out")).status).toBe(200);
-	expect(api.requests.slice(requestsBefore)).toEqual([{ method: "POST", path: "/api/auth/sign-out" }]);
+	const paths = api.requests.slice(requestsBefore).map((r) => `${r.method} ${r.path}`);
+	expect(paths.at(-1)).toBe("POST /api/auth/sign-out");
+	expect(paths.filter((p) => p !== "POST /api/sync")).toEqual(["POST /api/auth/sign-out"]);
+	// The database was cleared: only the starter program is back, no entry, no mode chosen yet
+	expect(await account.localCounts()).toMatchObject({ programs: 1, logEntries: 0, settings: 1 });
+	expect((await account.localData()).tables.meta.map((m) => m.key)).not.toContain("mode");
 
 	// Reload: still logged out
 	await page.reload();

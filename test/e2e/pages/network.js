@@ -1,18 +1,19 @@
 // Records the API traffic of a page so specs can assert on requests and wait for responses.
 // - Responses (`entries`) carry a status; use them to check what the server answered.
-// - Requests (`requests`) are recorded when sent, so absence checks also see calls still in flight.
+// - Requests (`requests`) are recorded when sent, so absence checks also see calls still in flight. A request's body
+//   is kept too: `pushed()` reads the changes the sync service sent in POST /api/sync.
 export class ApiLog {
 	constructor(page) {
 		this.page = page;
 		this.entries = []; // responses: { method, path, status }
-		this.requests = []; // requests: { method, path }
+		this.requests = []; // requests: { method, path, body }
 		const apiPath = (url) => {
 			const { pathname } = new URL(url);
 			return pathname.startsWith("/api/") ? pathname : null;
 		};
 		page.on("request", (req) => {
 			const path = apiPath(req.url());
-			if (path) this.requests.push({ method: req.method(), path });
+			if (path) this.requests.push({ method: req.method(), path, body: req.postData() });
 		});
 		page.on("response", (res) => {
 			const path = apiPath(res.url());
@@ -57,6 +58,13 @@ export class ApiLog {
 	/** The requests sent to paths starting with `prefix`, as "METHOD /path" strings. */
 	requestedPaths(prefix) {
 		return this.requests.filter((r) => r.path.startsWith(prefix)).map((r) => `${r.method} ${r.path}`);
+	}
+
+	/** Every change sent to the server in POST /api/sync so far: { type, id, hlc, deleted, data? }. */
+	pushed() {
+		return this.requests
+			.filter((r) => r.method === "POST" && r.path === "/api/sync" && r.body)
+			.flatMap((r) => JSON.parse(r.body).changes ?? []);
 	}
 
 	summary() {

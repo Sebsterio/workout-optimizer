@@ -1,11 +1,5 @@
-import { connect } from "react-redux";
-
 import TrackerPage from "./tracker.page";
 
-const mapStateToProps = (_state) => ({
-	cellSize: 90,
-});
+const TrackerPageContainer = () => <TrackerPage cellSize={90} />;
 
-const TrackerPageContainer = (props) => <TrackerPage {...props} />;
-
-export default connect(mapStateToProps)(TrackerPageContainer);
+export default TrackerPageContainer;

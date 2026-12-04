@@ -1,13 +1,11 @@
-import { connect } from "react-redux";
-
-import { getSavedPrograms } from "@/state/programs/programs.selectors";
+import { usePrograms } from "@/data/programs";
 
 import ProgramsListSaved from "./programs-list-saved";
 
-const mapStateToProps = (state) => ({
-	programs: getSavedPrograms(state),
-});
+const ProgramsListSavedContainer = (props) => {
+	const programs = usePrograms();
+	if (!programs) return null;
+	return <ProgramsListSaved {...props} programs={programs} />;
+};
 
-const ProgramsListSavedContainer = (props) => <ProgramsListSaved {...props} />;
-
-export default connect(mapStateToProps, null)(ProgramsListSavedContainer);
+export default ProgramsListSavedContainer;

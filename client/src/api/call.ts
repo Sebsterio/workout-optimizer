@@ -28,6 +28,8 @@ interface CallInput<E extends Endpoint> {
 	params?: ParamsOf<E>;
 	query?: QueryOf<E>;
 	body?: BodyOf<E>;
+	/** Aborts the request (e.g. `AbortSignal.timeout(ms)`); the fetch then rejects, like a network failure. */
+	signal?: AbortSignal;
 }
 
 const buildPath = (path: string, params: Record<string, unknown> = {}): string =>
@@ -61,6 +63,7 @@ export async function call<E extends Endpoint>(
 		headers,
 		body: input.body !== undefined ? JSON.stringify(input.body) : undefined,
 		credentials: "same-origin",
+		signal: input.signal,
 	});
 
 	const text = await res.text();

@@ -1,9 +1,11 @@
+import { useAlert } from "@/contexts/alert";
+import { replaceField } from "@/data/program-fields";
 import { useState } from "react";
 
 import { Button, Heading, Menu, Row, Stack } from "@/components";
 
 import { DescriptionSection, IconPicker, LevelsSection, ParamsSection } from "./components";
-import { isUnique } from "./program-field-menu.utils";
+import { isUnique, validateField } from "./program-field-menu.utils";
 
 const tabsList = [
 	{
@@ -28,15 +30,14 @@ const tabsList = [
 	},
 ];
 
-const ProgramFieldMenu = ({ data, closeModal, modifyProgram }) => {
-	const { program, field } = data;
-	const { fields } = program;
+const ProgramFieldMenu = ({ program, field, closeModal, modifyProgram }) => {
+	const { showAlert } = useAlert();
 
 	const [name, setName] = useState(field.name || "");
 	const [description, setDescription] = useState(field.description || "");
 	const [levels, setLevels] = useState(field.levels || []);
-	const [details, setDetails] = useState(field.details || []);
-	const [icon, setIcon] = useState(field.icon || null);
+	const [params, setParams] = useState(field.params || []);
+	const [icon, setIcon] = useState(field.icon);
 
 	const [tab, setTab] = useState(tabsList[0]);
 
@@ -47,13 +48,18 @@ const ProgramFieldMenu = ({ data, closeModal, modifyProgram }) => {
 
 	const handleSubmit = (e) => {
 		e.preventDefault();
-		const newField = { name, description, levels, details, icon };
-		modifyProgram({ program, fieldToReplace: { oldField: field, newField } });
+		const problem = validateField({ name, description, levels, params });
+		if (problem) return showAlert(problem);
+		// The id stays, so the field's log entries stay with it
+		const newField = { id: field.id, name, levels, params, icon };
+		if (description) newField.description = description;
+		modifyProgram(program, { fields: replaceField(program.fields, field.id, newField) });
 		closeModal();
 	};
 
 	const handleEditName = (val) => {
-		if (isUnique(val, fields, "name")) setName(val);
+		const others = program.fields.filter((f) => f.id !== field.id);
+		if (isUnique(val, others, "name")) setName(val);
 		else alert("Names must be unique.");
 	};
 
@@ -92,8 +98,8 @@ const ProgramFieldMenu = ({ data, closeModal, modifyProgram }) => {
 				setDescription,
 				icon,
 				setIcon,
-				details,
-				setDetails,
+				params,
+				setParams,
 				levels,
 				setLevels,
 			})}

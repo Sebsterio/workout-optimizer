@@ -1,7 +1,7 @@
 // The hybrid logical clock (M4 step 9, ADR 0020): stamp format, the clock's rules, the server's clamp and the newer-than
 // check. Spike A's clock-skew scenario 6 is at the end, at unit level; the API-level scenarios are in test/api/sync.test.js.
 import { describe, expect, it } from "vitest";
-import { HLC_MAX_DRIFT_MS, Hlc, clampHlc, createClock, formatHlc, isNewer, parseHlc } from "@workout-optimizer/shared";
+import { HLC_MAX_DRIFT_MS, Hlc, clampHlc, createClock, formatHlc, isNewer, mergeHlc, nextHlc, parseHlc } from "@workout-optimizer/shared";
 
 const NODE_A = "0123456789abcdef";
 const NODE_B = "fedcba9876543210";
@@ -331,5 +331,173 @@ describe("clock skew (spike A, scenario 6, at unit level)", () => {
 		const honestLater = clockAt(NODE_B, T + 120_000).clock.tick();
 		expect(isNewer(honestLater, skewed)).toBe(false);
 		expect(isNewer(honestLater, clampHlc(skewed, T))).toBe(true);
+	});
+});
+
+// ------------------------------------------------------------------------------------------------------------------
+// M4 step 10 (#96): the pure helpers the client's data layer uses. The clock's state lives in IndexedDB (meta.clock),
+// so a stamp is made from the last stamp read in the same transaction: nextHlc is a tick, mergeHlc a receive.
+//   nextHlc(last: Hlc | null, node: string, nowMs: number): Hlc
+//   mergeHlc(last: Hlc | null, remote: Hlc, node: string, nowMs: number): Hlc   (returns the new last stamp)
+// createClock is rebuilt on them and behaves as before (the createClock tests above are unchanged).
+
+describe("nextHlc", () => {
+	const at = (wall: number, counter = 0, node = NODE_A) => formatHlc({ wall, counter, node });
+
+	it("with no last stamp: the wall is now and the counter 0", () => {
+		expect(nextHlc(null, NODE_A, T)).toBe(at(T, 0));
+	});
+
+	it("now is ahead of the last stamp: takes now and resets the counter", () => {
+		expect(nextHlc(at(T, 7), NODE_A, T + 1)).toBe(at(T + 1, 0));
+	});
+
+	it("within the same millisecond: counts on", () => {
+		expect(nextHlc(at(T, 0), NODE_A, T)).toBe(at(T, 1));
+		expect(nextHlc(at(T, 41), NODE_A, T)).toBe(at(T, 42));
+	});
+
+	it("the system clock stepped back: keeps the last wall and counts on", () => {
+		expect(nextHlc(at(T, 3), NODE_A, T - 5000)).toBe(at(T, 4));
+	});
+
+	it("uses the node it is given, not the last stamp's node", () => {
+		const next = nextHlc(at(T, 3, NODE_B), NODE_A, T);
+		expect(parseHlc(next).node).toBe(NODE_A);
+		expect(next).toBe(at(T, 4, NODE_A));
+	});
+
+	it("returns a valid stamp, newer than the last one", () => {
+		const last = at(T, 9, NODE_A);
+		const next = nextHlc(last, NODE_A, T);
+		expect(Hlc.safeParse(next).success).toBe(true);
+		expect(isNewer(next, last)).toBe(true);
+	});
+
+	it("throws when the counter would pass 99999", () => {
+		expect(() => nextHlc(at(T, 99_999), NODE_A, T)).toThrow();
+		expect(() => nextHlc(at(T, 99_999), NODE_A, T - 1)).toThrow();
+		expect(nextHlc(at(T, 99_999), NODE_A, T + 1)).toBe(at(T + 1, 0)); // a later wall resets it
+	});
+
+	it("throws on a node that is not 16 lowercase hex digits and on a wall out of range (too large)", () => {
+		expect(() => nextHlc(null, "nope", T)).toThrow();
+		expect(() => nextHlc(null, NODE_A, MAX_WALL + 1)).toThrow();
+	});
+
+	it("throws on a last stamp that is not a stamp", () => {
+		expect(() => nextHlc("not a stamp", NODE_A, T)).toThrow();
+	});
+
+	it("is pure: the same arguments give the same stamp", () => {
+		const last = at(T, 2);
+		expect(nextHlc(last, NODE_A, T)).toBe(nextHlc(last, NODE_A, T));
+	});
+
+	it("feeding each result back in gives strictly increasing stamps, whatever the system clock does", () => {
+		let last: Hlc | null = null;
+		let seed = 777;
+		for (let i = 0; i < 1000; i++) {
+			seed = (seed * 1103515245 + 12345) % 2 ** 31;
+			const next = nextHlc(last, NODE_A, T + ((seed >> 8) % 41) - 20);
+			if (last) expect(next > last).toBe(true);
+			last = next;
+		}
+	});
+});
+
+describe("mergeHlc", () => {
+	const at = (wall: number, counter = 0, node = NODE_A) => formatHlc({ wall, counter, node });
+	const remoteAt = (wall: number, counter = 0) => formatHlc({ wall, counter, node: NODE_B });
+
+	it("remote ahead of the last stamp and of now: the remote wall, the remote counter plus one", () => {
+		expect(mergeHlc(at(T, 0), remoteAt(T + 5000, 3), NODE_A, T)).toBe(at(T + 5000, 4));
+	});
+
+	it("remote behind the last stamp and now: the counter goes on from the last stamp", () => {
+		expect(mergeHlc(at(T, 2), remoteAt(T - 3000, 9), NODE_A, T - 100)).toBe(at(T, 3));
+	});
+
+	it("last wall equals the remote wall: the larger counter plus one", () => {
+		expect(mergeHlc(at(T, 1), remoteAt(T, 7), NODE_A, T)).toBe(at(T, 8));
+		expect(mergeHlc(at(T, 1), remoteAt(T, 0), NODE_A, T)).toBe(at(T, 2));
+	});
+
+	it("now ahead of the last stamp and the remote: the wall moves to now and the counter resets", () => {
+		expect(mergeHlc(at(T, 1), remoteAt(T + 2000, 4), NODE_A, T + 10_000)).toBe(at(T + 10_000, 0));
+	});
+
+	it("the remote wall equals now and is ahead of the last stamp: the remote counter plus one", () => {
+		expect(mergeHlc(at(T - 1, 8), remoteAt(T, 4), NODE_A, T)).toBe(at(T, 5));
+	});
+
+	it("last wall equals now and the remote is behind: the last counter plus one", () => {
+		expect(mergeHlc(at(T, 5), remoteAt(T - 10, 99), NODE_A, T)).toBe(at(T, 6));
+	});
+
+	it("works with no last stamp", () => {
+		expect(mergeHlc(null, remoteAt(T + 1000, 0), NODE_A, T)).toBe(at(T + 1000, 1));
+		expect(mergeHlc(null, remoteAt(T, 4), NODE_A, T)).toBe(at(T, 5));
+		expect(mergeHlc(null, remoteAt(T - 1000, 4), NODE_A, T)).toBe(at(T, 0));
+	});
+
+	it("uses the node it is given and returns a valid stamp", () => {
+		const merged = mergeHlc(null, remoteAt(T, 0), NODE_A, T);
+		expect(Hlc.safeParse(merged).success).toBe(true);
+		expect(parseHlc(merged).node).toBe(NODE_A);
+	});
+
+	it("the result is newer than the last stamp and than the remote one, whatever the inputs", () => {
+		let last: Hlc | null = null;
+		const remotes = [
+			remoteAt(T + 90_000, 99),
+			remoteAt(T - 90_000, 99),
+			remoteAt(T, 0),
+			remoteAt(T + 90_000, 100),
+		];
+		for (const remote of remotes) {
+			const merged = mergeHlc(last, remote, NODE_A, T + 5);
+			expect(isNewer(merged, remote)).toBe(true);
+			if (last) expect(isNewer(merged, last)).toBe(true);
+			last = merged;
+		}
+	});
+
+	it("the next tick after a merge is newer than the remote stamp (the data layer's guarantee)", () => {
+		const remote = remoteAt(T + 30_000, 12);
+		const merged = mergeHlc(at(T, 0), remote, NODE_A, T);
+		expect(isNewer(nextHlc(merged, NODE_A, T), remote)).toBe(true);
+	});
+
+	it("throws when the counter would pass 99999", () => {
+		expect(() => mergeHlc(null, remoteAt(T, 99_999), NODE_A, T)).toThrow();
+		expect(() => mergeHlc(at(T, 99_999), remoteAt(T - 1, 0), NODE_A, T)).toThrow();
+	});
+
+	it("throws on a remote or last stamp that is not a stamp", () => {
+		expect(() => mergeHlc(null, "not a stamp", NODE_A, T)).toThrow();
+		expect(() => mergeHlc("not a stamp", remoteAt(T), NODE_A, T)).toThrow();
+	});
+});
+
+describe("createClock on top of nextHlc and mergeHlc", () => {
+	it("issues the same stamps as the pure helpers do, for any mix of ticks, receives and system clock moves", () => {
+		const { clock, set } = clockAt(NODE_A, T);
+		let last: Hlc | null = null;
+		let seed = 4242;
+		for (let i = 0; i < 500; i++) {
+			seed = (seed * 1103515245 + 12345) % 2 ** 31;
+			const now = T + ((seed >> 8) % 61) - 30;
+			set(now);
+			if ((seed >> 4) % 3 === 0) {
+				const remote = formatHlc({ wall: T + ((seed >> 12) % 81) - 40, counter: (seed >> 6) % 20, node: NODE_B });
+				clock.receive(remote);
+				last = mergeHlc(last, remote, NODE_A, now);
+			} else {
+				last = nextHlc(last, NODE_A, now);
+				expect(clock.tick()).toBe(last);
+			}
+			expect(clock.last()).toBe(last);
+		}
 	});
 });

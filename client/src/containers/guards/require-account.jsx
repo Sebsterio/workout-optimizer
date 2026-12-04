@@ -1,12 +1,12 @@
-import { connect } from "react-redux";
+import { useAuth } from "@/contexts/auth";
 import { Link, Outlet } from "react-router";
 
 import { Heading, Page, Stack, Text } from "@/components";
-import { getIsAuthenticated } from "@/state/user/user.selectors";
 
 // Account guard (layout route): the child routes need a signed-in account; otherwise a short message links to /account.
-export const RequireAccount = ({ isAuthenticated }) => {
-	if (isAuthenticated) return <Outlet />;
+const RequireAccount = () => {
+	const { user } = useAuth();
+	if (user) return <Outlet />;
 	return (
 		<Page>
 			<Stack>
@@ -18,6 +18,4 @@ export const RequireAccount = ({ isAuthenticated }) => {
 	);
 };
 
-const mapStateToProps = (state) => ({ isAuthenticated: getIsAuthenticated(state) });
-
-export default connect(mapStateToProps)(RequireAccount);
+export default RequireAccount;

@@ -37,30 +37,48 @@ export interface Clock {
 	last(): Hlc | null;
 }
 
+/**
+ * The stamp for a local event (a tick): newer than `last` and at least `nowMs`. Pure, so a caller that keeps `last` in a
+ * transaction (the client's `meta.clock`) can stamp without holding a clock in memory.
+ */
+export function nextHlc(last: Hlc | null, node: string, nowMs: number): Hlc {
+	const prev = last ? parseHlc(last) : null;
+	const wall = Math.max(prev?.wall ?? 0, nowMs);
+	const counter = prev && wall === prev.wall ? prev.counter + 1 : 0;
+	return formatHlc({ wall, counter, node });
+}
+
+/**
+ * The new "last" stamp after receiving `remote` from another device (a receive): newer than `last`, than `remote` and
+ * at least `nowMs`, carrying this device's `node`. Throws when the result is out of range.
+ */
+export function mergeHlc(last: Hlc | null, remote: Hlc, node: string, nowMs: number): Hlc {
+	const prev = last ? parseHlc(last) : null;
+	const theirs = parseHlc(remote);
+	const prevWall = prev?.wall ?? -1;
+	const wall = Math.max(prevWall, theirs.wall, nowMs);
+	let counter: number;
+	if (wall === prevWall && wall === theirs.wall) counter = Math.max(prev?.counter ?? 0, theirs.counter) + 1;
+	else if (wall === prevWall) counter = (prev?.counter ?? 0) + 1;
+	else if (wall === theirs.wall) counter = theirs.counter + 1;
+	else counter = 0;
+	return formatHlc({ wall, counter, node });
+}
+
 export function createClock(node: string, now: () => number = Date.now): Clock {
-	let last: HlcParts | null = null;
+	let last: Hlc | null = null;
 
 	return {
 		tick() {
-			const wall = Math.max(last?.wall ?? 0, now());
-			const counter = last && wall === last.wall ? last.counter + 1 : 0;
-			const stamp = formatHlc({ wall, counter, node });
-			last = { wall, counter, node };
+			// Assign after formatting succeeded, so a range error leaves the state unchanged.
+			const stamp = nextHlc(last, node, now());
+			last = stamp;
 			return stamp;
 		},
-		receive(remoteHlc) {
-			const remote = parseHlc(remoteHlc);
-			const lastWall = last?.wall ?? -1;
-			const wall = Math.max(lastWall, remote.wall, now());
-			let counter: number;
-			if (wall === lastWall && wall === remote.wall) counter = Math.max(last?.counter ?? 0, remote.counter) + 1;
-			else if (wall === lastWall) counter = (last?.counter ?? 0) + 1;
-			else if (wall === remote.wall) counter = remote.counter + 1;
-			else counter = 0;
-			formatHlc({ wall, counter, node }); // throws when out of range, before the state changes
-			last = { wall, counter, node };
+		receive(remote) {
+			last = mergeHlc(last, remote, node, now());
 		},
-		last: () => (last ? formatHlc(last) : null),
+		last: () => last,
 	};
 }
 
