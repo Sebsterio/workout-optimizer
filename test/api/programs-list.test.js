@@ -1,4 +1,4 @@
-// Characterization tests for server/routes/api/programs-list.js.
+// Characterization tests for server/routes/programs-list.ts.
 import { describe, expect, it } from "vitest";
 
 import { ProgramsList, authGuardTests, authed, registerUser, useDatabase } from "./helpers.js";

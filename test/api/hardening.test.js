@@ -4,10 +4,10 @@ import { Writable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 
-import { createApp } from "../../server/app.js";
-import { parseTrustProxyHops } from "../../server/config.js";
-import { createLogger } from "../../server/logger.js";
-import { HttpError } from "../../server/middleware/errors.js";
+import { createApp } from "../../server/app.ts";
+import { parseTrustProxyHops } from "../../server/config.ts";
+import { createLogger } from "../../server/logger.ts";
+import { HttpError } from "../../server/middleware/errors.ts";
 import { api, registerUser, useDatabase } from "./helpers.js";
 
 useDatabase();

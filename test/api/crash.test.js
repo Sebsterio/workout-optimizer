@@ -1,4 +1,4 @@
-// #38: a failing route handler used to take the whole server down. This runs the real server/server.js in a child process,
+// #38: a failing route handler used to take the whole server down. This runs the real server/server.ts in a child process,
 // the way production does.
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
@@ -24,13 +24,13 @@ afterEach(() => {
 	child = undefined;
 });
 
-/** Starts `node server/server.js` against its own database and resolves once it has listened and connected. */
+/** Starts `node server/server.ts` against its own database and resolves once it has listened and connected. */
 async function startServer() {
 	const port = await freePort();
 	// The URI carries the replica set name as a query (mongodb://host:port/?replicaSet=...); put the database in the path.
 	const mongoUri = inject("mongoUri").replace(/\/?(\?|$)/, "/crash-test$1");
 	let output = "";
-	child = spawn(process.execPath, ["server/server.js"], {
+	child = spawn(process.execPath, ["server/server.ts"], {
 		cwd: root,
 		env: { ...process.env, MONGO_URI: mongoUri, PORT: String(port), JWT_SECRET: "test-jwt-secret", NODE_ENV: "test" },
 		stdio: ["ignore", "pipe", "pipe"],
@@ -63,14 +63,14 @@ async function sendBadProgram(base) {
 	const email = `crash-${Date.now()}@example.test`;
 	const reg = await fetch(`${base}/api/auth/register`, {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: { "content-type": "application/json", origin: process.env.APP_URL },
 		body: JSON.stringify({ name: "Crash", email, password: "pw" }),
 	});
 	expect(reg.status).toBe(200);
 	const { token } = await reg.json();
 	return fetch(`${base}/api/program/create`, {
 		method: "POST",
-		headers: { "content-type": "application/json", "x-auth-token": token },
+		headers: { "content-type": "application/json", origin: process.env.APP_URL, "x-auth-token": token },
 		body: JSON.stringify({}),
 		signal: AbortSignal.timeout(10_000),
 	});

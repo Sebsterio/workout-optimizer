@@ -1,4 +1,4 @@
-// Characterization tests for server/routes/api/program.js.
+// Characterization tests for server/routes/program.ts.
 // The crash on a program create without name/fields (#38) is in crash.test.js: it needs a real server process.
 import { describe, expect, it } from "vitest";
 
