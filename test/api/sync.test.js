@@ -837,7 +837,8 @@ describe("POST /api/sync: body limit", () => {
 
 	it("the larger limit is for this path only: 150 kB to another endpoint is still 413", async () => {
 		const user = await registerUser();
-		const res = await authed("post", "/api/log/create", user.token).send({ entries: [{ dateStr: "d", content: "c".repeat(150_000) }] });
+		// Sign-in keeps the default limit.
+		const res = await authed("post", "/api/auth/sign-in/email", user.token).send({ email: user.email, password: "c".repeat(150_000) });
 		expect(res.status).toBe(413);
 		expect(res.body.error.code).toBe("payload_too_large");
 	});

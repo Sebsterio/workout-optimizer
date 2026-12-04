@@ -1,5 +1,5 @@
 // The public program library (M4 step 9, #95): GET /api/library and POST /api/library, on the `publicPrograms`
-// collection. The old /api/programs/public and /api/program/publish stay until step 11 (programs.test.js, program.test.js).
+// collection. The old /api/programs/public and /api/program/publish were retired in step 11 (#97).
 import { randomUUID } from "node:crypto";
 import * as shared from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";

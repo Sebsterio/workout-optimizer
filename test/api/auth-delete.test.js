@@ -237,7 +237,7 @@ describe("POST /api/auth/delete-user", () => {
 		expect(library.map((p) => p.author)).toEqual(["Bob"]);
 	});
 
-	it("is one transaction: when the last collection fails, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
+	it("is one transaction: when a collection fails partway, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
 		const user = await registerUser();
 		await seed(user);
 		const before = await holdings(user);

@@ -64,8 +64,19 @@ async function call(method, path, body, expected) {
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
+	// Kept as a browser would: the last Set-Cookie per name wins and Max-Age=0 removes it (a retried sign-up
+	// transaction can set the session cookie twice, #126).
 	const setCookies = res.headers.getSetCookie();
-	if (setCookies.length) cookie = setCookies.map((c) => c.split(";")[0]).join("; ");
+	if (setCookies.length) {
+		const jar = new Map((cookie ?? "").split("; ").filter(Boolean).map((p) => [p.slice(0, p.indexOf("=")), p]));
+		for (const c of setCookies) {
+			const [pair] = c.split(";");
+			const name = pair.slice(0, pair.indexOf("="));
+			if (/Max-Age=0(;|$)/i.test(c)) jar.delete(name);
+			else jar.set(name, pair);
+		}
+		cookie = jar.size ? [...jar.values()].join("; ") : null;
+	}
 	const text = await res.text();
 	const allowed = [].concat(expected);
 	if (!allowed.includes(res.status)) {
@@ -85,8 +96,14 @@ async function cleanup() {
 	// leaves the sign-up's cookie, so the user is removed in both cases. After a sign-out, sign in again first.
 	if (!signedUp) return;
 	try {
-		if (!cookie) await call("POST", "/api/auth/sign-in/email", { email: user.email, password: user.password }, 200);
-		await call("POST", "/api/auth/delete-user", { password: user.password }, 200);
+		const signIn = () => call("POST", "/api/auth/sign-in/email", { email: user.email, password: user.password }, 200);
+		if (!cookie) await signIn();
+		// A cookie that's no longer valid gets a 401: sign in once and try again.
+		const deleted = await call("POST", "/api/auth/delete-user", { password: user.password }, [200, 401]);
+		if (deleted === null || deleted?.success === undefined) {
+			await signIn();
+			await call("POST", "/api/auth/delete-user", { password: user.password }, 200);
+		}
 		console.log("ok   cleanup (account deleted with its data)");
 	} catch (e) {
 		console.error(`WARN cleanup failed, remove ${user.email} by hand: ${e.message}`);
