@@ -1,22 +1,16 @@
+import { useReport } from "@/contexts/alert";
+import { saveProgram } from "@/data/programs";
 import { useCallback } from "react";
-import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router";
 
-import { programEditPath } from "@/routes/paths";
-import { modifyProgram } from "@/state/programs/programs.operations";
-
-// Modifies a program. Editing a public program saves a customized copy under a new id, so the editor's URL
-// (/programs/:programId/edit) follows the copy; the first id stays the editor's React key.
+// Saves a change to a program: `changes` replaces some of name, description and fields. The program is edited in
+// place, also when it came from the library (it is the user's own once saved), so the editor's URL never changes.
 export const useModifyProgram = () => {
-	const dispatch = useDispatch();
-	const navigate = useNavigate();
+	const report = useReport();
 	return useCallback(
-		(data) => {
-			const newId = dispatch(modifyProgram(data));
-			// editorKey keeps the editor mounted (and unsaved input alive) across the id change
-			if (newId)
-				navigate(programEditPath(newId), { replace: true, state: { editorKey: data.program.id } });
+		(program, changes) => {
+			const { id, name, description, fields } = { ...program, ...changes };
+			report(() => saveProgram(id, { name, description, fields }));
 		},
-		[dispatch, navigate]
+		[report]
 	);
 };

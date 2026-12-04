@@ -7,7 +7,7 @@ export const ProgramSnippet = ({
 	isFetched,
 	programsLength,
 	open,
-	// redux
+	// from the container
 	isSaved,
 	isActivated,
 	activate,

@@ -1,0 +1,213 @@
+// The signed-in user and the account actions (Better Auth, ADR 0024). The user comes from the session cookie
+// (`getSession`), never from the local database. The local data (ADR 0022) and the account meet here: signing in or up
+// pushes what is on the device and pulls the account's data, and signing out or deleting the account clears the device.
+import * as authApi from "@/api/auth.ts";
+import type { SessionUser } from "@/api/auth.ts";
+import { isApiError } from "@/api/call.ts";
+import { useAlert } from "@/contexts/alert.tsx";
+import { clearLocalData, enqueueAll } from "@/data/local-data.ts";
+import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
+import { ensureStarter } from "@/data/programs.ts";
+import { syncNow } from "@/sync/sync-service.ts";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import type { ReactNode } from "react";
+
+interface AuthValue {
+	user: SessionUser | null;
+	/** True until the first session lookup has finished. */
+	isLoading: boolean;
+	/** The id of the user the sync may work for, without waiting for a render (the sync service asks at every trigger).
+	 * Null until the device's data has been joined to that user's account. Stable. */
+	userId: () => string | null;
+	/** Looks the session up again (after the sync service met a 401). Stable. */
+	refresh: () => Promise<void>;
+	signIn: (credentials: { email: string; password: string }) => Promise<void>;
+	signUp: (details: { name: string; email: string; password: string }) => Promise<void>;
+	/** Resolves false when the user chose to keep their unsent changes (nothing was done). Throws when the server
+	 * couldn't be reached. */
+	signOut: () => Promise<boolean>;
+	deleteAccount: (password: string) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+/**
+ * The device's data meets the account's: everything on the device is queued for the server (a default the device
+ * wrote itself carries the floor stamp, so it loses to the account's own), then the first sync runs; the starter
+ * program comes back when the account has no program. `activate` makes the user the one the sync works for; it runs
+ * only once the data is the account's (after a clear for another user), never before. Returns false when the user
+ * chose to keep the previous account's unsent changes: nothing was changed.
+ */
+async function joinAccount(user: SessionUser, activate: () => void): Promise<boolean> {
+	// The data on the device belongs to the account it last joined. Another user must not inherit it.
+	const previous = await getMeta("accountId");
+	if (previous && previous !== user.id) {
+		const unsent = await countPending();
+		if (
+			unsent > 0 &&
+			!window.confirm(
+				`${unsent} ${unsent === 1 ? "change" : "changes"} from the previous account ${unsent === 1 ? "hasn't" : "haven't"} been sent and will be lost. Continue?`
+			)
+		)
+			return false;
+		await clearLocalData();
+	}
+	await enqueueAll();
+	await setMode("account");
+	await setMeta("accountId", user.id);
+	activate();
+	await syncNow();
+	await ensureStarter();
+	return true;
+}
+
+const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+	const [user, setUser] = useState<SessionUser | null>(null);
+	const [isLoading, setIsLoading] = useState(true);
+	const userRef = useRef<SessionUser | null>(null);
+	const { showAlert } = useAlert();
+
+	const setSessionUser = useCallback((next: SessionUser | null) => {
+		userRef.current = next;
+		setUser(next);
+	}, []);
+	const userId = useCallback(() => userRef.current?.id ?? null, []);
+
+	// The user kept the previous account's unsent changes: end the new session and leave the data alone. If the sign-out
+	// fails the session stays, but the sync works only for the account the device holds, so nothing crosses over.
+	const abandon = useCallback(async () => {
+		setSessionUser(null);
+		await authApi
+			.signOut()
+			.catch(() => showAlert("Couldn't sign out. Check your connection and try again."));
+	}, [setSessionUser, showAlert]);
+
+	const refresh = useCallback(async () => {
+		try {
+			const session = await authApi.getSession();
+			// Signed in before, no session now (#124): say so, keep the local data and the outbox
+			if (!session && userRef.current) showAlert(SESSION_EXPIRED);
+			// A session of someone else than the account the device holds isn't ours to sync
+			setSessionUser(session && session.id === (await getMeta("accountId")) ? session : null);
+		} catch {
+			// Offline or the server is down: keep what we have.
+		}
+	}, [setSessionUser, showAlert]);
+
+	// The first lookup. A session without account mode (the database was cleared, the browser dropped it) joins the
+	// account like a sign-in.
+	useEffect(() => {
+		let cancelled = false;
+		(async () => {
+			try {
+				const session = await authApi.getSession();
+				if (cancelled) return;
+				const mode = await getMode();
+				// Loading ends only once the session user is set (or there is none), so a signed-in start never shows the
+				// signed-out screens
+				if (!session) {
+					setIsLoading(false);
+					if (mode === "account") showAlert(SESSION_EXPIRED);
+				} else if (mode === "account" && (await getMeta("accountId")) === session.id) {
+					setSessionUser(session);
+					setIsLoading(false);
+					await syncNow();
+				} else if (
+					!(await joinAccount(session, () => {
+						setSessionUser(session);
+						setIsLoading(false);
+					}))
+				) {
+					// The session is someone else's and the device keeps the previous account's data. abandon() clears the
+					// session user at once, so loading ends without waiting for its sign-out request.
+					const signedOut = abandon();
+					setIsLoading(false);
+					await signedOut;
+				}
+			} catch {
+				if (!cancelled) setIsLoading(false);
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [setSessionUser, showAlert, abandon]);
+
+	const signIn = useCallback<AuthValue["signIn"]>(
+		async (credentials) => {
+			const user = await authApi.signIn(credentials);
+			if (!(await joinAccount(user, () => setSessionUser(user)))) await abandon();
+		},
+		[setSessionUser, abandon]
+	);
+
+	const signUp = useCallback<AuthValue["signUp"]>(
+		async (details) => {
+			const user = await authApi.signUp(details);
+			if (!(await joinAccount(user, () => setSessionUser(user)))) await abandon();
+		},
+		[setSessionUser, abandon]
+	);
+
+	// Tries to send what is unsent first and asks before dropping what can't be sent. The session cookie is httpOnly, so
+	// only the server can end it: if signing out fails (offline, server down) the user stays signed in and sees an
+	// error, rather than looking signed out while the next load would sign them back in (#36). A 401 means there's no
+	// session to end (it expired).
+	const signOut = useCallback(async () => {
+		if (userRef.current) {
+			await syncNow();
+			const unsent = await countPending();
+			if (
+				unsent > 0 &&
+				!window.confirm(
+					`${unsent} ${unsent === 1 ? "change hasn't" : "changes haven't"} been sent and will be lost. Log out anyway?`
+				)
+			)
+				return false;
+			try {
+				await authApi.signOut();
+			} catch (error) {
+				if (!(isApiError(error) && error.status === 401))
+					throw new Error("Couldn't sign out. Check your connection and try again.", {
+						cause: error,
+					});
+			}
+		}
+		setSessionUser(null);
+		await clearLocalData();
+		return true;
+	}, [setSessionUser]);
+
+	// The server checks the password, then deletes the account, its data and its sessions; on failure nothing is
+	// deleted. Only the device's data is left to clear.
+	const deleteAccount = useCallback(
+		async (password: string) => {
+			await authApi.deleteAccount(password);
+			setSessionUser(null);
+			await clearLocalData();
+		},
+		[setSessionUser]
+	);
+
+	const value = useMemo(
+		() => ({ user, isLoading, userId, refresh, signIn, signUp, signOut, deleteAccount }),
+		[user, isLoading, userId, refresh, signIn, signUp, signOut, deleteAccount]
+	);
+	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthValue {
+	const value = useContext(AuthContext);
+	if (!value) throw new Error("useAuth needs an AuthProvider");
+	return value;
+}

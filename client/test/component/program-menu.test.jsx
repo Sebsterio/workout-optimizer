@@ -1,40 +1,29 @@
 // The program editor (route "/programs/:programId/edit", main container: containers/program-menu).
+import { getProgram } from "@/data/programs.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { addLocalSavedProgram } from "@/state/programs/programs.actions";
-
-import { getPath, makeStore, renderApp } from "./render.jsx";
-import { offline, signedIn } from "./seed.js";
+import { renderApp } from "./render.jsx";
+import { field, startAccount, startLocal, user, withProgram } from "./seed.js";
 import { server } from "./server.js";
 
-const privateProgram = {
-	id: "p1",
-	name: "My program",
-	description: "Pull and push",
-	isPublic: false,
-	isPublished: false,
-	isPublishing: false,
-	fields: [{ name: "arms" }, { name: "back" }],
-};
+const arms = field("standard-arms", "arms");
+const back = field("standard-back", "back");
+const program = { name: "My program", description: "Pull and push", fields: [arms, back] };
 
-const editUrl = (id = "p1") => `/programs/${id}/edit`;
-const renderEditor = (store = storeEditing(), id = "p1") =>
-	renderApp(editUrl(id), { store, start: false });
-
-const storeEditing = (program = privateProgram) => {
-	const store = makeStore();
-	signedIn(store);
-	store.dispatch(addLocalSavedProgram(program));
-	return store;
+const renderEditor = async ({ signedIn = true } = {}) => {
+	if (signedIn) await startAccount();
+	else await startLocal();
+	await withProgram("p1", program);
+	await renderApp("/programs/p1/edit", { user: signedIn ? user : null });
+	await screen.findByRole("heading", { name: "Edit Program" });
 };
 
 describe("Program editor", () => {
-	it("shows the program's name, description and fields", () => {
-		renderEditor();
-		expect(screen.getByRole("heading", { name: "Edit Program" })).toBeVisible();
+	it("shows the program's name, description and fields", async () => {
+		await renderEditor();
 		expect(screen.getByLabelText("Program Name:")).toHaveValue("My program");
 		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push");
 		expect(screen.getByText("arms")).toBeVisible();
@@ -42,7 +31,7 @@ describe("Program editor", () => {
 	});
 
 	it("keeps Save and Cancel disabled until something is edited, and Cancel restores the values", async () => {
-		renderEditor();
+		await renderEditor();
 		const save = screen.getByRole("button", { name: "Save" });
 		const cancel = screen.getByRole("button", { name: "Cancel" });
 		expect(save).toBeDisabled();
@@ -56,89 +45,116 @@ describe("Program editor", () => {
 		expect(save).toBeDisabled();
 	});
 
-	it("disables Publish for a public program", () => {
-		renderEditor(storeEditing({ ...privateProgram, id: "pub", isPublic: true }), "pub");
-		expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
-	});
-
-	it("saves the edit locally and posts the program to the API", async () => {
-		// updateRemoteProgram logs the response; keep the output clean
-		vi.spyOn(console, "log").mockImplementation(() => {});
-		let received;
-		let tokenHeader;
-		server.use(
-			http.post("*/api/program/update", async ({ request }) => {
-				received = await request.json();
-				tokenHeader = request.headers.get("x-auth-token");
-				return HttpResponse.json({}, { status: 200 });
-			})
-		);
-		const store = storeEditing();
-		renderEditor(store);
-
+	it("saves the edit in the local database (and nowhere else: the sync service sends it)", async () => {
+		await renderEditor();
 		await userEvent.type(screen.getByLabelText("Program Name:"), " v2");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-		await waitFor(() => expect(received).toBeDefined());
-		expect(received).toMatchObject({ id: "p1", name: "My program" });
-		expect(tokenHeader).toBeNull();
-		const saved = store.getState().programs.saved.find((p) => p.id === "p1");
-		expect(saved.name).toBe("My program v2");
+		await waitFor(async () => expect((await getProgram("p1")).name).toBe("My program v2"));
+		expect((await getProgram("p1")).fields.map((f) => f.id)).toEqual([
+			"standard-arms",
+			"standard-back",
+		]);
+	});
+
+	it("refuses an empty program name with an alert, saving nothing", async () => {
+		await renderEditor();
+		await userEvent.clear(screen.getByLabelText("Program Name:"));
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText(/program name must be 1 to 100 characters/)).toBeVisible();
+		expect((await getProgram("p1")).name).toBe("My program");
+	});
+
+	it("duplicates a field (a new field with its own id, before the original) and deletes one", async () => {
+		await renderEditor();
+		const arm = screen.getByText("arms").closest(".snippet");
+		await userEvent.click(within(arm).getByRole("button", { name: "Duplicate" }));
+
+		await waitFor(async () => expect((await getProgram("p1")).fields).toHaveLength(3));
+		const [copy, original] = (await getProgram("p1")).fields;
+		expect(copy.name).toBe("arms (copy)");
+		expect(copy.id).not.toBe(original.id);
+		expect(original.id).toBe("standard-arms");
+
+		const row = (await screen.findByText("arms (copy)")).closest(".snippet");
+		await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
+		await waitFor(async () => expect((await getProgram("p1")).fields).toHaveLength(2));
+	});
+
+	it("moves a field down", async () => {
+		await renderEditor();
+		const arm = screen.getByText("arms").closest(".snippet");
+		await userEvent.click(within(arm).getByRole("button", { name: "Down" }));
+		await waitFor(async () =>
+			expect((await getProgram("p1")).fields.map((f) => f.name)).toEqual(["back", "arms"])
+		);
+	});
+
+	it("keeps unsaved input in the name field when a field is edited", async () => {
+		await renderEditor();
+		await userEvent.type(screen.getByLabelText("Program Name:"), " draft");
+		const arm = screen.getByText("arms").closest(".snippet");
+		await userEvent.click(within(arm).getByRole("button", { name: "Duplicate" }));
+		await screen.findByText("arms (copy)");
+		expect(screen.getByLabelText("Program Name:")).toHaveValue("My program draft");
 	});
 });
 
-describe("Program editor, public program", () => {
-	const publicProgram = { ...privateProgram, id: "pub", name: "Strength", isPublic: true };
-
-	// Editing a public program saves a customized copy under a new id; the URL follows it
-	const openPublic = () => {
-		const store = makeStore();
-		offline(store);
-		store.dispatch(addLocalSavedProgram(publicProgram));
-		renderApp("/programs/pub/edit", { store, start: false });
-		// The not-found view must never flash while the id changes
-		let sawNotFound = false;
-		// Check every added node, not the live page, so a view that appears and goes within one task still counts.
-		const observer = new globalThis.MutationObserver((records) => {
-			for (const record of records) {
-				for (const node of record.addedNodes) {
-					if (node.textContent?.includes("Page not found")) sawNotFound = true;
-				}
-			}
-		});
-		observer.observe(globalThis.document.body, {
-			childList: true,
-			subtree: true,
-			characterData: true,
-		});
-		return { store, seen: () => sawNotFound, stop: () => observer.disconnect() };
-	};
-
-	it("follows the customized copy's new id when the program is saved", async () => {
-		const { seen, stop } = openPublic();
-		await userEvent.type(screen.getByLabelText("Description:"), " edited");
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-		const match = getPath().match(/^\/programs\/([^/]+)\/edit$/);
-		expect(match).not.toBeNull();
-		expect(match[1]).not.toBe("pub");
-		expect(screen.getByLabelText("Program Name:")).toHaveValue("Strength (custom)");
-		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push edited");
-		stop();
-		expect(seen()).toBe(false);
+describe("Program editor, publishing (#121)", () => {
+	it("hides Publish when nobody is signed in", async () => {
+		await renderEditor({ signedIn: false });
+		expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
 	});
 
-	it("follows the new id after a field-level edit, and keeps unsaved input", async () => {
-		const { seen, stop } = openPublic();
-		await userEvent.type(screen.getByLabelText("Program Name:"), " draft");
-		const field = screen.getByText("arms").closest(".snippet");
-		await userEvent.click(within(field).getByRole("button", { name: "Duplicate" }));
+	it("publishes the program's data to the library when signed in, and shows it as published", async () => {
+		let received;
+		server.use(
+			http.post("*/api/library", async ({ request }) => {
+				received = await request.json();
+				return HttpResponse.json({ id: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4" }, { status: 201 });
+			})
+		);
+		await renderEditor();
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
-		expect(getPath()).not.toBe("/programs/pub/edit");
-		expect(getPath()).toMatch(/^\/programs\/[^/]+\/edit$/);
-		expect(screen.getAllByText(/^arms/).length).toBeGreaterThan(1);
-		expect(screen.getByLabelText("Program Name:")).toHaveValue("Strength draft");
-		stop();
-		expect(seen()).toBe(false);
+		const published = await screen.findByRole("button", { name: "Published" });
+		expect(published).toBeDisabled();
+		expect(received).toMatchObject({ name: "My program", description: "Pull and push" });
+		expect(received.id).toBeUndefined();
+		expect(received.fields.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
+	});
+
+	it("shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
+		server.use(
+			http.post("*/api/library", () =>
+				HttpResponse.json(
+					{ error: { code: "bad_request", message: "Too many programs" } },
+					{ status: 400 }
+				)
+			)
+		);
+		await renderEditor();
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		expect(await screen.findByText("Too many programs")).toBeVisible();
+		expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+	});
+});
+
+describe("Program editor, a program saved from the library", () => {
+	// Before step 10 editing a public program saved a customized copy under a new id and the URL followed it. A saved
+	// library program is now the user's own: edited in place.
+	it("is edited in place: the id, the URL and the name stay", async () => {
+		await startLocal();
+		await withProgram("5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4", { ...program, name: "Strength" });
+		await renderApp("/programs/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/edit");
+		await userEvent.type(await screen.findByLabelText("Description:"), " edited");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () =>
+			expect((await getProgram("5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4")).description).toBe(
+				"Pull and push edited"
+			)
+		);
+		expect(screen.getByLabelText("Program Name:")).toHaveValue("Strength");
 	});
 });

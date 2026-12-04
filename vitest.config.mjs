@@ -3,7 +3,11 @@
 // - shared: unit tests for the code shared by the client and the server (shared/test), e.g. the hybrid logical clock.
 // - unit: client unit tests (client/test/unit), resolving the client's `@/` alias (client/vite.config.js) to
 //         client/src.
-// - component: React component tests (client/test/component) in jsdom with Testing Library; network calls are mocked
+// - data: client tests of the Dexie data layer and the sync service (client/test/unit/data and /sync) in jsdom (window
+//         events, localStorage) with fake-indexeddb (client/test/unit/setup-data.ts); /api/sync is a fake server on MSW
+//         (client/test/unit/support/).
+// - component: React component tests (client/test/component) in jsdom with Testing Library, over fake-indexeddb (a fresh
+//         database per test); network calls are mocked
 //         with MSW (client/test/component/setup.js).
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -51,6 +55,19 @@ export default defineConfig({
 			},
 			{
 				root: "./client",
+				resolve: {
+					alias: [{ find: /^@\//, replacement: clientSrc }],
+				},
+				test: {
+					name: "data",
+					include: ["test/unit/data/**/*.test.ts", "test/unit/sync/**/*.test.ts"],
+					environment: "jsdom",
+					setupFiles: ["./test/unit/setup-data.ts"],
+					restoreMocks: true,
+				},
+			},
+			{
+				root: "./client",
 				plugins: [react()],
 				resolve: {
 					alias: [{ find: /^@\//, replacement: clientSrc }],
@@ -59,7 +76,7 @@ export default defineConfig({
 					name: "component",
 					include: ["test/component/**/*.test.{js,jsx}"],
 					environment: "jsdom",
-					setupFiles: ["./test/component/setup.js"],
+					setupFiles: ["./test/component/setup-indexeddb.js", "./test/component/setup.js"],
 					css: false,
 					restoreMocks: true,
 				},

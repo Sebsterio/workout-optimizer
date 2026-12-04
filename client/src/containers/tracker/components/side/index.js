@@ -1,1 +1,1 @@
-export { default as Side } from "./side.container";
+export { default as Side } from "./side";

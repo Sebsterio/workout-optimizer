@@ -1,7 +1,7 @@
 import { Heading, Row, Snippet, Stack, Table } from "@/components";
 
 export const FieldPreview = ({ field }) => {
-	const { levels, details, name } = field;
+	const { levels, params, name } = field;
 
 	return (
 		<Snippet>
@@ -11,10 +11,10 @@ export const FieldPreview = ({ field }) => {
 				<Row center>
 					<Table
 						headCells={["Label", "Type", "Default"]}
-						bodyRows={details.map((param) => {
-							const { label, type, defaultVal } = param;
+						bodyRows={params.map((param) => {
+							const { label, type, default: defaultValue } = param;
 							if (label === "done") return null;
-							return [label, type, defaultVal];
+							return [label, type, defaultValue === undefined ? "" : String(defaultValue)];
 						})}
 					/>
 				</Row>

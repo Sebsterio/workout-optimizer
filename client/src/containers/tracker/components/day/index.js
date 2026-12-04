@@ -1,1 +1,1 @@
-export { default as Day } from "./day.container";
+export { default as Day } from "./day";

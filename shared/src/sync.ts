@@ -60,6 +60,7 @@ export const ProgramData = z.strictObject({
 	description: z.string().max(2000),
 	fields: z.array(Field).max(30),
 });
+export type ProgramData = z.infer<typeof ProgramData>;
 
 /** A published copy of a program: its own id, the author's display name and the publication time. */
 export const PublicProgram = z.strictObject({
@@ -82,9 +83,11 @@ export const LogEntryData = z.strictObject({
 	params: z.record(LocalId, z.union([z.number(), z.boolean()])),
 	notes: z.string().max(1000).optional(),
 });
+export type LogEntryData = z.infer<typeof LogEntryData>;
 
 /** One per user, fixed id `settings`: only the current program (ADR 0020). */
 export const SettingsData = z.strictObject({ currentProgramId: ProgramId.nullable() });
+export type SettingsData = z.infer<typeof SettingsData>;
 
 /** A log entry's id is its natural key, `<date>:<fieldId>`, so two devices logging the same day and field merge. */
 export const LogEntryId = z.string().regex(/^\d{4}-\d{2}-\d{2}:[A-Za-z0-9-]{1,36}$/);

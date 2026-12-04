@@ -1,22 +1,45 @@
-import { connect } from "react-redux";
+import { useReport } from "@/contexts/alert";
+import { useModal } from "@/contexts/modal";
+import {
+	saveLibraryProgram,
+	setCurrentProgram,
+	useCurrentProgram,
+	useProgram,
+} from "@/data/programs";
+import { useNavigate } from "react-router";
 
-import { closeModal } from "@/state/modal/modal.actions";
-import { activateProgram, saveFetchedProgram } from "@/state/programs/programs.operations";
-import { getIsActivated, getIsSaved } from "@/state/programs/programs.selectors";
+import { PRIVATE_PROGRAMS_PATH } from "@/routes/paths";
 
 import ProgramPreview from "./program-preview";
 
-const mapStateToProps = (state, props) => ({
-	isActivated: getIsActivated(state, props.program),
-	isSaved: getIsSaved(state, props.program),
-});
+// A library program in the modal. "Saved" means a program with the library copy's id exists; saving makes it the
+// user's own, and from then on it is edited in place.
+const ProgramPreviewContainer = ({ program }) => {
+	const { closeModal } = useModal();
+	const report = useReport();
+	const navigate = useNavigate();
+	const current = useCurrentProgram();
+	const saved = useProgram(program.id);
 
-const mapDispatchToProps = (dispatch, props) => ({
-	save: () => dispatch(saveFetchedProgram(props.program)),
-	activate: () => dispatch(activateProgram(props.program)),
-	closeModal: () => dispatch(closeModal()),
-});
+	const save = () => report(() => saveLibraryProgram(program));
 
-const ProgramPreviewContainer = (props) => <ProgramPreview {...props} />;
+	const activate = () =>
+		report(async () => {
+			if (!saved) await saveLibraryProgram(program);
+			await setCurrentProgram(program.id);
+		});
 
-export default connect(mapStateToProps, mapDispatchToProps)(ProgramPreviewContainer);
+	return (
+		<ProgramPreview
+			program={program}
+			isSaved={!!saved}
+			isActivated={current?.id === program.id}
+			save={save}
+			activate={activate}
+			closeModal={closeModal}
+			goToPrograms={() => navigate(PRIVATE_PROGRAMS_PATH, { replace: true })}
+		/>
+	);
+};
+
+export default ProgramPreviewContainer;

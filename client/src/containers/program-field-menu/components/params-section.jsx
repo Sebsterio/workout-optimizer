@@ -1,45 +1,38 @@
-import shortid from "shortid";
-
 import { Button, Input, Row, Stack, Table } from "@/components";
 
 import {
+	LIMITS,
 	getInjectedArray,
 	getSplicedArray,
-	getUniqueLabel,
 	getUpdatedArray,
 	getValueFromInput,
 	isInputValid,
+	newParam,
+	withType,
 } from "../program-field-menu.utils";
 
-export const ParamsSection = ({ details, setDetails }) => {
-	// Template for adding a new param
-	const getNewDefaultParam = () => ({
-		label: getUniqueLabel(details),
-		type: "number",
-		defaultVal: 1,
-		id: shortid.generate(),
-	});
-
-	// Add new param in second-to-last position
+export const ParamsSection = ({ params, setParams }) => {
+	// Add a new param before the "done" checkbox
 	const addParam = (e) => {
 		e.preventDefault();
-		const newParam = getNewDefaultParam();
-		setDetails(getInjectedArray(details, newParam));
+		setParams(getInjectedArray(params, newParam(params)));
 	};
 
-	// Remove details item with corresponding index
+	// Remove params item with corresponding index
 	const removeParam = (e) => {
 		e.preventDefault();
 		const index = e.target.dataset.index;
-		setDetails(getSplicedArray(details, index));
+		setParams(getSplicedArray(params, index));
 	};
 
 	// Modify param prop value if valid
 	const updateParam = (value, { name, type, checked, dataset }) => {
 		const { index } = dataset;
 		const newValue = getValueFromInput(type, checked, value);
-		if (isInputValid(name, newValue, details))
-			setDetails(getUpdatedArray(details, index, name, newValue));
+		if (name === "type")
+			return setParams(params.map((p, i) => (i === Number(index) ? withType(p, newValue) : p)));
+		if (isInputValid(name, newValue, params))
+			setParams(getUpdatedArray(params, index, name, newValue));
 	};
 
 	// ---------------------- Render -----------------------
@@ -49,6 +42,7 @@ export const ParamsSection = ({ details, setDetails }) => {
 			type={type}
 			name={name}
 			value={value}
+			checked={type === "checkbox" ? !!value : undefined}
 			min={0}
 			data={["index", i]}
 			handler={updateParam}
@@ -57,7 +51,7 @@ export const ParamsSection = ({ details, setDetails }) => {
 	);
 
 	const getTableRow = (param, i) => {
-		const { label, type, defaultVal } = param;
+		const { label, type, default: defaultValue } = param;
 
 		// Disable editing of 'done' param
 		if (label === "done") return null;
@@ -67,26 +61,25 @@ export const ParamsSection = ({ details, setDetails }) => {
 			ParamInput("label", "text", label, i),
 			ParamInput("type", "select", type, i, [
 				["number", "Number"],
-				["text", "Text"],
 				["checkbox", "Checkbox"],
 			]),
-			ParamInput("defaultVal", type, defaultVal, i),
+			ParamInput("default", type, defaultValue ?? (type === "checkbox" ? false : 0), i),
 		];
 	};
 
 	return (
 		<Stack compact>
 			<Row center>
-				{!!details.length && (
+				{!!params.length && (
 					<Table
 						emptyCornerCell
 						headCells={["Label", "Type", "Default"]}
-						bodyRows={details.map((param, i) => getTableRow(param, i))}
+						bodyRows={params.map((param, i) => getTableRow(param, i))}
 					/>
 				)}
 			</Row>
 			<Row>
-				<Button text="New parameter" handler={addParam} />
+				<Button text="New parameter" handler={addParam} disabled={params.length >= LIMITS.params} />
 			</Row>
 		</Stack>
 	);

@@ -1,0 +1,505 @@
+// Signing in and out, and deleting the account, with the local data (the successors of the Redux logout and
+// closeAccount thunk tests: #36 sign-out failures, #44 absolute paths, the delete flow).
+import { useAuth } from "@/contexts/auth";
+import { db } from "@/data/db.ts";
+import { getMeta, getMode, setMeta } from "@/data/meta.ts";
+import { saveProgram } from "@/data/programs.ts";
+import { startSync, syncNow } from "@/sync/sync-service.ts";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { useEffect } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import Account from "@/containers/account";
+
+import { FakeSyncServer } from "../unit/support/fake-sync-server.ts";
+
+import { renderAt } from "./render.jsx";
+import { field, startAccount, user } from "./seed.js";
+import { server } from "./server.js";
+
+const P1 = "11111111-1111-4111-8111-111111111111";
+// A sign-in or sign-up runs on after its visible effect (the sync, the starter program); a test must not end before the
+// form closes, or the flow hits the next test's closed database and shows an alert after the environment is gone.
+const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ });
+
+const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
+
+let stop;
+afterEach(() => {
+	stop?.();
+	stop = undefined;
+});
+
+// The sync service as the app starts it (signed in), against a fake /api/sync
+const withSync = () => {
+	const fake = new FakeSyncServer();
+	server.use(http.post("*/api/sync", fake.handle));
+	stop = startSync({ userId: () => "u1", debounceMs: 60_000, intervalMs: 60_000 });
+	return fake;
+};
+
+// The requests the page sends, by "METHOD /path"
+const record = () => {
+	const seen = [];
+	server.events.on("request:start", ({ request }) =>
+		seen.push(`${request.method} ${new URL(request.url).pathname}`)
+	);
+	return seen;
+};
+
+const signedInAccountPage = async () => {
+	await startAccount();
+	await renderAt(Account, { url: "/account", user });
+	await screen.findByRole("heading", { name: "Welcome, Ann" });
+};
+
+const logOut = () => userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+const userData = async () => {
+	await saveProgram(P1, {
+		name: "Mine",
+		description: "",
+		fields: [field("standard-arms", "arms")],
+	});
+};
+
+describe("Log out", () => {
+	it("sends what is unsent, signs out at '/api/auth/sign-out', then clears the local data (starter again, no mode)", async () => {
+		await signedInAccountPage();
+		await userData();
+		const fake = withSync();
+		const seen = record();
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true })));
+
+		await logOut();
+
+		await waitFor(async () => expect(await getMode()).toBeUndefined());
+		expect(fake.pushes().length).toBeGreaterThan(0);
+		expect(seen.filter((r) => r !== "POST /api/sync")).toContain("POST /api/auth/sign-out");
+		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
+		expect(await db.logEntries.count()).toBe(0);
+		// Back on the choices
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+	});
+
+	it("asks before dropping changes that couldn't be sent, with their count; Cancel changes nothing", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		server.use(http.post("*/api/sync", () => HttpResponse.error())); // offline
+		const seen = record();
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+
+		await logOut();
+
+		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0][0]).toMatch(/^\d+ changes haven't been sent and will be lost/);
+		expect(seen).not.toContain("POST /api/auth/sign-out");
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+	});
+
+	it("goes on when the user confirms losing the unsent changes", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		server.use(
+			http.post("*/api/sync", () => HttpResponse.error()),
+			http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
+		);
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+
+		await logOut();
+
+		await waitFor(async () => expect(await db.programs.get(P1)).toBeUndefined());
+	});
+
+	// #36: the session cookie is httpOnly, so a failed sign-out must leave the user signed in with an error
+	it("a network error on sign-out: stays signed in, keeps the data and shows the error (#36)", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
+
+		await logOut();
+
+		expect(await screen.findByText(SIGN_OUT_FAILED)).toBeVisible();
+		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+		expect(await getMode()).toBe("account");
+		expect(await db.programs.get(P1)).toBeDefined();
+	});
+
+	it("a 500 on sign-out: the same as offline, nothing is cleared (#36)", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		server.use(
+			http.post("*/api/auth/sign-out", () =>
+				HttpResponse.json(
+					{ error: { code: "internal", message: "Something went wrong" } },
+					{ status: 500 }
+				)
+			)
+		);
+
+		await logOut();
+
+		expect(await screen.findByText(SIGN_OUT_FAILED)).toBeVisible();
+		expect(await db.programs.get(P1)).toBeDefined();
+	});
+
+	it("a 401 on sign-out (the session already ended): the local data is cleared", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		server.use(
+			http.post("*/api/auth/sign-out", () =>
+				HttpResponse.json(
+					{ error: { code: "unauthorized", message: "Not signed in" } },
+					{ status: 401 }
+				)
+			)
+		);
+
+		await logOut();
+
+		await waitFor(async () => expect(await db.programs.get(P1)).toBeUndefined());
+		expect(screen.queryByText(SIGN_OUT_FAILED)).toBeNull();
+	});
+});
+
+describe("Log out, rejected changes", () => {
+	it("counts the changes the server refused among the unsent ones in the warning", async () => {
+		await signedInAccountPage();
+		await userData();
+		withSync();
+		// Settle the first sync (it clears the refused marks at the start), then mark one row as refused
+		await waitFor(async () => expect(await db.outbox.count()).toBe(0));
+		await db.outbox.put({
+			key: `program:${P1}`,
+			type: "program",
+			id: P1,
+			hlc: "0".repeat(15) + ":00001:" + "a".repeat(16),
+			rejected: true,
+		});
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+
+		await logOut();
+
+		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0][0]).toMatch(/^1 change hasn't been sent and will be lost/);
+		expect(await db.programs.get(P1)).toBeDefined();
+	});
+});
+
+describe("Delete account", () => {
+	const openDeleteForm = async () => {
+		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await userEvent.type(screen.getByLabelText("Password"), "pw");
+		await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
+	};
+	const pathOf = (r) => new URL(r.url).pathname;
+
+	it("posts only the password to an absolute '/api/auth/delete-user' (#44), then clears the local data without a sign-out", async () => {
+		await signedInAccountPage();
+		await userData();
+		const seen = record();
+		let body;
+		server.use(
+			http.post("*/api/auth/delete-user", async ({ request }) => {
+				body = await request.json();
+				expect(pathOf(request)).toBe("/api/auth/delete-user");
+				return HttpResponse.json({ success: true });
+			})
+		);
+
+		await openDeleteForm();
+
+		await waitFor(async () => expect(await db.programs.get(P1)).toBeUndefined());
+		expect(body).toEqual({ password: "pw" });
+		expect(seen.filter((r) => r !== "GET /api/auth/get-session")).toEqual([
+			"POST /api/auth/delete-user",
+		]);
+		expect(await getMode()).toBeUndefined();
+		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
+	});
+
+	it("with a wrong password: shows the error as an alert and deletes nothing", async () => {
+		await signedInAccountPage();
+		await userData();
+		const seen = record();
+		server.use(
+			http.post("*/api/auth/delete-user", () =>
+				HttpResponse.json(
+					{ code: "INVALID_PASSWORD", message: "Invalid password" },
+					{ status: 400 }
+				)
+			)
+		);
+
+		await openDeleteForm();
+
+		expect(await screen.findByText("Invalid password")).toBeVisible();
+		expect(seen.filter((r) => r !== "GET /api/auth/get-session")).toEqual([
+			"POST /api/auth/delete-user",
+		]);
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMode()).toBe("account");
+	});
+});
+
+describe("Sign up", () => {
+	it("pushes the device's own data, in account mode, and keeps the starter when the account is new", async () => {
+		const fake = new FakeSyncServer();
+		let signedIn = false; // the session starts with the sign-up
+		server.use(
+			http.post("*/api/sync", fake.handle),
+			http.post("*/api/auth/sign-up/email", () => {
+				signedIn = true;
+				return HttpResponse.json({
+					user: { id: "u1", name: "Ann", email: "a@example.com" },
+					token: "t",
+				});
+			})
+		);
+		await renderAt(Account, { url: "/account" });
+		stop = startSync({
+			userId: () => (signedIn ? "u1" : null),
+			debounceMs: 60_000,
+			intervalMs: 60_000,
+		});
+		await saveProgram(P1, {
+			name: "Mine",
+			description: "",
+			fields: [field("standard-arms", "arms")],
+		});
+
+		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+		await userEvent.type(screen.getByLabelText("Name"), "Ann");
+		await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		await formClosed();
+		expect(await getMode()).toBe("account");
+	});
+});
+
+// #124 and the account switch: the device remembers whose data it holds (meta.accountId)
+describe("An expired session, and signing in as another user", () => {
+	const EXPIRED = "Your session has expired. Sign in again to keep syncing.";
+
+	// A device that joined account u1 and has a program; `pending` leaves its change unsent
+	const joinedDevice = async ({ pending }) => {
+		await startAccount();
+		await setMeta("accountId", "u1");
+		await userData();
+		if (!pending) await db.outbox.clear();
+	};
+
+	const signInAs = async (id, name) => {
+		let signedIn = false;
+		const signOutRequests = [];
+		server.use(
+			http.post("*/api/auth/sign-in/email", () => {
+				signedIn = true;
+				return HttpResponse.json({ user: { id, name, email: `${id}@example.com` }, token: "t" });
+			}),
+			http.post("*/api/auth/sign-out", () => {
+				signOutRequests.push(1);
+				return HttpResponse.json({ success: true });
+			})
+		);
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), `${id}@example.com`);
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+		return { userId: () => (signedIn ? "u1" : null), signOutRequests };
+	};
+
+	it("shows an alert, keeps the data and the outbox, and offers to sign in (#124)", async () => {
+		await joinedDevice({ pending: true });
+		await renderAt(Account, { url: "/account" });
+
+		expect(await screen.findByText(EXPIRED)).toBeVisible();
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.outbox.get(`program:${P1}`)).toBeDefined();
+		expect(await getMode()).toBe("account");
+	});
+
+	it("shows no alert for a device that was never in account mode", async () => {
+		await renderAt(Account, { url: "/account" });
+		expect(screen.queryByText(EXPIRED)).toBeNull();
+	});
+
+	it("signing in as the same user syncs what was pending, without clearing", async () => {
+		await joinedDevice({ pending: true });
+		const fake = new FakeSyncServer();
+		server.use(http.post("*/api/sync", fake.handle));
+		let signedIn = false;
+		stop = startSync({
+			userId: () => (signedIn ? "u1" : null),
+			debounceMs: 60_000,
+			intervalMs: 60_000,
+		});
+		server.use(
+			http.post("*/api/auth/sign-in/email", () => {
+				signedIn = true;
+				return HttpResponse.json({
+					user: { id: "u1", name: "Ann", email: "u1@example.com" },
+					token: "t",
+				});
+			})
+		);
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), "u1@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+
+		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		await formClosed();
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("signing in as another user, with nothing unsent: clears the previous account's data first", async () => {
+		await joinedDevice({ pending: false });
+		const confirm = vi.spyOn(globalThis, "confirm");
+		await signInAs("u2", "Bob");
+
+		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		await formClosed();
+		expect(confirm).not.toHaveBeenCalled();
+		expect(await db.programs.get(P1)).toBeUndefined();
+		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
+	});
+
+	it("another user with unsent changes: asks with the count; Cancel signs the new session out and keeps the data", async () => {
+		await joinedDevice({ pending: true });
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		const { signOutRequests } = await signInAs("u2", "Bob");
+
+		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0][0]).toMatch(
+			/^\d+ changes? from the previous account (hasn't|haven't) been sent and will be lost/
+		);
+		await waitFor(() => expect(signOutRequests).toHaveLength(1));
+		await formClosed();
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+		expect(screen.queryByRole("heading", { name: /Welcome/ })).toBeNull();
+	});
+
+	it("another user with unsent changes: OK clears them and joins the new account", async () => {
+		await joinedDevice({ pending: true });
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		await signInAs("u2", "Bob");
+
+		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		await formClosed();
+		expect(await db.programs.get(P1)).toBeUndefined();
+	});
+});
+
+// Review fix: the sync works only for the account whose data the device holds (meta.accountId === the session's user)
+describe("data never crosses accounts", () => {
+	// The app's wiring: the sync service gets its user from the auth context
+	const WithSync = ({ children }) => {
+		const { userId, refresh } = useAuth();
+		useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
+		return children;
+	};
+	const Page = () => (
+		<WithSync>
+			<Account />
+		</WithSync>
+	);
+
+	const deviceOfU1 = async () => {
+		await startAccount();
+		await setMeta("accountId", "u1");
+		await userData(); // an unsent program of u1
+	};
+	const syncServer = () => {
+		const fake = new FakeSyncServer();
+		server.use(http.post("*/api/sync", fake.handle));
+		return fake;
+	};
+	const u2 = { id: "u2", name: "Bob" };
+
+	it("startup with another user's session: asks; Cancel signs the session out, keeps the data and pushes nothing", async () => {
+		await deviceOfU1();
+		const fake = syncServer();
+		const signOut = [];
+		server.use(
+			http.post("*/api/auth/sign-out", () => {
+				signOut.push(1);
+				return HttpResponse.json({ success: true });
+			})
+		);
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		await renderAt(Page, { url: "/account", user: u2 });
+
+		await waitFor(() => expect(signOut).toHaveLength(1));
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(fake.requests).toEqual([]);
+	});
+
+	it("Cancel whose sign-out fails, then a reload: the session stays but nothing is pushed", async () => {
+		await deviceOfU1();
+		const fake = syncServer();
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
+		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		const first = await renderAt(Page, { url: "/account", user: u2 });
+		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
+		first.unmount();
+
+		// A reload: the same session cookie, the same device
+		await renderAt(Page, { url: "/account", user: u2 });
+		await waitFor(() => expect(globalThis.confirm).toHaveBeenCalledTimes(2));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(fake.requests).toEqual([]);
+		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("a sync trigger between the sign-in and the clear pushes nothing of the previous account", async () => {
+		await deviceOfU1();
+		const fake = syncServer();
+		server.use(
+			http.post("*/api/auth/sign-in/email", () =>
+				HttpResponse.json({ user: { id: "u2", name: "Bob", email: "u2@example.com" }, token: "t" })
+			)
+		);
+		// The user is looking at the confirm: syncs are triggered meanwhile
+		vi.spyOn(globalThis, "confirm").mockImplementation(() => {
+			globalThis.dispatchEvent(new Event("online"));
+			void syncNow();
+			return true;
+		});
+		await renderAt(Page, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+
+		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
+		await formClosed();
+		expect(fake.records.has(`program:${P1}`)).toBe(false);
+		expect(
+			fake
+				.pushes()
+				.flatMap((r) => r.changes)
+				.some((c) => c.id === P1)
+		).toBe(false);
+	});
+});

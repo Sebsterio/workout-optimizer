@@ -1,21 +1,29 @@
-// Setup for the component project: jest-dom matchers, an MSW server that rejects any request without a handler,
-// RTL cleanup after each test, and a failure on any console.error or console.warn. The spies record every call, even
-// when a test mocks console itself, so a test that must log an error or warning needs an explicit opt-out added here.
+// Setup for the component project: a fresh Dexie database for every test (the in-memory IndexedDB is setup-indexeddb.js), jest-dom
+// matchers, an MSW server that rejects any request without a handler, RTL cleanup after each test, and a failure on any
+// console.error or console.warn. The spies record every call, even when a test mocks console itself, so a test that must
+// log an error or warning needs an explicit opt-out added here.
+import { DB_NAME, db } from "@/data/db.ts";
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import Dexie from "dexie";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 
 import { server } from "./server.js";
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 
-// A test that must log an error pushes a RegExp here (e.g. a render error caught by an error boundary); matching calls
-// are ignored for that test only.
+// A test that must log an error or warning pushes a RegExp here (e.g. a render error caught by an error boundary);
+// matching calls are ignored for that test only.
 globalThis.expectedConsole = [];
 
 let errorSpy;
 let warnSpy;
-beforeEach(() => {
+beforeEach(async () => {
+	// A new, empty database: the app's first start (the tests seed what they need, see seed.js)
+	db.close();
+	await Dexie.delete(DB_NAME);
+	await db.open();
+	localStorage.clear();
 	errorSpy = vi.spyOn(console, "error");
 	warnSpy = vi.spyOn(console, "warn");
 });

@@ -1,21 +1,33 @@
-import { connect } from "react-redux";
-
-import { openModal } from "@/state/modal/modal.actions";
-import { downloadPublicPrograms } from "@/state/programs/programs.operations";
-import { getAreProgramsDownloading, getFetchedPrograms } from "@/state/programs/programs.selectors";
+import { call } from "@/api/call";
+import { errorMessage, useAlert } from "@/contexts/alert";
+import { useModal } from "@/contexts/modal";
+import { useQuery } from "@tanstack/react-query";
+import { endpoints } from "@workout-optimizer/shared";
+import { useEffect } from "react";
 
 import ProgramsListFetched from "./programs-list-fetched";
 
-const mapStateToProps = (state) => ({
-	programs: getFetchedPrograms(state),
-	downloading: getAreProgramsDownloading(state),
-});
+// The public library: one request when the list opens; "More" asks again.
+const ProgramsListFetchedContainer = () => {
+	const { openModal } = useModal();
+	const { showAlert } = useAlert();
+	const { data, error, isFetching, refetch } = useQuery({
+		queryKey: ["library"],
+		queryFn: () => call(endpoints.listLibrary),
+	});
 
-const mapDispatchToProps = (dispatch) => ({
-	getPrograms: () => dispatch(downloadPublicPrograms()),
-	openModal: (data) => dispatch(openModal(data)),
-});
+	useEffect(() => {
+		if (error) showAlert(errorMessage(error));
+	}, [error, showAlert]);
 
-const ProgramsListFetchedContainer = (props) => <ProgramsListFetched {...props} />;
+	return (
+		<ProgramsListFetched
+			programs={data ?? []}
+			downloading={isFetching}
+			getPrograms={() => refetch()}
+			openModal={openModal}
+		/>
+	);
+};
 
-export default connect(mapStateToProps, mapDispatchToProps)(ProgramsListFetchedContainer);
+export default ProgramsListFetchedContainer;

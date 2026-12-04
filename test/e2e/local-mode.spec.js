@@ -3,7 +3,7 @@ import { AccountPage } from "./pages/account.js";
 import { ApiLog } from "./pages/network.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("offline: an entry survives a reload and no log request is made", async ({ page }) => {
+test("offline: an entry survives a reload and no sync request is made", async ({ page }) => {
 	const api = new ApiLog(page);
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
@@ -23,5 +23,10 @@ test("offline: an entry survives a reload and no log request is made", async ({ 
 	await tracker.expectEntry("arms");
 	await tracker.expectSync("disabled");
 
-	expect(api.requestedPaths("/api/log")).toEqual([]);
+	// Only the session lookup goes to the server; nothing is synced
+	expect(api.requestedPaths("/api/sync")).toEqual([]);
+	expect(api.requestedPaths("/api/").filter((p) => p !== "GET /api/auth/get-session")).toEqual([]);
+	// The entry lives in IndexedDB, not in localStorage
+	expect(await account.localCounts()).toMatchObject({ logEntries: 1 });
+	expect(await account.storage()).toEqual({ local: {}, session: {} });
 });
