@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Button, Heading, Page, Stack } from "components";
+import { Button, Heading, Page, Stack } from "@/components";
 
 const OptionsPage = () => {
 	const [hasStorage, setHasStorage] = useState(!!localStorage.length);

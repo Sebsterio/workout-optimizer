@@ -1,7 +1,7 @@
 // Vitest runs two projects (M2, docs/ROADMAP.md):
 // - api:  characterization tests for the Express API (test/api), against an in-memory MongoDB.
-// - unit: client unit tests (client/test/unit). They live outside client/src so CRA's Jest never picks them up, and
-//         resolve bare imports (axios, shortid) from client/node_modules.
+// - unit: client unit tests (client/test/unit), resolving the client's `@/` alias (client/vite.config.js) to
+//         client/src.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -25,13 +25,7 @@ export default defineConfig({
 			{
 				root: "./client",
 				resolve: {
-					// client/jsconfig.json sets baseUrl to src, so the client imports "state/…", "utils/…" and so on.
-					alias: [
-						{
-							find: /^(assets|components|containers|routes|state|utils)\//,
-							replacement: `${clientSrc}$1/`,
-						},
-					],
+					alias: [{ find: /^@\//, replacement: clientSrc }],
 				},
 				test: {
 					name: "unit",

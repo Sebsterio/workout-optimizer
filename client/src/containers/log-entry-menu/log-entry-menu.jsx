@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Button, Heading, Menu, Row, Separator, Stack, Text, TextInput } from "components";
+import { Button, Heading, Menu, Row, Separator, Stack, Text, TextInput } from "@/components";
 
 import { DetailsSection, LevelsSection } from "./components";
 

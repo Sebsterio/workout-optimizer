@@ -2,9 +2,9 @@ import axios from "axios";
 import { v4 as uuid } from "uuid";
 
 // error
-import { getError } from "state/error/error.actions";
+import { getError } from "@/state/error/error.actions";
 // programs-list
-import { updateProgramsList } from "state/programs-list/programs-list.operations";
+import { updateProgramsList } from "@/state/programs-list/programs-list.operations";
 
 // other
 import { getConfig, getTokenConfig, isIncognito } from "../utils";

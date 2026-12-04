@@ -1,6 +1,6 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 
-import { Button, Snippet, Spinner, Stack } from "components";
+import { Button, Snippet, Spinner, Stack } from "@/components";
 
 import { ProgramSnippet } from "../index";
 

@@ -9,7 +9,7 @@ function auth(req, res, next) {
 		const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
 		req.userId = decodedToken.userId;
 		next();
-	} catch (e) {
+	} catch {
 		res.status(401).json({ msg: "Invalid auth token" });
 	}
 }

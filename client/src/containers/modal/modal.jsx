@@ -1,8 +1,6 @@
-import React from "react";
-
-import LogEntryMenu from "containers/log-entry-menu";
-import ProgramFieldMenu from "containers/program-field-menu";
-import { ProgramPreview } from "containers/program-preview";
+import LogEntryMenu from "@/containers/log-entry-menu";
+import ProgramFieldMenu from "@/containers/program-field-menu";
+import { ProgramPreview } from "@/containers/program-preview";
 
 import "./modal.scss";
 

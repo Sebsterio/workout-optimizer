@@ -1,8 +1,7 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { clearError } from "state/error/error.actions";
-import { getErrorMessage } from "state/error/error.selectors";
+import { clearError } from "@/state/error/error.actions";
+import { getErrorMessage } from "@/state/error/error.selectors";
 
 import Alert from "./alert";
 

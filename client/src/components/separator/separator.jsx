@@ -1,5 +1,3 @@
-import React from "react";
-
 import "./separator.scss";
 
 export const Separator = ({ text }) => (

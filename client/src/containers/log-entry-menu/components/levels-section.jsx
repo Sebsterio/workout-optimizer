@@ -1,7 +1,7 @@
 import { CustomLevelInput, LevelButton } from ".";
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Button, Row } from "components";
+import { Button, Row } from "@/components";
 
 export const LevelsSection = ({ field, intensity, rest, setIntensity, setRest, handleSubmit }) => {
 	const [customLevels, setCustomLevels] = useState(false);

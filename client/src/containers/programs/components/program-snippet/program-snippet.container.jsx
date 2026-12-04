@@ -1,12 +1,11 @@
-import React from "react";
 import { connect } from "react-redux";
 
 import {
 	activateProgram,
 	duplicateProgram,
 	removeSavedProgram,
-} from "state/programs/programs.operations";
-import { getIsActivated, getIsSaved } from "state/programs/programs.selectors";
+} from "@/state/programs/programs.operations";
+import { getIsActivated, getIsSaved } from "@/state/programs/programs.selectors";
 
 import ProgramSnippet from "./program-snippet";
 

@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Button, Heading, Menu, Row, Stack } from "components";
+import { Button, Heading, Menu, Row, Stack } from "@/components";
 
 import { DescriptionSection, IconPicker, LevelsSection, ParamsSection } from "./components";
 import { isUnique } from "./program-field-menu.utils";

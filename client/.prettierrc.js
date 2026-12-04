@@ -1,5 +1,5 @@
 /** @type {import("prettier").Config} */
-module.exports = {
+export default {
 	root: true,
 	plugins: ["@trivago/prettier-plugin-sort-imports"],
 
@@ -17,8 +17,8 @@ module.exports = {
 	importOrderParserPlugins: ["jsx"],
 	importOrder: [
 		"<THIRD_PARTY_MODULES>",
-		"^(components|containers|routes|state|static|theme|utils)(?:/.*)?$",
-		"^assets(?:/.*)?$",
+		"^@/(components|containers|routes|state|utils)(?:/.*)?$",
+		"^@/assets(?:/.*)?$",
 		"^[.][.]/(?!(.*)[.]s?css$).*$",
 		"^[.]/(?!(.*)[.]s?css$).*$",
 		"[.]s?css$",

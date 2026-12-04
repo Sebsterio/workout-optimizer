@@ -1,8 +1,6 @@
-import React from "react";
+import { Icon } from "@/components";
 
-import { Icon } from "components";
-
-import { fieldIcons } from "assets/icons";
+import { fieldIcons } from "@/assets/icons";
 
 import "./icon-picker.scss";
 

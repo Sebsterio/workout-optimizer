@@ -1,5 +1,5 @@
 /** @type {import('stylelint').Config} */
-module.exports = {
+export default {
 	root: true,
 	cache: true,
 	fix: false,

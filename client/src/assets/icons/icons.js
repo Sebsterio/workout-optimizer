@@ -1,9 +1,9 @@
-import absIcon from "assets/icons/field/abs.png";
-import armsIcon from "assets/icons/field/arms.png";
-import backIcon from "assets/icons/field/back.png";
-import cardioIcon from "assets/icons/field/cardio.png";
-import chestIcon from "assets/icons/field/chest.png";
-import quadsIcon from "assets/icons/field/quads.png";
+import absIcon from "@/assets/icons/field/abs.png";
+import armsIcon from "@/assets/icons/field/arms.png";
+import backIcon from "@/assets/icons/field/back.png";
+import cardioIcon from "@/assets/icons/field/cardio.png";
+import chestIcon from "@/assets/icons/field/chest.png";
+import quadsIcon from "@/assets/icons/field/quads.png";
 
 export const fieldIcons = [
 	{

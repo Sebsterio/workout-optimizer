@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import * as actions from "state/log/log.actions";
-import logReducer, { INITIAL_STATE } from "state/log/log.reducer";
-import { logActionTypes as $ } from "state/log/log.types";
+import * as actions from "@/state/log/log.actions";
+import logReducer, { INITIAL_STATE } from "@/state/log/log.reducer";
+import { logActionTypes as $ } from "@/state/log/log.types";
 
 const base = {
 	dateModified: "d0",

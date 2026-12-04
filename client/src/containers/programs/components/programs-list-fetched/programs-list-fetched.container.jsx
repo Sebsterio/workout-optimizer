@@ -1,9 +1,8 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { openModal } from "state/modal/modal.actions";
-import { downloadPublicPrograms } from "state/programs/programs.operations";
-import { getAreProgramsDownloading, getFetchedPrograms } from "state/programs/programs.selectors";
+import { openModal } from "@/state/modal/modal.actions";
+import { downloadPublicPrograms } from "@/state/programs/programs.operations";
+import { getAreProgramsDownloading, getFetchedPrograms } from "@/state/programs/programs.selectors";
 
 import ProgramsListFetched from "./programs-list-fetched";
 

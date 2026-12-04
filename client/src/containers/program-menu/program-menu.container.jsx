@@ -1,9 +1,8 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { openModal } from "state/modal/modal.actions";
-import { modifyProgram, publishProgram } from "state/programs/programs.operations";
-import { getEditedProgram } from "state/programs/programs.selectors";
+import { openModal } from "@/state/modal/modal.actions";
+import { modifyProgram, publishProgram } from "@/state/programs/programs.operations";
+import { getEditedProgram } from "@/state/programs/programs.selectors";
 
 import ProgramMenu from "./program-menu";
 

@@ -1,8 +1,7 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { loadUser } from "state/user/user.operations";
-import { getIsAuthenticated, getIsIncognito, getIsLoading } from "state/user/user.selectors";
+import { loadUser } from "@/state/user/user.operations";
+import { getIsAuthenticated, getIsIncognito, getIsLoading } from "@/state/user/user.selectors";
 
 import App from "./app";
 

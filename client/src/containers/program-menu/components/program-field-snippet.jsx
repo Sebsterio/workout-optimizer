@@ -1,6 +1,4 @@
-import React from "react";
-
-import { Button, Col, Icon, Row, Snippet } from "components";
+import { Button, Col, Icon, Row, Snippet } from "@/components";
 
 export const ProgramFieldSnippet = ({ program, field, openModal, modifyProgram }) => {
 	const { name, icon } = field;

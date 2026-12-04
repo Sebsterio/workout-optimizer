@@ -1,5 +1,3 @@
-import React from "react";
-
 import "./alert.scss";
 
 const Alert = ({ errorMessage, clearError }) => {

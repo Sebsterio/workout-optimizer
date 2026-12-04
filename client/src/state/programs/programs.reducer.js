@@ -256,7 +256,7 @@ const programsReducer = (state = INITIAL_STATE, action) => {
 		// Modify maxCustomRest prop of a field of currentProgram
 		// TODO: don't sync custom rest
 		// TODO: move feature to log redux
-		case $.MODIFY_MAX_CUSTOM_REST:
+		case $.MODIFY_MAX_CUSTOM_REST: {
 			const program = state.saved[0];
 			const { fields } = program;
 			const { field, rest } = action.payload;
@@ -266,6 +266,7 @@ const programsReducer = (state = INITIAL_STATE, action) => {
 				fields: getFieldsWithNewMaxCustomRest(fields, field, rest),
 			};
 			return getStateWithModifiedSavedProgram(state, program, newProps);
+		}
 
 		default:
 			return state;

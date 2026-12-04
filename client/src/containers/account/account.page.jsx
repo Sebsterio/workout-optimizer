@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Button, Heading, Page, Stack } from "components";
+import { Button, Heading, Page, Stack } from "@/components";
 
 import AuthForm from "./components/auth-form";
 

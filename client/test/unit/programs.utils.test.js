@@ -10,8 +10,8 @@ import {
 	getModifiedFields,
 	getStateWithModifiedSavedProgram,
 	getStateWithRemovedSavedProgram,
-} from "state/programs/programs.utils";
-import { standardProgramTemplate } from "state/programs/standardProgram";
+} from "@/state/programs/programs.utils";
+import { standardProgramTemplate } from "@/state/programs/standardProgram";
 
 // Program conversion between the client (fields as an array) and the API (fields as a JSON string).
 // Importing programs.utils also checks the unit project's setup: the jsconfig baseUrl aliases, the PNG imports in

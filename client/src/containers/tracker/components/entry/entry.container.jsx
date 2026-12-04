@@ -1,9 +1,8 @@
-import React from "react";
 import { connect } from "react-redux";
 
-import { makeGetRestLevel, makeGetStats } from "state/log/log.selectors";
-import { datePicked, openModal } from "state/modal/modal.actions";
-import { getIsPickingDate } from "state/modal/modal.selectors";
+import { makeGetRestLevel, makeGetStats } from "@/state/log/log.selectors";
+import { datePicked, openModal } from "@/state/modal/modal.actions";
+import { getIsPickingDate } from "@/state/modal/modal.selectors";
 
 import Entry from "./entry";
 

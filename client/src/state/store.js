@@ -5,7 +5,7 @@ import thunk from "redux-thunk";
 
 import rootReducer from "./root-reducer";
 
-const isDev = process.env.NODE_ENV === "development";
+const isDev = import.meta.env.DEV;
 const isClient = typeof window !== "undefined";
 
 const initialState = {};
