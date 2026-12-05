@@ -648,3 +648,17 @@ when the history of a past change matters.
   typecheck, lint, 631 tests, the build and 22 e2e tests passed. The merge closed every "Closes" issue and epic #28.
 - **Surprise:** the user-level `guard-edit.mjs` blocks writes anywhere under `~/.claude/`, including plan-mode plan
   files, so a plan can't be saved while the guards are installed.
+
+## Post-M4 configuration (2026-12-05)
+- 2026-12-05, audit: Claude audited the AI setup against the `/doctor prompt-audit` output and #104. The approved
+  proposal, with the token inventory and the `/context` baseline, is on
+  [#104](https://github.com/Sebsterio/workout-optimizer/issues/104#issuecomment-7437034427).
+  - User decisions: CLAUDE.md takes ADR 0029's merge wording; "ask before" gets the narrower wording; artifacts,
+    claude.ai connectors and synced claude.ai skills are turned off for this project; integration branches are named
+    `run/<milestone>`.
+  - The user-level guards were already uninstalled (`~/.claude/hooks/` empty, no hooks in user settings).
+- 2026-12-05, STATUS trimmed to a snapshot of at most 30 lines and M4 archived in ROADMAP-ARCHIVE. The evidence that
+  left STATUS: on a fresh `npm ci` of `main` (Node 26.14), typecheck and lint were clean, `npm test` passed 631 tests
+  in 40 files, `client-build` succeeded, `test:e2e` passed 22 tests and `npm audit --omit=dev` found 0
+  vulnerabilities; `client/src` had no `.js`/`.jsx` files and no expected-fail tests remained. The open decisions on
+  `migrator.md` and the "ask before" scope were settled by the proposal above.
