@@ -36,39 +36,8 @@ The detailed plans are in [ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md), and what hap
 - **M2: Characterization tests**, closed 2026-12-03 ([plan](ROADMAP-ARCHIVE.md#m2-characterization-tests)).
 - **M3: Stack decisions, made together**, closed 2026-12-03
   ([plan](ROADMAP-ARCHIVE.md#m3-stack-decisions-made-together)). ADRs 0016–0027.
-
-## M4: Migration (outline)
-Follow the M3 ADRs, in small PRs, keeping M2's tests green at every step. Scope:
-- Security fixes and known bugs.
-- A structured data model, replacing the JSON-string fields.
-- Removing dead code: Heroku scripts, the `config` package, enzyme, the service worker file.
-
-Design tokens moved to M4b ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)).
-
-The ordered steps are issues #87–#98, listed in epic #28. They were agreed with the user in M3. Every open M4 issue is
-mapped to the step that closes it.
-
-**Done when:**
-1. #87–#98 are merged into `m4`, the epic is ticked, and the user has merged `m4` → `main` with CI green on `main`.
-2. On `main`, one root `npm ci`, then `npm run typecheck` (strict, `allowJs` off, every workspace), `npm run lint`,
-   `npm test`, `npm run client-build` and `npm run test:e2e` pass, locally and in CI.
-3. Every M4 bug and security issue (#32–#44, #46, #54, #65, #66) is closed with a pinning test or a retirement note.
-   No expected-fail test remains except the axe colour-contrast ones labelled for M4b.
-4. `node scripts/smoke.mjs` passes against `npm run dev` on the new auth and sync.
-5. No `.js`/`.jsx` in `client/src`; the route inventory lists only the new endpoints; lint forbids a non-literal
-   `RegExp`.
-6. `npm audit --omit=dev --audit-level=high` reports nothing, or each remaining finding has an issue saying why.
-
-**Mode** ([ADR 0028](decisions/0028-m4-integration-branch.md)):
-- An unattended run in auto mode. Step PRs go into the integration branch `m4`, and Claude merges each one when
-  `ci-pass` is green, the reviewer agent approves, and no guardrail file changed.
-- The user merges `m4` → `main` once, at the end.
-- Steps run sequentially, in two sessions: steps 1–6, then 7–12. Between them sits one planned stop, where the user
-  approves the step 7 contract shape and the sync wire format.
-- Runbook: the `m4-run` skill. Subagents:
-  - migrator (Sonnet) for upgrades;
-  - test-writer (Sonnet) for tests;
-  - reviewer (Opus) on every step PR.
+- **M4: Migration**, closed 2026-12-04 ([plan](ROADMAP-ARCHIVE.md#m4-migration-outline)). Epic #28, merged as
+  #139.
 
 ## M4b: UI and design tokens (outline)
 Planned when M4 closes ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
