@@ -1,20 +1,16 @@
 #!/usr/bin/env node
-// SessionStart hook (matchers compact|resume): after compaction or a resume during the M4 run, point Claude back at the
-// runbook. Prints only on the m4 branch or an M4 step branch (`<prefix>/m4-<n>-...`); stdout is added to the context.
-import { execFileSync } from "node:child_process";
+// SessionStart hook (matchers compact|resume): during a milestone run (ADR 0030), point Claude back at the runbook after
+// compaction or a resume. Prints nothing unless the run marker exists; stdout is added to the context.
+import { activeRun } from "./lib.mjs";
 
-let branch = "";
-try {
-	branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
-} catch {
-	process.exit(0);
-}
-if (branch === "m4" || /^[a-z]+\/m4-\d+/.test(branch)) {
+const run = activeRun(process.cwd());
+if (run) {
+	const name = run.milestone || "(unknown milestone)";
 	console.log(
 		[
-			`M4 run in progress (branch ${branch}). Before anything else:`,
-			"1. Invoke the m4-run skill again and follow it.",
-			"2. Run `gh issue view 28` for the step checklist, and read docs/STATUS.md on this branch.",
+			`Milestone run ${name} in progress (branch ${run.branch || "?"}, epic #${run.epic || "?"}, tracking issue #${run.tracking || "?"}). Before anything else:`,
+			"1. Read .claude/skills/milestone-run/SKILL.md and follow its \"Start or resume\" section.",
+			`2. Run \`gh issue view ${run.epic || "<epic>"}\` for the step checklist, and read docs/STATUS.md on ${run.branch || "the run branch"}.`,
 			"3. Check for subagents that a usage limit or compaction interrupted, and resume them with SendMessage.",
 		].join("\n"),
 	);

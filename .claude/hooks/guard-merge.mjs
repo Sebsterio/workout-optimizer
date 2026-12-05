@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// PreToolUse hook (Bash and PowerShell): enforces the merge policy of ADR 0011 and ADR 0028, and blocks repo-admin
-// commands and ways around them. Exit 2 blocks the call and shows stderr to Claude.
+// PreToolUse hook (Bash and PowerShell), always on: enforces the merge policy of ADR 0011 and ADR 0030, and blocks
+// repo-admin commands and ways around them. Exit 2 blocks the call and shows stderr to Claude.
 //
 // `gh pr merge` is allowed only when all of these hold (anything else is merged by the user):
 //   - it is the whole command (nothing chained before or after it);
 //   - squash, with --match-head-commit <sha> equal to the PR's head, and no --admin or --auto;
 //   - the PR is open, not a draft, and its `ci-pass` check succeeded;
-//   - into `main`: every changed file is docs (*.md, docs/**) or a test file, and none is a guardrail path;
-//   - into any other branch (the `m4` integration branch): no changed file is a guardrail path (lib.mjs).
+//   - no changed file is a guardrail path (lib.mjs);
+//   - into `main`: every changed file is docs (*.md, docs/**) or a test file;
+//   - into any other branch: it is the active milestone run's integration branch (the marker, lib.mjs activeRun).
 // When the PR can't be read, or the hook itself fails, the call is blocked (fail closed).
 //
 // Also blocked: gh api writes and GraphQL mutations (including queries read from files), changing a PR's base to
@@ -17,10 +18,10 @@
 // Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files } instead of calling gh.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { block, exeName, ghIndex, inScope, isGuardrailPath, readStdin, segments } from "./lib.mjs";
+import { activeRun, block, exeName, ghIndex, inScope, isGuardrailPath, readStdin, segments } from "./lib.mjs";
 
 const HOOK = ".claude/hooks/guard-merge.mjs";
-const TAIL = "Don't retry in another form; if it's needed, ask the user (ADR 0028).";
+const TAIL = "Don't retry in another form; if it's needed, ask the user (ADR 0030).";
 const MERGE_VALUE_FLAGS = new Set(["-t", "--subject", "-b", "--body", "-F", "--body-file", "-R", "--repo", "-A", "--author-email", "--match-head-commit"]);
 const RELEVANT = /\bgh\b|credential|api\.github\.com|\bcurl\b|invoke-restmethod|invoke-webrequest|\biwr\b|\birm\b/i;
 
@@ -116,6 +117,13 @@ function checkMerge(args, cwd) {
 		if (other.length) {
 			return `PR #${pr.number} into ${pr.baseRefName} changes more than docs and tests (${other.slice(0, 5).join(", ")}${other.length > 5 ? ", …" : ""}); the user merges it (ADR 0011)`;
 		}
+		return "";
+	}
+	const run = activeRun(cwd);
+	// Only a run/** branch: outside a run nothing guards the marker, so it can't widen the rule to any branch.
+	if (!run?.branch || !String(run.branch).startsWith("run/") || pr.baseRefName !== run.branch) {
+		const active = run?.branch ? `the active run's branch is ${run.branch}` : "no milestone run is active";
+		return `PR #${pr.number} goes into ${pr.baseRefName}, and ${active}; the user merges it (ADR 0030)`;
 	}
 	return "";
 }

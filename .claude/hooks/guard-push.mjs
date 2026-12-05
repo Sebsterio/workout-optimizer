@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// PreToolUse hook (Bash and PowerShell): blocks pushes to main/master/m4 and force-pushes before they reach the network.
-// `m4` is the M4 integration branch (ADR 0028): it changes only through merged PRs.
+// PreToolUse hook (Bash and PowerShell), always on: blocks pushes to main, master and the milestone-run integration
+// branches `run/**` (ADR 0030), which change only through merged PRs, and force pushes, before they reach the network.
 // Commands nested in another shell (bash -c, cmd /c, Start-Process) are checked too (lib.mjs segments).
 // Exit 2 blocks the call and shows stderr to Claude. Any parse failure allows the call (the rulesets are the backstop).
 import { execFileSync } from "node:child_process";
 import { inScope, readStdin, segments } from "./lib.mjs";
 
-const PROTECTED = new Set(["main", "master", "m4"]);
+const PROTECTED = new Set(["main", "master"]);
 const OPTS_WITH_VALUE = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 
 function currentBranch(cwd) {
@@ -17,7 +17,10 @@ function currentBranch(cwd) {
 	}
 }
 
-const isProtected = (ref) => PROTECTED.has(ref.replace(/^\+/, "").replace(/^refs\/heads\//, ""));
+const isProtected = (ref) => {
+	const name = ref.replace(/^\+/, "").replace(/^refs\/heads\//, "");
+	return PROTECTED.has(name) || name.startsWith("run/");
+};
 
 // Returns a reason string if this git-push token list must be blocked, else "".
 function check(tokens, branch) {
@@ -42,7 +45,7 @@ function check(tokens, branch) {
 
 	const refspecs = positional.slice(1); // first positional is the remote
 	if (refspecs.length === 0) {
-		return PROTECTED.has(branch) ? `bare push while on ${branch}` : "";
+		return isProtected(branch) ? `bare push while on ${branch}` : "";
 	}
 	for (const spec of refspecs) {
 		if (spec.startsWith("+")) return `force refspec (${spec}) is not allowed`;
