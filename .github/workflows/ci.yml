@@ -3,8 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    # m4 is the M4 integration branch (ADR 0028): each merged step gets a full run on the merge result.
-    branches: [main, m4]
+    # run/** are the milestone-run integration branches (ADR 0030): each merged step gets a full run on the merge result.
+    branches: [main, "run/**"]
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
 
   # Decides whether the heavy jobs run, and reads the Playwright version for the e2e job's container image. A pull
   # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, lint and typecheck; pushes to
-  # main and m4 run them all.
+  # main and run/** run them all.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -92,13 +92,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          # Every lockfile in the repo: the root and client ones today, the one root lockfile after M4 step 1.
-          cache-dependency-path: "**/package-lock.json"
-      # The client install runs only while the client has its own lockfile (M4 step 1 moves to one root lockfile).
+          cache-dependency-path: package-lock.json
       - name: Install
-        run: |
-          npm ci
-          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+        run: npm ci
       - name: Build client
         run: npm run client-build
 
@@ -115,8 +111,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          # Every lockfile in the repo: the root and client ones today, the one root lockfile after M4 step 1.
-          cache-dependency-path: "**/package-lock.json"
+          cache-dependency-path: package-lock.json
       # The cache key names the runner image and the mongodb-memory-server version too: both decide which MongoDB build
       # is downloaded, and a key that hits is never saved again.
       - name: Read the pinned MongoDB version
@@ -131,11 +126,8 @@ jobs:
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
-      # The client install runs only while the client has its own lockfile (M4 step 1 moves to one root lockfile).
       - name: Install
-        run: |
-          npm ci
-          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+        run: npm ci
       - name: Run tests
         run: npm test
 
@@ -160,8 +152,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          # Every lockfile in the repo: the root and client ones today, the one root lockfile after M4 step 1.
-          cache-dependency-path: "**/package-lock.json"
+          cache-dependency-path: package-lock.json
       # The job runs as root with HOME=/github/home, so ~ in the cache paths below is that folder. $ImageOS is not set
       # in a container, so the key names the OS from /etc/os-release instead (mongodb-memory-server picks its build
       # from that file too).
@@ -179,11 +170,8 @@ jobs:
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-container-${{ steps.versions.outputs.os }}-${{ runner.arch }}-mms${{ steps.versions.outputs.mms }}-${{ steps.versions.outputs.mongodb }}
-      # The client install runs only while the client has its own lockfile (M4 step 1 moves to one root lockfile).
       - name: Install
-        run: |
-          npm ci
-          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+        run: npm ci
       - name: Build client
         run: npm run client-build
       # The image's browsers live in $PLAYWRIGHT_BROWSERS_PATH. If @playwright/test wants a build the image lacks,
@@ -220,15 +208,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: "**/package-lock.json"
+          cache-dependency-path: package-lock.json
       - name: Install
-        run: |
-          npm ci
-          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+        run: npm ci
       - name: Lint
         run: npm run lint
 
-  # Strict TypeScript checking. Passes trivially until M4 step 1 adds the root `typecheck` script, then enforces it.
+  # Strict TypeScript checking in every workspace.
   typecheck:
     name: typecheck
     needs: changes
@@ -241,13 +227,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: "**/package-lock.json"
+          cache-dependency-path: package-lock.json
       - name: Install
-        run: |
-          npm ci
-          if [ -f client/package-lock.json ]; then npm ci --prefix client; fi
+        run: npm ci
       - name: Type check
-        run: npm run typecheck --if-present
+        run: npm run typecheck
 
   # Fails when a pull request adds a skipped, focused or to-do test. Expected-fail tests (`it.fails`, `test.fail()`)
   # are the project's way to pin a known bug and stay allowed. Vitest and Playwright already reject `.only` in CI.
@@ -283,7 +267,7 @@ jobs:
           fi
           echo "no skipped, focused or to-do tests added"
 
-  # Tests for the guard hooks in .claude/hooks (ADR 0028). Light, so it runs on every pull request and push.
+  # Tests for the guard hooks in .claude/hooks (ADR 0030). Light, so it runs on every pull request and push.
   hooks:
     name: hooks
     runs-on: ubuntu-latest
