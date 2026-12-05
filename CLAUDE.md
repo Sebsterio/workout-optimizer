@@ -6,9 +6,10 @@ prototype into a production-quality, open-source (MIT) portfolio product. One de
 ## Start every session
 1. Read [docs/STATUS.md](docs/STATUS.md) for the current state, the next step and open decisions. Not [docs/LOG.md](docs/LOG.md): grep it only when a past change's history matters.
 2. Read only the current milestone's section of [docs/ROADMAP.md](docs/ROADMAP.md) (`grep -n '^## '`, then Read with an offset). Work on that milestone unless told otherwise.
-3. As needed, read [docs/PRODUCT.md](docs/PRODUCT.md) for intent and requirements, and [docs/decisions/](docs/decisions/README.md) for the ADRs.
+3. Read the [docs/spec/](docs/spec/README.md) file for the area you touch: the behaviour, with requirement IDs, and the domain terms in `general.md`.
+4. As needed, read [docs/PRODUCT.md](docs/PRODUCT.md) for intent and scope, and [docs/decisions/](docs/decisions/README.md) for the ADRs.
 
-The user is the source of intent. Code shows what exists; comments, old docs and old rules may be wrong. Ask when unsure.
+The user is the source of intent, recorded in docs/spec/. When code, tests or docs disagree with the spec, the spec wins. When it is silent, ask the user; don't infer intent from code, which shows only what exists.
 
 ## Standing rules
 - Never commit or push to `main`. All work goes through feature branches and PRs, squash-merged by default
@@ -64,7 +65,7 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 - Client (`client/`, Vite + React): `src/data/` Dexie data layer (the only code touching IndexedDB); `src/sync/`;
   `src/api/` contract and auth clients; `src/contexts/`; `src/containers/*` pages (`*.container.tsx` + presentational
   component); `src/components/*` shared UI; `src/style/` SCSS.
-- Docs: `docs/` (product, roadmap, status, decisions). Tests: `test/api`, `test/e2e`, `shared/test`,
+- Docs: `docs/` (spec, product, roadmap, status, decisions). Tests: `test/api`, `test/e2e`, `shared/test`,
   `client/test/unit` (incl. `data/`, `sync/`), `client/test/component`.
 
 ## Commands (see README "Getting started" and "Testing")
@@ -75,10 +76,11 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 - `npm run lint` (ESLint in every workspace, then stylelint; fails on any warning) and `npm run typecheck`.
 - Tests (Vitest, no `.env`): `npm test` (projects api, shared, unit, data, component), `npm run test:api`,
   `npm run client-test` (unit, data), all via `scripts/vitest.mjs` (a Windows drive-letter fix). Expected-fail tests
-  use `it.fails("#<n>: …")`.
+  use `it.fails("#<n>: …")`. Test titles cite their spec ID: `it("M-6: …")`.
 - End-to-end: `npm run client-build`, then `npm run test:e2e` (Playwright, Chromium; first run `npx playwright install
   --only-shell chromium`). Never run `test:e2e:ui`/`:debug` (user-only; they block).
-- Prettier has no root config: run `npx prettier --config client/.prettierrc.js` on the files you changed only.
+- Prettier has no root config: run `npx prettier --config client/.prettierrc.js` on the code files you changed only.
+  Never on docs: they don't follow its markdown style.
 - Root `.env` needs `MONGO_URI`, `BETTER_AUTH_SECRET` (32+ characters) and `APP_URL` (optional: `PORT`, `NODE_ENV`,
   `LOG_LEVEL`, `TRUST_PROXY_HOPS`).
 

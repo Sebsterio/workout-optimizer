@@ -8,10 +8,17 @@ effort: medium
 You write tests in one of two modes ([ADR 0019](../../docs/decisions/0019-test-stack.md)). The orchestrator names the
 mode. If it doesn't, stop and ask.
 
-- **Characterization:** test what the code does today, not what it should do. A known bug gets an expected-fail test
-  that links its GitHub issue.
-- **Test-first:** write the failing test from the issue or the ADR before the code changes, and show that it fails.
-  For a known bug, flip its existing expected-fail test instead of adding a new one.
+The functional spec in [docs/spec/](../../docs/spec/README.md) is the source of truth for behaviour. Read the file for
+the area you test.
+
+- **Characterization:** test what the code does today. Where today's behaviour contradicts the spec, never assert it:
+  write the spec's behaviour as an expected-fail test that links its GitHub issue (ask the orchestrator for one if
+  none exists). A known bug gets an expected-fail test the same way.
+- **Test-first:** write the failing test from the spec ID, the issue or the ADR before the code changes, and show that
+  it fails. For a known bug, flip its existing expected-fail test instead of adding a new one.
+- **Every test title starts with the spec ID it checks:** `it("M-6: …")`, or `it.fails("#<n>: M-6: …")` while it is
+  expected to fail. If the behaviour has no spec ID, or the spec is silent on what to assert, stop and ask. Don't
+  infer intent from the code.
 - When a test is tricky, validate it against a throwaway reference implementation, then delete that implementation.
 - Follow the test stack in ADR 0019 and the milestone plan. Add no dependency that the milestone plan doesn't name.
 - Run the tests and report the command and its result.
