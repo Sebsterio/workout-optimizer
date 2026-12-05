@@ -50,15 +50,24 @@ export function splitOutsideQuotes(s, depth = 0) {
 	return parts;
 }
 
-// The commands inside `$(…)` and backticks, outside single quotes.
+// The commands inside `$(…)` and backticks, outside single quotes. Quotes as in bash: no escapes inside single quotes,
+// `\` escapes inside double quotes and outside, and a `'` inside double quotes is just a character.
 function substitutions(s) {
 	const found = [];
-	let single = false;
+	let quote = "";
 	for (let i = 0; i < s.length; i++) {
 		const c = s[i];
-		if (c === "'" && s[i - 1] !== "\\") single = !single;
-		if (single) continue;
-		if (c === "$" && s[i + 1] === "(") {
+		if (quote === "'") {
+			if (c === "'") quote = "";
+			continue;
+		}
+		if (c === "\\") {
+			i++;
+			continue;
+		}
+		if (c === '"') quote = quote ? "" : '"';
+		else if (c === "'" && !quote) quote = "'";
+		else if (c === "$" && s[i + 1] === "(") {
 			let level = 0;
 			let j = i + 1;
 			for (; j < s.length; j++) {
@@ -97,13 +106,14 @@ export function segments(command, depth = 0) {
 	return out;
 }
 
-// A heredoc's body is data (a PR body, a file's text), not commands: replace it with a placeholder. Unless it feeds a
-// shell (`bash <<EOF`), where the body is commands and stays.
+// A heredoc's body is data (a PR body, a file's text), not commands: replace it with a placeholder, keeping the rest of
+// the tag's line (`cat <<'EOF' > .env` still redirects; `cat <<'EOF'; git push …` still pushes). Unless it feeds a shell
+// (`bash <<EOF`), where the body is commands and stays.
 export function withoutHeredocs(command) {
-	return command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, (match, _q, _tag, offset) => {
+	return command.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, (match, _q, _tag, rest, offset) => {
 		const line = command.slice(command.lastIndexOf("\n", offset) + 1, offset);
-		const feedsShell = line.split(/[|;&]/).some((part) => SHELLS.has(exeName(tokenize(part)[0] || "")));
-		return feedsShell ? match : "<<heredoc";
+		const feedsShell = (line + rest).split(/[|;&]/).some((part) => SHELLS.has(exeName(tokenize(part)[0] || "")));
+		return feedsShell ? match : `<<heredoc${rest}`;
 	});
 }
 

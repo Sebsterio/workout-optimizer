@@ -368,3 +368,38 @@ test("review of #145: run-only guards hold during a run", () => {
 	writeFileSync(odd, JSON.stringify({ branch: "feat/x" }));
 	assert.equal(run("guard-merge.mjs", merge(), { ...fixture("odd", { base: "feat/x" }), GUARD_RUN_MARKER: odd }).code, 2);
 });
+
+// Second review of #145. Cases it found that stay open are listed in the follow-up issue, not here.
+test("second review of #145: heredoc tag lines, quotes, pattern flags, message flags", () => {
+	const blocked = [
+		["guard-edit.mjs", "cat <<'EOF' > .env\nX=1\nEOF"],
+		["guard-edit.mjs", "cat <<'EOF' ; cat .env\nhi\nEOF"],
+		["guard-push.mjs", "cat <<'EOF' ; git push --force origin main\nx\nEOF"],
+		["guard-merge.mjs", "cat <<'EOF' ; gh pr merge 5 --admin --squash\nx\nEOF"],
+		["guard-edit.mjs", 'git commit -m "it\'s $(cat .env)"'],
+		["guard-edit.mjs", 'gh issue comment 1 -b "don\'t $(cat .env)"'],
+		["guard-edit.mjs", "echo 'a\' ; git commit -m \"$(cat .env)\""],
+		["guard-edit.mjs", "grep .env -e KEY"],
+		["guard-edit.mjs", "rg .env -e KEY"],
+		["guard-edit.mjs", "grep .env --regexp=KEY"],
+		["guard-edit.mjs", "Select-String .env -Pattern KEY"],
+		["guard-edit.mjs", "git diff --no-index -b .env NUL"],
+		["guard-edit.mjs", "git -c core.editor=cat commit -t .env"],
+		["guard-edit.mjs", "git commit -F.env"],
+		["guard-edit.mjs", "gh issue comment 1 -F.env"],
+		["guard-edit.mjs", "grep -r {KEY,.env}"],
+	];
+	for (const [hook, cmd] of blocked) assert.equal(run(hook, bash(cmd)).code, 2, `${hook}: ${cmd}`);
+	assert.equal(run("guard-edit.mjs", bash("cat <<'EOF' > CLAUDE.md\nx\nEOF"), active).code, 2, "heredoc into CLAUDE.md during a run");
+	for (const cmd of [
+		"grep -rn --include='*.js' \"\.env\" server",
+		"grep -rn --exclude-dir=node_modules '.env' .",
+		"rg -g '*.md' \"\.env\" docs",
+		"rg -t js '.env' server",
+		"git commit -m \"docs: mention .env and CLAUDE.md\"",
+		"gh pr create --title \"x\" --body \"it's about .env.local\"",
+		"gh pr create --body-file - <<'EOF'\nReads .env\nEOF",
+	]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 0, cmd);
+	}
+});
