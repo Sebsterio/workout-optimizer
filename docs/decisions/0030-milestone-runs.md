@@ -31,7 +31,7 @@ commands that only mentioned `.env` or `.claude/`, and plan files under `~/.clau
   | Always on (project `settings.json`) | Only while a run is active |
   |---|---|
   | `guard-push`: no push to `main`, `master` or `run/**`, no force push, no `--mirror` or `--all` | User-level copies of every guard, installed by `run.mjs start`, so an edit in the repo can't switch them off |
-  | `guard-merge`: ADR 0011 into `main`, squash only, `--match-head-commit`, `ci-pass`; no admin, API-write or token commands. A PR into any other branch is the user's | `guard-merge` allows the self-merge into the active `run/<m>` branch (conditions above) |
+  | `guard-merge`: ADR 0011 into `main`, squash only, `--match-head-commit`, `ci-pass`; no admin, API-write (except creating or editing milestones) or token commands. A PR into any other branch is the user's | `guard-merge` allows the self-merge into the active `run/<m>` branch (conditions above) |
   | Secrets: `.env` Read deny rules; `guard-edit` blocks shell commands and edits that touch a `.env` file (not `.env.example`, not a grep pattern) | `guard-edit` blocks edits to guardrail files; `~/.claude/plans/` stays writable |
   | | `session-pointer` tells Claude, after compaction or a resume, to re-read the runbook |
 

@@ -11,8 +11,8 @@
 //   - into any other branch: it is the active milestone run's integration branch (the marker, lib.mjs activeRun).
 // When the PR can't be read, or the hook itself fails, the call is blocked (fail closed).
 //
-// Also blocked: gh api writes and GraphQL mutations (including queries read from files), changing a PR's base to
-// main, gh aliases and extensions, repo/secret/variable/auth/ruleset/workflow admin, reading the token, and calling
+// Also blocked: gh api writes (except creating or editing a milestone) and GraphQL mutations (including queries read
+// from files), changing a PR's base to main, gh aliases and extensions, repo/secret/variable/auth/ruleset/workflow admin, reading the token, and calling
 // api.github.com with curl or Invoke-RestMethod.
 //
 // Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files } instead of calling gh.
@@ -157,6 +157,10 @@ function checkApi(args) {
 		return mutation ? "GraphQL mutations through gh api are not allowed" : "";
 	}
 	const effective = method || (hasFields ? "POST" : "GET");
+	// Milestones are routine (CLAUDE.md) and gh has no subcommand for them: allow creating and editing one, with the
+	// body inline. Deleting one, and every other write, stays blocked.
+	if (!fromFile && effective === "POST" && /^\/?repos\/[^/]+\/[^/]+\/milestones$/.test(endpoint)) return "";
+	if (!fromFile && effective === "PATCH" && /^\/?repos\/[^/]+\/[^/]+\/milestones\/\d+$/.test(endpoint)) return "";
 	return effective === "GET" ? "" : `gh api ${effective} calls are not allowed; use a gh subcommand (pr, issue, label, run)`;
 }
 
