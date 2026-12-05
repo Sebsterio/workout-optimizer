@@ -1,7 +1,7 @@
 # 0022. Client state: Dexie (IndexedDB) as the store, TanStack Query for server data
 
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): step 10's "one value per param".
 
 ## Context
 Today the client keeps everything in Redux 4 with thunks, persisted to localStorage by redux-persist:
@@ -62,7 +62,8 @@ Options compared on 2026-12-03:
 Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-service.ts`, `client/src/contexts/`.
 - **The record model is the wire model** of ADR 0020's addendum, so the UI changed with it:
   - fields have ids, and log entries refer to them, so renaming a field keeps its history;
-  - a log entry holds one value per param, instead of rows of "sets";
+  - a log entry holds one value per param, instead of rows of "sets" *(superseded by [0032](0032-entry-model.md):
+    an entry holds lines, each a log or a plan)*;
   - a field stores an icon key, mapped to an image in `client/src/assets/icons/field-icons.ts`;
   - log entries are keyed by the local calendar date (`YYYY-MM-DD`);
   - the rest look-back is derived from the log, instead of being stored on the program (`maxCustomRest`).

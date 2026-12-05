@@ -1,7 +1,8 @@
 # 0021. Database: stay on MongoDB (Atlas free tier, Mongoose 9), with a structured data model
 
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): the collection names and the `logEntries`
+  row.
 
 ## Context
 Today the database is MongoDB on Atlas, used through Mongoose 6:
@@ -41,7 +42,7 @@ MongoDB with transactions.
   |---|---|---|
   | user, session, account, verification, rateLimit (Better Auth's own names, [0024](0024-auth-better-auth.md)) | account, session and so on | email (on user) |
   | programs | program: name, description, and `fields` (each with an `id`, name, icon, `levels` and `params`) | `{ userId, id }` |
-  | logEntries | user, date and field: `{ date, fieldId, level, params }` | `{ userId, id }` (`id` = `date:fieldId`) |
+  | logEntries | user, date and field: `{ date, fieldId, level, params }` *(superseded by [0032](0032-entry-model.md))* | `{ userId, id }` (`id` = `date:fieldId`) |
   | settings | user: the current program only (replaces programs-list); `id` is always `settings` | `userId` |
   | syncCounters | user: the latest `rev` | `userId` |
   | publicPrograms | published copy: author id, author name taken from the account, `fields`, `publishedAt` | `id` |

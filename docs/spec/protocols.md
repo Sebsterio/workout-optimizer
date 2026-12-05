@@ -52,7 +52,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-14** A protocol keeps a list of its sources: each protocol it was imported from, with that protocol's name and
   author. Importing a protocol adds its source to the list it already has, so the whole chain is kept. The list is
   separate from the description, and the user can't edit it. The editor and the preview show it. A duplicate inherits
-  it. *(the display and the inheritance are derived)*
+  it. *(the display and the inheritance are derived)* It holds at most 20 sources: an import that would pass 20 drops
+  the oldest source after the first, so the original and the newest stay.
 
 ## Protocol editor
 - **P-15** The editor has a name (1 to 100 characters, trimmed) and a description (up to 2000), with Cancel and Save,

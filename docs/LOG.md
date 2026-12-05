@@ -695,3 +695,14 @@ when the history of a past change matters.
   M6.
 - 2026-12-05, the user's corrections after the session: metric values are whole numbers from 0 to 999, not 0 to 99
   (P-27, M-4); the Undo toast also has a Dismiss button (M-17); Quick level is a Tracker mode (Q-1).
+
+## M4a
+- 2026-12-05: ADR 0032, the entry model (#158), written in an attended session. The user's decisions, all recorded
+  in `docs/spec/` and the ADR:
+  - lines have no ids (sync merges whole entries);
+  - a line can lack a value (a metric added later, or an emptied number box); the cell shows `?`, as in `3-?-20`.
+    Claude first offered `-`, which collides with T-8's `-` separator, and asked again;
+  - a level the target no longer has shows as Custom, prefilled, and keeps its `levelId`;
+  - at most 20 sources; an import past 20 drops the oldest after the first.
+  - Claude's own choice, as the brief asked: the republish permission lives on each source, so imports and duplicates
+    inherit it with the sources.

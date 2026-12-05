@@ -1,7 +1,8 @@
 # 0020. Sync: our own per-record sync
 
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): the wire format's record names and the log
+  entry's shape.
 
 ## Context
 Multi-device sync with no silent data loss is a v1 requirement ([0002](0002-v1-scope.md)). Today's sync loses data by
@@ -121,6 +122,8 @@ Drafted in M4 step 7, for steps 9 and 10. Code: `shared/src/sync.ts`.
       icon key (not a URL), up to 6 levels (`intensity`, `rest`) and up to 4 params (`number` or `checkbox`).
     - A log entry is `{ date, fieldId, intensity, rest, params, notes }`, with `params` keyed by param id.
       0021's "level" is `intensity` and `rest`.
+      *Superseded by [0032](0032-entry-model.md): an entry holds lines and a planned or done level, and the record
+      names changed.*
     - Settings is `{ currentProgramId }`.
   - Every record object rejects unknown keys.
 - **Cursor:** the user's revision counter, an integer. 0 means from the start. The client stores it and never does
