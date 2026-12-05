@@ -1,0 +1,113 @@
+# Protocols
+
+The Protocols page (the Private and Public lists), the protocol editor, the target editor, the public library and
+publishing. Everything here works in guest mode except publishing (P-31).
+
+## Protocols page
+- **P-1** Two buttons switch between the Private list (the user's saved protocols) and the Public list (the library).
+  The active list's button is disabled. The page opens on the Private list. *(today)*
+- **P-2** The Private list shows the saved protocols: the current one first, then the rest by name, A to Z. *(today;
+  the 2024 app ordered them by recency)*
+- **P-3** Each protocol shows Activate, Edit, Duplicate and Delete. The current protocol is highlighted, and its
+  Activate is disabled. *(today)*
+- **P-4** Activate makes the protocol current, and the tracker then shows its targets (T-4).
+- **P-5** Duplicate saves a copy named "<name> (copy)", which doesn't become current. The copy keeps the target ids, so
+  both protocols share each target's history (P-13), and it inherits the sources (P-14).
+- **P-6** Delete asks for confirmation, with three choices:
+
+  | Choice | Protocol | Entries of its targets |
+  |---|---|---|
+  | Cancel | kept | unchanged |
+  | Delete protocol, keep data | deleted; its targets are archived (P-21) | kept, in statistics |
+  | Delete protocol and data | deleted | deleted *(open: see Open questions)* |
+
+- **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
+  starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
+  "Reset"; when it is the starter, Delete is disabled. *(today)*
+
+## Starter protocol
+- **P-8** On first start, and after local data is cleared, the app saves the starter protocol (id `standard`) and makes
+  it current. *(today; its name, "Standard program" today, becomes "Standard protocol": derived)* Its contents are:
+  - 8 targets: cardio, arms, chest, core, back, glutes, quads and calves;
+  - each with 3 levels, Light, Medium and Hard (intensity 1 to 3). Recovery is 0, 0 and 1 days for cardio and 0, 1
+    and 2 for the rest;
+  - metrics: sets 1, reps 10 and kg 20 for strength targets; mins 20 and km 2 for cardio.
+
+  Its description is placeholder text. *(open)*
+
+## Public library
+- **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a
+  View button. **More** loads the next 20, and hides when none are left. (Today, More fetches the same 20 again.)
+- **P-10** Protocols the user has already saved are greyed out. *(today)*
+- **P-11** Browsing and saving need the network, not an account. An empty library shows an empty list; a failed load
+  shows an error. *(today)*
+- **P-12** View opens a preview: the name, "By <author>, published <date>", the description, the sources (P-14) and
+  the targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
+  protocol current and goes to the Private list. *(today, except the sources)*
+- **P-13** Save imports the protocol as an ordinary private protocol, edited in place like any other. It keeps the
+  published copy's id and its target ids, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy
+  on the first edit, only to avoid changing another user's protocol, which the immutable library copies now prevent)*
+
+## Sources
+- **P-14** A protocol keeps a list of its sources: each protocol it was imported from, with that protocol's name and
+  author. Importing a protocol adds its source to the list it already has, so the whole chain is kept. The list is
+  separate from the description, and the user can't edit it. The editor and the preview show it. A duplicate inherits
+  it. *(the display and the inheritance are derived)*
+
+## Protocol editor
+- **P-15** The editor has a name (1 to 100 characters, trimmed) and a description (up to 2000), with Cancel and Save,
+  which are enabled once something changes. Cancel restores the saved values. **Done** goes back, or to the Private
+  list. *(today)*
+- **P-16** The target list shows each target's icon and name, with Edit, Duplicate, Up, Down and Delete. Up and Down
+  swap a target with its neighbour, and do nothing at either end. *(today; the 2024 app wrapped around)*
+- **P-17** **Add target** adds a blank target at the end of the list and opens its target editor. Cancel in that editor
+  discards the new target. *(the discard is derived)*
+- **P-18** Duplicate inserts a copy before the original, named "<name> (copy)", with a new id, so the copy has its own
+  history. *(today)*
+- **P-19** A protocol holds at most 30 targets. At 30, Add target and Duplicate are disabled. *(today)*
+- **P-20** Hidden targets (P-22) are listed in a collapsed **Hidden** section under the target list, each with **Show**,
+  which returns it to the end of the list. *(the position is derived)*
+
+## Deleting a target
+- **P-21** Delete asks for confirmation, with four choices:
+
+  | Choice | The target | Its entries |
+  |---|---|---|
+  | Cancel | unchanged | unchanged |
+  | Hide | stays in the protocol, hidden (P-22) | kept, in statistics |
+  | Archive | leaves the protocol; it returns only if a protocol holding it is imported again | kept, in statistics |
+  | Delete | leaves the protocol | deleted *(open: see Open questions)* |
+
+- **P-22** A hidden target isn't shown in the tracker and isn't published (P-31). Duplicating its protocol keeps it
+  hidden. Show restores it with its history (P-20).
+- **P-23** *(later)* Cleaning up or compacting entries whose target is in no protocol.
+
+## Target editor
+- **P-24** Four tabs: Description, Icon, Metrics and Levels, with Cancel and Save. *(today, with "Parameters" renamed)*
+- **P-25** The name is 1 to 50 characters and unique within the protocol. The description is optional, up to 1000.
+  *(today)*
+- **P-26** The icon comes from a fixed set. *(today)*
+- **P-27** Up to 4 metrics. Each has a label (1 to 30 characters, unique within the target), a type (number or
+  checkbox) and a default value. A new number metric defaults to 1, a checkbox to unticked. *(today)* Done is built
+  into every line (M-4), so it isn't a metric, and the label "done" is no longer reserved. *(derived)*
+- **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
+  a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with
+  intensity 1 and recovery 1. The order here is the order in the Entry modal (M-10). *(today; the order is derived)*
+- **P-29** A target needs at least one level or one metric; Save refuses it otherwise. *(later: target types without
+  either, such as a binary target; revisit after v1)*
+- **P-30** Save keeps the target's id, so its entries stay attached through renames and edits. *(today)*
+
+## Publishing
+- **P-31** The protocol editor shows **Publish** to signed-in users only. Publishing copies the name, the description,
+  the visible targets (not hidden ones) and the sources to the library, as a new copy with the user's name as author.
+  The copy can't be changed afterwards: each Publish makes another copy, and v1 has no update and no unpublish. The
+  button reads "Published" until the page reloads. *(today, except the hidden targets and the sources)*
+- **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
+  imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
+- **P-33** *(later)* Sending a protocol to a specific person (G-6).
+
+## Open questions
+- P-6 and P-21: target ids are shared between protocols (P-5, P-13). Does deleting data also delete the entries of
+  targets that another saved protocol still uses? Recommendation: keep those.
+- P-8: the starter protocol's description.
+- How a target's entries change when its metrics or levels change (also open in [tracker.md](tracker.md)).

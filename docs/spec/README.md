@@ -8,11 +8,11 @@ ask the user.
 |---|---|---|
 | Purpose, concepts, scope | [general.md](general.md) | G |
 | Tracker | [tracker.md](tracker.md) | T, M, D, Q |
-| Programs | [programs.md](programs.md) | P |
+| Protocols | [protocols.md](protocols.md) | P |
 | Statistics | [statistics.md](statistics.md) | S |
 
-Sign-in and accounts are out of scope. The spec applies equally to a signed-in user and to one using the app without an
-account (the "Use offline" button today; to be renamed).
+Sign-in and accounts are out of scope. The spec applies equally to a signed-in user and to a guest, who uses the app
+without an account ("Continue as guest"; the "Use offline" button today).
 
 Conventions:
 - Every requirement has a stable ID, such as `M-6`, and tests cite it in their titles (`it("M-6: …")`). A retired
