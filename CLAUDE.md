@@ -59,13 +59,11 @@ default, `xhigh` for auth, sync, data isolation, security and whole-branch revie
 ## Repo layout
 npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS in `client/src`).
 - Shared (`shared/src/`): the Zod API contract (`contract.ts`, `endpoints.ts`), sync schemas (`sync.ts`), the HLC (`hlc.ts`).
-- Server: `server/server.ts` loads the root `.env`, connects to MongoDB and listens; `server/app.ts` builds the Express
-  app (`createApp`; tests import it). Endpoints are mounted with `route()` (`server/route.ts`) from `server/routes/`;
-  sync in `server/sync/`, models in `server/models/`, Better Auth in `server/auth.ts` (it serves `/api/auth/*`).
-- Client: `client/` is a Vite + React app. `src/data/` is the Dexie data layer (the only code touching IndexedDB);
-  `src/sync/` the sync service; `src/api/` the contract client and Better Auth's client; `src/contexts/` session,
-  alerts, modal; `src/containers/*` pages, each a `*.container.tsx` plus a presentational component;
-  `src/components/*` shared UI; `src/style/` SCSS.
+- Server: `server/server.ts` (entry: `.env`, MongoDB, listen); `server/app.ts` (`createApp`, imported by tests);
+  `route()` (`server/route.ts`) mounts `server/routes/`; also `sync/`, `models/`, `auth.ts` (Better Auth, `/api/auth/*`).
+- Client (`client/`, Vite + React): `src/data/` Dexie data layer (the only code touching IndexedDB); `src/sync/`;
+  `src/api/` contract and auth clients; `src/contexts/`; `src/containers/*` pages (`*.container.tsx` + presentational
+  component); `src/components/*` shared UI; `src/style/` SCSS.
 - Docs: `docs/` (product, roadmap, status, decisions). Tests: `test/api`, `test/e2e`, `shared/test`,
   `client/test/unit` (incl. `data/`, `sync/`), `client/test/component`.
 
@@ -75,9 +73,9 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 - `npm run client-build` (to `client/dist`), then production mode in PowerShell: `$env:NODE_ENV='production'; npm start`.
 - `node scripts/smoke.mjs`: API smoke test against a running server (`BASE_URL`, default :5000); it cleans up after itself.
 - `npm run lint` (ESLint in every workspace, then stylelint; fails on any warning) and `npm run typecheck`.
-- Tests (Vitest, no `.env` needed): `npm test` runs every project (api, shared, unit, data, component);
-  `npm run test:api` the API tests; `npm run client-test` the client unit and data tests. All go through
-  `scripts/vitest.mjs`, which avoids a Windows drive-letter case bug. Expected-fail tests use `it.fails("#<n>: …")`.
+- Tests (Vitest, no `.env`): `npm test` (projects api, shared, unit, data, component), `npm run test:api`,
+  `npm run client-test` (unit, data), all via `scripts/vitest.mjs` (a Windows drive-letter fix). Expected-fail tests
+  use `it.fails("#<n>: …")`.
 - End-to-end: `npm run client-build`, then `npm run test:e2e` (Playwright, Chromium; first run `npx playwright install
   --only-shell chromium`). Never run `test:e2e:ui`/`:debug` (user-only; they block).
 - Prettier has no root config: run `npx prettier --config client/.prettierrc.js` on the files you changed only.
