@@ -1,21 +1,22 @@
 # Status
 
-Last updated: 2026-12-05
+Last updated: 2026-12-05 (spec alignment session)
 
 A snapshot of the current state, at most 30 lines: rewrite it when the state changes, don't append to it. History,
 including the evidence behind each line, is in [LOG.md](LOG.md).
 
 ## Current state
-- **Milestone:** M4 (migration, epic #28) closed on 2026-12-04; `main` is green. **Next: M4b** (UI and tokens, #85).
+- **Milestone:** M4a, spec alignment (epic #165), planned; then M4b (#85). M4 closed 2026-12-04; `main` is green.
 - **Stack:** TypeScript 6 npm workspaces (`client`, `server`, `shared`): Vite 8, React 19.3, React Router 8, Dexie with
   per-record sync; Express 5, a shared Zod contract, Better Auth, Mongoose 9 on MongoDB 8 ([ADRs](decisions/README.md)).
+- **Spec:** [docs/spec/](spec/README.md) is the source of truth for behaviour (PR #156, awaiting the user's review).
 
 ## Next step
-Plan M4b (epic #85) with the user: detail its ROADMAP section and decide whether it runs unattended on `run/m4b`
-([checklist](milestone-runs.md), ADR 0030). Also replace the dev database (the old collections are not migrated).
+After the user merges #156 and the agent-rules PR: M4a, starting with #158 (ADR 0032, the entry model), in an attended
+session. M4a fixes the M4 regression that flattened an entry's lines, and applies the renames. Then plan M4b.
 
 ## Open follow-ups
-- M4 leftovers: #125 (health-check ping timeout test), #128 (cap log-entry params).
+- M4 leftovers: #125 (health-check ping timeout test); #128 (cap log-entry params) moves into M4a's #161.
 - Before the public deploy (M5): #134 (per-user rate limits and quotas). M6: #135 (a device clock > 60 s fast).
 - Tooling: #131, #133, #136, #137; guard-hook heuristic gaps #151. M4b: #114 (colour contrast).
 

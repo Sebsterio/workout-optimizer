@@ -1,0 +1,22 @@
+# Functional spec
+
+What the app does, from the user's point of view, split by area. The user is the source of intent. For agents, this
+spec is the source of truth: when code, tests or other docs disagree with it, the spec wins, and where it is silent,
+ask the user.
+
+| Area | File | IDs |
+|---|---|---|
+| Purpose, concepts, scope | [general.md](general.md) | G |
+| Tracker | [tracker.md](tracker.md) | T, M, D, Q |
+| Protocols | [protocols.md](protocols.md) | P |
+| Statistics | [statistics.md](statistics.md) | S |
+
+Sign-in and accounts are out of scope. The spec applies equally to a signed-in user and to a guest, who uses the app
+without an account ("Continue as guest"; the "Use offline" button today).
+
+Conventions:
+- Every requirement has a stable ID, such as `M-6`, and tests cite it in their titles (`it("M-6: …")`). A retired
+  requirement keeps its number, marked *(retired)*. IDs are never reused.
+- Marks: *(derived)* follows from a decision, but the user hasn't stated it. *(today)* is current behaviour that the
+  user hasn't confirmed. *(open)* is undecided. *(later)* is after v1.
+- The user drafted this spec, and Claude rewrote it after interviews on 2026-12-05.

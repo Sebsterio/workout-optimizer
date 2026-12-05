@@ -39,6 +39,38 @@ The detailed plans are in [ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md), and what hap
 - **M4: Migration**, closed 2026-12-04 ([plan](ROADMAP-ARCHIVE.md#m4-migration-outline)). Epic #28, merged as
   #139.
 
+## M4a: Spec alignment
+Epic: #165. Align the app, its tests and its docs with the functional spec in [docs/spec/](spec/README.md), which is
+the source of truth for behaviour. M4 flattened an entry's list of lines into one record and made Done a program param
+(see LOG.md, 2026-12-05). It comes before M4b, because M4b restyles these components and needs tokens for the planned
+and done states, and before M5, because real data would need migrations.
+
+PRs, in order:
+1. #158 ADR 0032, the entry model: lines with a built-in Done, a level that is planned or done, "no level" as `null`, a
+   level snapshot with the level's id, empty entries never stored, and details and level as independent systems. The
+   user merges it.
+2. #159 The renames agreed in [general.md](spec/general.md#naming), everywhere, including the wire format and stored
+   names. Mechanical (migrator); no change in behaviour.
+3. #160 Acceptance tests, test-first: one per spec ID, cited in the title (`it("M-6: …")`), expected to fail
+   (`it.fails("#<issue>: …")`) until the PR that builds it.
+4. #161 The schema, server, sync and Dexie data layer. Closes #128.
+5. #162 The Entry modal, the tracker display and Duplicate.
+6. #163 The protocol editor: Add target, the target and protocol delete dialogs, and hidden targets.
+7. #164 Clean-up: obsolete tests, test titles, and the docs that still describe the old model.
+
+No data is migrated: there is no production data before M5, Dexie gets a version bump, and the dev database is
+replaced.
+
+**Done when:**
+- Every spec-ID acceptance test passes, and no `it.fails` for M4a's issues is left.
+- No test asserts behaviour the spec contradicts.
+- The old names (`LogEntry`, `fieldId`, `isIncognito`, "Use offline", an entry's `params`) are gone from code and
+  tests.
+- The e2e journeys are green in CI.
+
+**Mode:** #158 in an attended session. Then #159–#164 as a milestone run ([ADR 0030](decisions/0030-milestone-runs.md)),
+with planned stops after #159 and after #161. Reviewer at `xhigh` for #159 and #161, `high` for the others.
+
 ## M4b: UI and design tokens (outline)
 Planned when M4 closes ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
 - The token contract as plain CSS custom properties: names, roles, and pairs such as a background with its
@@ -75,6 +107,8 @@ is $0.
 - Basic statistics. A chart library, if any, loads lazily with its route; aggregates are precomputed in Dexie.
 - A hardened public library. Decide what saving your own public program should do: today it adds a second private
   row with the same name (found in M2). The list query gets a MongoDB index, `.lean()` reads and pagination.
+  From the spec: More loads the next page (P-9), the preview and editor show a protocol's sources (P-14, P-12), and
+  the publisher sets "Allow others to republish" (P-32). M4a stores the fields.
 - An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
   that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route
   ([ADR 0031](decisions/0031-performance-no-ssr.md)).

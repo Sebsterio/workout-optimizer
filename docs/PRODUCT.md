@@ -14,18 +14,11 @@ a production-quality, open-source (MIT) portfolio piece: something clients can u
    see the constraints below.
 3. **$0 running cost** until real users exist ([ADR 0006](decisions/0006-budget-free-tiers.md)).
 
-## Domain glossary
-- **Program**: a named set of fields. A user can keep several saved programs; one of them is current.
-- **Field**: one row of the tracker, such as an exercise or a body part. It has a name, an icon, an optional
-  description, levels and params. A field with neither levels nor params is binary: done or not done.
-- **Level**: an intensity option, with a label and a rest period in days. The tracker shades recovery based on it.
-- **Param**: a per-field detail, either a number or a checkbox, with a default value. A field can have up to 4.
-  The code calls these `details`.
-- **Log**: a user's entries, keyed by date and then by field.
-- **Log entry**: what was done for one field on one day (a level and param values).
-- **Standard program**: the built-in starter program (id `standard`). It is used on first run and after logout.
-- **Public library**: published copies of programs that anyone can browse and download.
-- **Local mode**: using the app without an account; data stays on the device. The code calls this `incognito`.
+## Behaviour and domain terms
+The functional spec in [docs/spec/](spec/README.md) is the source of truth for what the app does. Its
+[concepts and naming](spec/general.md#concepts) define the domain terms (protocol, target, entry, line, metric, level,
+recovery, guest mode) and map each one to the code's names today. This file keeps the product's intent, scope and
+constraints.
 
 ## v1 scope ([ADR 0002](decisions/0002-v1-scope.md))
 Must have:
