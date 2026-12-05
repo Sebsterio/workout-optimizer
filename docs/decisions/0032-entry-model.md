@@ -70,7 +70,7 @@ EntryLevel = {
   written, or a number box the user emptied. The modal then shows an empty box (or an unticked checkbox), Save stores a
   value only for an input the user changed, and the cell shows `?` in its place, as in `3-?-20` (T-8; user,
   2026-12-05). An input counts as changed when its final state differs from how it opened, so ticking and unticking a
-  checkbox stores nothing.
+  checkbox stores nothing *(derived)*.
 - **A line keeps the values of metrics removed later,** stored but not shown (M-21). The cap of 32 values leaves room
   for them: reaching it takes about 28 metrics replaced on one target. When a save would pass it, Save explains and
   stores nothing, so no value is lost silently (user, 2026-12-05). This closes #128, which proposed a cap of 4 before
@@ -80,7 +80,7 @@ EntryLevel = {
   copies it, and D-4 changes only its `done`. So editing or deleting a level in the protocol changes no entry, and the
   tracker draws cells and tails from the snapshot alone (T-6, T-7, T-9), never from the protocol.
   - The level's state is set only when the level is: a Save that leaves the level untouched keeps its state, so a
-    planned level, custom or not, stays planned after its day (M-12).
+    planned level, custom or not, stays planned after its day (M-12; *derived*).
   - The modal marks the selected level by `levelId` (M-21), so two levels with equal intensities can't both look
     selected.
   - When the target has no level with that id (deleted later, or missing from this protocol's copy of the target), the
@@ -94,7 +94,7 @@ EntryLevel = {
   empty entry into a tombstone when a live record exists, and into no write otherwise. This covers Save (M-20), Clear
   level (M-14) and removing the last line. Notes of only whitespace count as none. Lines whose values are all of
   removed metrics still count, so such an entry reads "Edit entry" and can be deleted even when its cell shows no
-  text (M-1, M-17).
+  text (M-1, M-17, M-22; *derived*).
 - **Delete and Undo** (M-17): Delete writes a tombstone, and Undo writes the entry again with a new stamp, which wins
   like any later write.
 - **Entries outlive targets.** An entry needs no protocol that holds its target (an archived target, P-21), so nothing
@@ -159,7 +159,7 @@ device and on the server.
 | A live entry isn't empty (M-22) | schema; the data layer writes a tombstone or nothing | the same |
 | No level is `null` (M-14) | schema | the same |
 | A target has a level or a metric (P-29) | schema | the same |
-| No control characters (U+0000 to U+001F, U+007F) in strings, except line feed and tab in descriptions and notes *(derived)* | schema | JSON escapes each as 6 bytes, so a valid protocol could pass the 256 kB body limit (below) |
+| Strings are well formed (no lone surrogates) and hold no control characters (U+0000 to U+001F), except line feed and tab in descriptions and notes *(derived)* | schema; for account names, Better Auth's sign-up hook (#161) | JSON escapes each as 6 bytes, so a valid protocol could pass the 256 kB body limit (below). An author's name becomes a source's, so it follows the same rule |
 | Target ids are unique in a protocol, level and metric ids in a target *(derived)* | schema | entries and lines refer to them by id (M-21) |
 | An entry's id matches its date and target | server | as today |
 | Hidden targets aren't published (P-31) | server, at publish | |
@@ -186,8 +186,8 @@ P-32 is a courtesy the app keeps, not a security boundary: a modified client can
   - The largest valid protocol (30 targets with 6 levels and 4 metrics, all hidden, and 20 sources) is about 79 kB in
     ASCII and about 173 kB in a 3-byte script, under the 256 kB body limit. ADR 0020's 215 kB was 72 kB × 3, an
     overestimate.
-  - With control characters it would reach about 312 kB (today's schema: about 285 kB), get a 413 and stay in the
-    outbox. So the schemas refuse them (above).
+  - With control characters or lone surrogates it would reach about 312 kB (today's schema: about 285 kB), get a 413
+    and stay in the outbox. So the schemas refuse them (above).
   - The largest entry is about 33 kB: 20 lines of 32 values, and 1000 characters of notes in a 3-byte script.
   - #161's body-limit tests build these worst cases. The old tests built a 200 kB entry from thousands of params,
     which the caps now refuse, as #128 says.
@@ -213,10 +213,13 @@ then the shapes in #161.
   with no other change in behaviour.
 - #161: the shapes and the schema rules above, the server (publishing, hidden targets, P-32), sync, Dexie version 3,
   and the data layer's rules (empty entries, the level snapshot, sources on import and on duplicate). The starter
-  loses its `done` metric (P-8, P-27): the schema can't catch it, because "done" is no longer reserved.
+  loses its `done` metric (P-8, P-27): the schema can't catch it, because "done" is no longer reserved. The display
+  name (`DisplayName` in `server/auth.ts`) gets the string rule above, at sign-up and on any name change.
 - #162: the Entry modal, the cell text and Duplicate, with the UI rules above (the day rules, missing values, a level
-  the target no longer has).
-- #163: the protocol editor: Add target, hidden targets and the delete dialogs.
+  the target no longer has). Notes drop pasted control characters other than line feed and tab, so a write can't fail
+  on them.
+- #163: the protocol editor: Add target, hidden targets and the delete dialogs. Its text inputs drop pasted control
+  characters in the same way.
 - M6: showing the sources, the republish checkbox, and Publish disabled with its reason.
 
 ## Consequences

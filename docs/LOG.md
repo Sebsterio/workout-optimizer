@@ -710,4 +710,5 @@ when the history of a past change matters.
   that M-21 keeps, and that a protocol full of control characters (6 bytes each in JSON) passes the 256 kB body limit.
   The user's decisions: at most 32 values per line, and Save refuses past it rather than drop any; labelling the
   entries of archived targets in statistics waits for M6 (#168), so nothing stores their definitions until then.
-  The schemas now refuse control characters (derived).
+  The schemas now refuse control characters and lone surrogates, account names included (derived; the second review
+  pass found the surrogates and the names).
