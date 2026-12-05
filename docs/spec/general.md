@@ -27,6 +27,9 @@ trainers to manage their clients' programs remotely and review their results.
 | Details | An exercise's rows. | `params` (one row since M4) |
 | Row | One line of an exercise's details: a value for each of the field's params, and a Done box. A *log* when Done is ticked; a *plan* otherwise. | none since M4 |
 | Planned / done level | An exercise's level is either planned (intended) or done (performed). | none |
+| Hidden field | A field kept in its program but not shown in the tracker, restorable ([P-22](programs.md)). | none |
+| Archived field | A field removed from its program whose exercises are kept ([P-21](programs.md)). | none |
+| Sources | The programs a program was imported from, with their authors; not editable ([P-14](programs.md)). | none |
 | Rest tail | The shading after a level, across the days of rest it requires. | "recovery" |
 
 ## Two independent systems

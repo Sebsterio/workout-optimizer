@@ -95,5 +95,5 @@ Sets a level from the grid without opening the modal.
 
 ## Open questions
 - T-8 cell format, T-9 tails, M-17 confirmation, D-1 leaving pick mode, D-5 unsaved edits, Q-1 trigger.
-- What happens to the exercises of fields that aren't in the current program (after switching programs). What happens
-  to a field's exercises when the field is deleted, or when its params or levels change.
+- How a field's exercises change when its params or levels change. (Switching programs keeps every exercise, and
+  programs that share a field share its history: [P-5](programs.md), P-13. Deleting a field: P-21.)
