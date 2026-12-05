@@ -1,61 +1,118 @@
 #!/usr/bin/env node
-// PreToolUse hook for the M4 run (ADR 0028), registered in the user's ~/.claude/settings.json, not in the project:
-//   - Read: blocks .env files (not .env.example).
+// PreToolUse hook (Bash, PowerShell, Edit, Write, MultiEdit, NotebookEdit), registered in the project settings and,
+// during a milestone run, also as a user-level copy (ADR 0030).
+//   Always:
+//   - Edit, Write, MultiEdit, NotebookEdit: blocks changes to .env files (not .env.example).
+//   - Bash, PowerShell: blocks any command that names a .env file (not .env.example). A grep/rg/Select-String search
+//     pattern is not a file name, so `grep -rn "\.env" server` is allowed; `grep KEY .env` is not.
+//   - Read (only where registered for it): blocks .env files. The project relies on its Read deny rules instead.
+//   Only while a run is active (the marker, lib.mjs activeRun):
 //   - Edit, Write, MultiEdit, NotebookEdit: blocks changes to guardrail files (.claude/**, .github/**, CLAUDE.md,
-//     CLAUDE.local.md, .mcp.json, ~/.claude.json, the gitleaks config, .env files), including ~/.claude/**.
-//   - Bash, PowerShell: blocks any command that names a .env file (not .env.example), and commands that name a
-//     guardrail path unless they only read it (cat, grep, git diff, ...).
+//     CLAUDE.local.md, .mcp.json, ~/.claude.json, the gitleaks config, the marker), including ~/.claude/** but not
+//     the plan files under ~/.claude/plans/.
+//   - Bash, PowerShell: blocks commands that name a guardrail path unless they only read it (cat, grep, git diff, ...).
 // The shell check is a heuristic. The second layer is guard-merge.mjs, which won't merge a PR that changes a guardrail
-// path, and the last is the user's review of the m4 -> main PR.
+// path, and the last is the user's review of the run's PR into main.
 //
 // `--repo <path>` limits the hook to sessions whose working directory is in that repo or one of its worktrees, so the
 // user-level registration doesn't affect other projects. Exit 2 blocks the call and shows stderr to Claude.
-import { block, inScope, isEnvFile, isGuardrailPath, readStdin, tokenize, withoutHeredocs } from "./lib.mjs";
+import { activeRun, block, exeName, inScope, isEnvFile, isGuardrailPath, isPlanFile, readStdin, splitOutsideQuotes, tokenize, withoutHeredocs } from "./lib.mjs";
 
-const HOOK = "guard-edit.mjs (M4 run)";
-const ASK = "Guardrail files are the user's during the M4 run (ADR 0028): post the exact diff on the tracking issue \"M4: guardrail changes requested\" instead, and don't retry in another form";
+const HOOK = "guard-edit.mjs";
+const SECRETS = ".env files hold secrets and stay unread and unchanged; refer to variables by name";
+const ask = (run) =>
+	`Guardrail files are the user's during the milestone run (ADR 0030): post the exact diff on the run's tracking issue${run?.tracking ? ` #${run.tracking}` : ""} instead, and don't retry in another form`;
 
 const READ_ONLY = new Set(
 	"cat head tail less more ls dir type find grep egrep fgrep rg wc diff cmp file stat du tree jq sha256sum md5sum echo printf gh get-content gc select-string sls get-childitem gci test-path get-item resolve-path write-output".split(" "),
 );
 const GIT_WRITES = new Set(["checkout", "restore", "rm", "mv", "clean", "apply", "am", "stash", "reset", "cherry-pick"]);
 const ENV_RE = /(?<![\w$.])\.env(?:\.[\w.-]+)?(?![\w-])/gi;
-const GUARD_RE = /(^|[\s"'=:(\\/])(\.claude|\.github)([\\/\s"')]|$)|claude(\.local)?\.md|\.mcp\.json|\.claude\.json|\.gitleaks(ignore|\.toml)/i;
+const GUARD_RE = /(^|[\s"'=:(\\/])(\.claude|\.github)([\\/\s"')]|$)|claude(\.local)?\.md|\.mcp\.json|\.claude\.json|\.gitleaks(ignore|\.toml)|milestone-run\.json/i;
+
+// Searches whose first positional argument (or -e/--regexp/-Pattern value) is a pattern, not a file name.
+const SEARCHES = new Set(["grep", "egrep", "fgrep", "rg", "select-string", "sls"]);
+const PATTERN_FLAGS = new Set(["-e", "--regexp", "-pattern"]);
+// Flags that take a value which is not the pattern: the value stays and is checked (a glob or a pattern file can name
+// a .env file).
+const VALUE_FLAGS = new Set(
+	["-A", "-B", "-C", "-m", "-t", "-T", "-j", "-g", "-f", "-M", "--max-count", "--context", "--after-context", "--before-context", "--type", "--type-not", "--threads", "--glob", "--iglob", "--file", "--include", "--exclude", "--exclude-dir", "--max-columns", "-path", "-literalpath", "-include", "-exclude", "-encoding"],
+);
+// Long flags (--x, PowerShell's -Pattern) compare without case or `=value`; short flags keep their case (-c vs -C).
+const flagKey = (t) => (t.startsWith("--") || /^-[A-Za-z]{2,}$/.test(t.split("=")[0]) ? t.toLowerCase().split("=")[0] : t);
 
 // Message text is not a file operation: drop the values of message flags and heredoc bodies before checking, so a
-// commit message or issue comment that mentions `.env` or CLAUDE.md doesn't stall the run. A redirect stays visible.
+// commit message or issue comment that mentions `.env` or CLAUDE.md doesn't block. A redirect stays visible.
 function withoutText(command) {
 	return withoutHeredocs(command)
 		.replace(/(^|\s)(-m|--message|-t|--title|-b|--body|--subject)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g, "$1$2$3text");
 }
 
-export function checkShell(full) {
-	const command = withoutText(full);
-	for (const m of command.matchAll(ENV_RE)) {
-		if (m[0].toLowerCase() !== ".env.example") return `the command names ${m[0]}; .env files hold secrets and stay unread and unchanged`;
+// A command's tokens without a search's pattern: `grep -rn "\.env" src` → `grep -rn src`. Other commands unchanged.
+function withoutSearchPattern(tokens) {
+	let at = SEARCHES.has(exeName(tokens[0] || "")) ? 1 : -1;
+	if (exeName(tokens[0] || "") === "git" && tokens.slice(1).find((t) => !t.startsWith("-")) === "grep") at = tokens.indexOf("grep") + 1;
+	if (at < 0) return tokens;
+	const out = tokens.slice(0, at);
+	const rest = tokens.slice(at);
+	// With -e/--regexp/-Pattern the pattern is that flag's value, and every positional argument is a file.
+	let patternSeen = rest.some((t) => PATTERN_FLAGS.has(flagKey(t)) || /^-e./.test(t));
+	for (let i = 0; i < rest.length; i++) {
+		const t = rest[i];
+		const key = flagKey(t);
+		if (PATTERN_FLAGS.has(key)) {
+			if (!t.includes("=")) i++;
+			continue;
+		}
+		if (/^-e./.test(t)) continue; // -ePATTERN
+		if (VALUE_FLAGS.has(key) && !t.includes("=")) {
+			out.push(t, rest[++i] ?? "");
+			continue;
+		}
+		if (!t.startsWith("-") && !patternSeen) {
+			patternSeen = true;
+			continue;
+		}
+		out.push(t);
 	}
-	for (const raw of command.split(/&&|\|\||[;|\n]/)) {
+	return out;
+}
+
+// Returns null, or { reason, run } where run is set when the block comes from the run-only check.
+export function checkShell(full, getRun) {
+	const command = withoutText(full);
+	const parts = splitOutsideQuotes(command);
+	for (const raw of parts) {
+		const text = withoutSearchPattern(tokenize(raw.trim())).join(" ");
+		for (const m of text.matchAll(ENV_RE)) {
+			if (m[0].toLowerCase() !== ".env.example") return { reason: `the command names ${m[0]}; ${SECRETS}` };
+		}
+	}
+	if (!GUARD_RE.test(command)) return null;
+	const run = getRun();
+	if (!run) return null;
+	for (const raw of parts) {
 		if (!GUARD_RE.test(raw)) continue;
 		// A redirect into a guardrail path is a write, whatever the command.
 		for (const r of raw.matchAll(/>{1,2}\s*["']?([^\s"'>]+)/g)) {
-			if (isGuardrailPath(r[1])) return `the command writes to ${r[1]}`;
+			if (isGuardrailPath(r[1])) return { reason: `the command writes to ${r[1]}`, run };
 		}
 		const tokens = tokenize(raw.trim());
-		const exe = (tokens[0] || "").replace(/^.*[\\/]/, "").replace(/\.exe$/i, "").toLowerCase();
+		const exe = exeName(tokens[0] || "");
 		if (exe === "git") {
 			const sub = tokens.slice(1).find((t) => !t.startsWith("-"));
-			if (GIT_WRITES.has(sub)) return `git ${sub} on a guardrail path`;
+			if (GIT_WRITES.has(sub)) return { reason: `git ${sub} on a guardrail path`, run };
 			continue;
 		}
 		if (exe === "find" && tokens.some((t) => ["-delete", "-exec", "-execdir", "-ok", "-fprint", "-fprintf"].includes(t))) {
-			return "find with -delete/-exec on a guardrail path";
+			return { reason: "find with -delete/-exec on a guardrail path", run };
 		}
 		if (exe === "sed" && !tokens.some((t) => /^(-i|--in-place)/.test(t))) continue;
 		if (exe === "node" && tokens[1] === "--test") continue;
 		if (READ_ONLY.has(exe)) continue;
-		return `\`${tokens[0]}\` on a guardrail path (${(raw.match(GUARD_RE) || [""])[0].trim()})`;
+		return { reason: `\`${tokens[0]}\` on a guardrail path (${(raw.match(GUARD_RE) || [""])[0].trim()})`, run };
 	}
-	return "";
+	return null;
 }
 
 async function main() {
@@ -65,25 +122,27 @@ async function main() {
 	} catch {
 		process.exit(0);
 	}
+	let run;
 	try {
 		const ti = input?.tool_input || {};
-		if (!inScope(input.cwd || process.cwd(), typeof ti.command === "string" ? ti.command : "")) process.exit(0);
+		const cwd = input.cwd || process.cwd();
+		if (!inScope(cwd, typeof ti.command === "string" ? ti.command : "")) process.exit(0);
 
 		if (typeof ti.command === "string") {
-			const reason = checkShell(ti.command);
-			if (reason) block(HOOK, `${reason}. ${ASK}.`);
+			const found = checkShell(ti.command, () => (run = activeRun(cwd)));
+			if (found) block(HOOK, found.run ? `${found.reason}. ${ask(found.run)}.` : `${found.reason}.`);
 			process.exit(0);
 		}
 		const path = ti.file_path || ti.notebook_path;
-		if (input.tool_name === "Read") {
-			if (typeof path === "string" && isEnvFile(path)) block(HOOK, `${path} holds secrets and stays unread.`);
-			process.exit(0);
-		}
-		if (typeof path === "string" && isGuardrailPath(path)) {
-			block(HOOK, `${path} is a guardrail file${isEnvFile(path) ? " (secrets)" : ""}. ${ASK}.`);
+		if (typeof path !== "string") process.exit(0);
+		if (isEnvFile(path)) block(HOOK, `${path}: ${SECRETS}.`);
+		if (input.tool_name === "Read") process.exit(0);
+		if (isGuardrailPath(path) && !isPlanFile(path)) {
+			run = activeRun(cwd);
+			if (run) block(HOOK, `${path} is a guardrail file. ${ask(run)}.`);
 		}
 	} catch (e) {
-		block(HOOK, `the hook failed (${String(e?.message || e).split("\n")[0]}), so the call is blocked. ${ASK}.`);
+		block(HOOK, `the hook failed (${String(e?.message || e).split("\n")[0]}), so the call is blocked. ${ask(run)}.`);
 	}
 	process.exit(0);
 }

@@ -1,8 +1,8 @@
 // Tests for the guard hooks: `node --test ".claude/hooks/*.test.mjs"` (also run by the CI `hooks` job).
 // Each case pipes a PreToolUse payload into the hook and checks the exit code: 0 allows, 2 blocks.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,36 +12,47 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
 const tmp = mkdtempSync(join(tmpdir(), "guards-"));
 
+// No run is active unless a test passes the `active` marker: a real marker in this clone must not change the results.
+const NO_RUN = { GUARD_RUN_MARKER: join(tmp, "absent-marker.json") };
+const markerFile = join(tmp, "marker.json");
+writeFileSync(markerFile, JSON.stringify({ milestone: "M4b", branch: "run/m4b", epic: 85, tracking: 150 }));
+const active = { GUARD_RUN_MARKER: markerFile };
+
 function run(hook, payload, env = {}, args = []) {
 	const r = spawnSync(process.execPath, [join(here, hook), ...args], {
 		input: JSON.stringify({ cwd: repo, ...payload }),
 		encoding: "utf8",
-		env: { ...process.env, ...env },
+		env: { ...process.env, ...NO_RUN, ...env },
 	});
-	return { code: r.status, stderr: r.stderr };
+	return { code: r.status, stderr: r.stderr, stdout: r.stdout };
 }
 const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });
+const edit = (file_path, tool_name = "Edit") => ({ tool_name, tool_input: { file_path } });
 
-test("guard-push: blocks pushes to protected branches and force pushes", () => {
+test("guard-push: blocks pushes to main and run/** branches, and force pushes", () => {
 	for (const cmd of [
 		"git push origin main",
 		"git push origin HEAD:main",
-		"git push origin feat/x:m4",
-		"git push origin m4",
-		"git push origin :m4",
+		"git push origin feat/x:run/m4b",
+		"git push origin run/m4b",
+		"git push origin run/x",
+		"git push origin :run/m4b",
+		"git push origin --delete run/m4b",
+		"git push origin main:refs/heads/run/m4b",
 		"git push --force origin feat/x",
 		"git push -f origin feat/x",
 		"git push origin +feat/x",
+		"git push --mirror origin",
 	]) {
 		assert.equal(run("guard-push.mjs", bash(cmd)).code, 2, cmd);
 	}
-	for (const cmd of ["git push origin feat/m4-1-workspaces", "git push -u origin chore/x", "git status"]) {
+	for (const cmd of ["git push origin feat/m4b-1-tokens", "git push -u origin chore/x", "git push origin feat/run-x", "git status"]) {
 		assert.equal(run("guard-push.mjs", bash(cmd)).code, 0, cmd);
 	}
 });
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
-function fixture(name, { base = "m4", files = ["client/src/App.jsx"], ci = "SUCCESS", state = "OPEN", isDraft = false } = {}) {
+function fixture(name, { base = "run/m4b", files = ["client/src/main.tsx"], ci = "SUCCESS", state = "OPEN", isDraft = false } = {}) {
 	const path = join(tmp, `${name}.json`);
 	writeFileSync(
 		path,
@@ -54,21 +65,32 @@ function fixture(name, { base = "m4", files = ["client/src/App.jsx"], ci = "SUCC
 }
 const merge = (extra = "") => bash(`gh pr merge 7 --squash --match-head-commit ${SHA.slice(0, 12)} ${extra}`);
 
-test("guard-merge: allows a green, guardrail-free squash into m4", () => {
-	assert.equal(run("guard-merge.mjs", merge("--delete-branch"), fixture("ok")).code, 0);
+test("guard-merge: allows a green, guardrail-free squash into the active run's branch", () => {
+	assert.equal(run("guard-merge.mjs", merge("--delete-branch"), { ...fixture("ok"), ...active }).code, 0);
+});
+
+test("guard-merge: a PR into a branch other than main needs an active run on that branch", () => {
+	assert.equal(run("guard-merge.mjs", merge(), fixture("no-run")).code, 2, "no marker");
+	assert.equal(run("guard-merge.mjs", merge(), { ...fixture("other-run", { base: "run/m5" }), ...active }).code, 2, "another run branch");
+	assert.equal(run("guard-merge.mjs", merge(), { ...fixture("feature", { base: "feat/x" }), ...active }).code, 2, "a feature branch");
+	const broken = join(tmp, "broken.json");
+	writeFileSync(broken, "{not json");
+	assert.equal(run("guard-merge.mjs", merge(), { ...fixture("broken"), GUARD_RUN_MARKER: broken }).code, 2, "unreadable marker");
 });
 
 test("guard-merge: allows a green docs/tests-only squash into main", () => {
 	const env = fixture("docs", { base: "main", files: ["docs/STATUS.md", "test/api/auth.test.js", "README.md"] });
 	assert.equal(run("guard-merge.mjs", merge(), env).code, 0);
+	assert.equal(run("guard-merge.mjs", merge(), { ...env, ...active }).code, 0, "during a run too");
 });
 
 test("guard-merge: blocks everything else", () => {
 	const cases = [
 		["app code into main", merge(), fixture("main-code", { base: "main" })],
 		["CLAUDE.md into main", merge(), fixture("main-claude", { base: "main", files: ["CLAUDE.md"] })],
-		["guardrail into m4", merge(), fixture("m4-claude", { files: ["src/a.ts", ".claude/settings.json"] })],
-		["ci.yml into m4", merge(), fixture("m4-ci", { files: [".github/workflows/ci.yml"] })],
+		["app code into main during a run", merge(), { ...fixture("main-code-run", { base: "main" }), ...active }],
+		["guardrail into the run branch", merge(), { ...fixture("run-claude", { files: ["src/a.ts", ".claude/settings.json"] }), ...active }],
+		["ci.yml into the run branch", merge(), { ...fixture("run-ci", { files: [".github/workflows/ci.yml"] }), ...active }],
 		["red CI", merge(), fixture("red", { ci: "FAILURE" })],
 		["pending CI", merge(), fixture("pending", { ci: "" })],
 		["closed PR", merge(), fixture("closed", { state: "CLOSED" })],
@@ -80,14 +102,14 @@ test("guard-merge: blocks everything else", () => {
 		["no head sha", bash("gh pr merge 7 --squash"), fixture("nosha")],
 		["wrong head sha", bash("gh pr merge 7 --squash --match-head-commit fedcba9876"), fixture("wrongsha")],
 	];
-	for (const [name, payload, env] of cases) assert.equal(run("guard-merge.mjs", payload, env).code, 2, name);
+	for (const [name, payload, env] of cases) assert.equal(run("guard-merge.mjs", payload, { ...active, ...env }).code, 2, name);
 });
 
 test("guard-merge: blocks repo-admin commands and API writes, allows reads", () => {
 	for (const cmd of [
 		"gh api -X PUT repos/o/r/pulls/7/merge",
 		"gh api repos/o/r/rulesets -f name=x",
-		"gh api --method=DELETE repos/o/r/git/refs/heads/m4",
+		"gh api --method=DELETE repos/o/r/git/refs/heads/run/m4b",
 		"gh api graphql -f query='mutation { mergePullRequest(input:{}) { clientMutationId } }'",
 		"gh repo edit --enable-auto-merge",
 		"gh secret set X",
@@ -108,31 +130,43 @@ test("guard-merge: blocks repo-admin commands and API writes, allows reads", () 
 	}
 });
 
-test("guard-edit: blocks edits to guardrail files and reads of .env", () => {
-	const edit = (file_path, tool_name = "Edit") => ({ tool_name, tool_input: { file_path } });
-	for (const p of [".claude/settings.json", `${repo}/.claude/hooks/guard-push.mjs`, "CLAUDE.md", "server/CLAUDE.md", ".github/workflows/ci.yml", ".env", "server/.env.local", "C:/Users/x/.claude/settings.json"]) {
-		assert.equal(run("guard-edit.mjs", edit(p)).code, 2, p);
+test("guard-edit: .env files are blocked always, guardrail files only during a run", () => {
+	const guardrail = [".claude/settings.json", `${repo}/.claude/hooks/guard-push.mjs`, "CLAUDE.md", "server/CLAUDE.md", ".github/workflows/ci.yml", "C:/Users/x/.claude/settings.json", ".git/milestone-run.json"];
+	for (const p of guardrail) {
+		assert.equal(run("guard-edit.mjs", edit(p), active).code, 2, `${p} during a run`);
+		assert.equal(run("guard-edit.mjs", edit(p)).code, 0, `${p} outside a run`);
 	}
-	for (const p of ["server/app.js", ".env.example", "docs/STATUS.md", "claude.mdx"]) {
-		assert.equal(run("guard-edit.mjs", edit(p)).code, 0, p);
+	for (const p of [".env", "server/.env.local", "client/.env"]) {
+		assert.equal(run("guard-edit.mjs", edit(p)).code, 2, p);
+		assert.equal(run("guard-edit.mjs", edit(p, "Write"), active).code, 2, p);
+	}
+	for (const p of ["server/app.ts", ".env.example", "docs/STATUS.md", "claude.mdx", join(homedir(), ".claude", "plans", "plan.md")]) {
+		assert.equal(run("guard-edit.mjs", edit(p), active).code, 0, p);
 	}
 	assert.equal(run("guard-edit.mjs", edit(".env", "Read")).code, 2);
-	assert.equal(run("guard-edit.mjs", edit(".claude/settings.json", "Read")).code, 0);
+	assert.equal(run("guard-edit.mjs", edit(".claude/settings.json", "Read"), active).code, 0);
 });
 
 test("guard-edit: shell commands", () => {
-	for (const cmd of [
-		"cat .env",
-		"Get-Content server\\.env",
-		"cp .env.example .env",
+	const always = ["cat .env", "Get-Content server\\.env", "cp .env.example .env", "cat > .env <<'EOF'\nX=1\nEOF"];
+	const duringRun = [
 		"echo x >> .claude/settings.json",
 		"sed -i 's/a/b/' CLAUDE.md",
 		"rm -rf .github",
 		"git checkout main -- .claude/hooks/guard-push.mjs",
 		"node -e \"require('fs').writeFileSync('.claude/settings.json','{}')\"",
 		"Set-Content -Path .claude\\settings.json -Value x",
-	]) {
+		"node .claude/hooks/run.mjs end",
+		"rm .git/milestone-run.json",
+		"echo x > .mcp.json",
+	];
+	for (const cmd of always) {
 		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 2, cmd);
+		assert.equal(run("guard-edit.mjs", bash(cmd), active).code, 2, `${cmd} during a run`);
+	}
+	for (const cmd of duringRun) {
+		assert.equal(run("guard-edit.mjs", bash(cmd), active).code, 2, `${cmd} during a run`);
+		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 0, `${cmd} outside a run`);
 	}
 	for (const cmd of [
 		"cat .env.example",
@@ -143,8 +177,35 @@ test("guard-edit: shell commands", () => {
 		"npm test",
 		"node --test .claude/hooks/guards.test.mjs",
 	]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd), active).code, 0, cmd);
+	}
+});
+
+// The M4 run's false positives (LOG.md): a .env in a search pattern, and a quoted `|` in a grep pattern.
+test("guard-edit: a .env in a search pattern is not a file", () => {
+	for (const cmd of [
+		'grep -rn "\\.env" server',
+		"rg -n '.env' docs",
+		"rg -e '.env' -n docs",
+		'git grep -n ".env" -- server',
+		"Select-String -Pattern '.env' -Path README.md",
+		"grep -c '.env' docs/LOG.md",
+		"grep -A 2 -n '.env' README.md | head -5",
+	]) {
 		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 0, cmd);
 	}
+	for (const cmd of [
+		"grep KEY .env",
+		"grep -n KEY server/.env.local",
+		"rg -e KEY .env",
+		"rg -g '.env*' KEY",
+		"grep -f .env README.md",
+		"Select-String -Path .env -Pattern KEY",
+		"grep -rn '.env' .env",
+	]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 2, cmd);
+	}
+	assert.equal(run("guard-edit.mjs", bash('grep -nE "app|server.ts" .claude/settings.json'), active).code, 0, "quoted | in a pattern");
 });
 
 test("--repo limits each hook to this repo", () => {
@@ -184,10 +245,10 @@ test("review fixes: merge and admin bypasses are blocked", () => {
 		assert.equal(run("guard-merge.mjs", bash(cmd), ok).code, 2, cmd);
 	}
 	for (const cmd of [
-		"gh pr edit 7 --base m4",
-		"gh pr edit 7 --add-label fixed-in-m4",
+		"gh pr edit 7 --base run/m4b",
+		"gh pr edit 7 --add-label fixed-in-m4b",
 		"gh auth status",
-		"gh pr create --base m4 --body-file - <<'EOF'\nMerged with gh pr merge 7 --squash --admin later\nEOF",
+		"gh pr create --base run/m4b --body-file - <<'EOF'\nMerged with gh pr merge 7 --squash --admin later\nEOF",
 	]) {
 		assert.equal(run("guard-merge.mjs", bash(cmd), ok).code, 0, cmd);
 	}
@@ -195,12 +256,8 @@ test("review fixes: merge and admin bypasses are blocked", () => {
 });
 
 test("review fixes: more guardrail files, fewer false positives", () => {
-	const edit = (file_path) => ({ tool_name: "Write", tool_input: { file_path } });
 	for (const p of [".mcp.json", "CLAUDE.local.md", ".gitleaksignore", ".gitleaks.toml", "C:/Users/x/.claude.json"]) {
-		assert.equal(run("guard-edit.mjs", edit(p)).code, 2, p);
-	}
-	for (const cmd of ["cat > .env <<'EOF'\nX=1\nEOF", "echo x > .mcp.json"]) {
-		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 2, cmd);
+		assert.equal(run("guard-edit.mjs", edit(p, "Write"), active).code, 2, p);
 	}
 	for (const cmd of [
 		'git commit -m "fix: load JWT_SECRET from .env in tests"',
@@ -210,6 +267,49 @@ test("review fixes: more guardrail files, fewer false positives", () => {
 		"find .claude -name '*.mjs'",
 		"sed -n 1,5p .github/workflows/ci.yml",
 	]) {
-		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 0, cmd);
+		assert.equal(run("guard-edit.mjs", bash(cmd), active).code, 0, cmd);
 	}
+});
+
+test("session-pointer: prints only while a run is active", () => {
+	assert.equal(run("session-pointer.mjs", {}).stdout, "");
+	const out = run("session-pointer.mjs", {}, active).stdout;
+	assert.match(out, /Milestone run M4b in progress \(branch run\/m4b, epic #85, tracking issue #150\)/);
+	assert.match(out, /milestone-run\/SKILL\.md/);
+});
+
+test("run.mjs: start, status and end round-trip in a scratch home", () => {
+	const home = join(tmp, "home");
+	mkdirSync(join(home, ".claude"), { recursive: true });
+	const settingsPath = join(home, ".claude", "settings.json");
+	const before = { autoMode: { environment: ["$defaults", "M4 run (workout-optimizer): old note"] }, theme: "dark" };
+	writeFileSync(settingsPath, JSON.stringify(before));
+	const marker = join(tmp, "round-trip.json");
+	const env = { ...process.env, HOME: home, USERPROFILE: home, GUARD_RUN_MARKER: marker };
+	const cli = (...args) => spawnSync(process.execPath, [join(here, "run.mjs"), ...args], { encoding: "utf8", env });
+
+	assert.equal(cli("start", "--milestone", "M4b").status, 1, "start needs --epic and --tracking");
+	const started = cli("start", "--milestone", "M4b", "--epic", "85", "--tracking", "150");
+	assert.equal(started.status, 0, started.stderr);
+	assert.deepEqual(
+		{ ...JSON.parse(readFileSync(marker, "utf8")), started: "x" },
+		{ milestone: "M4b", branch: "run/m4b", epic: 85, tracking: 150, started: "x", restore: { autoContinueAtUsageLimit: null } },
+	);
+	const during = JSON.parse(readFileSync(settingsPath, "utf8"));
+	const commands = during.hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
+	assert.equal(commands.length, 3);
+	assert.ok(commands.every((c) => c.includes("/.claude/hooks/workout-optimizer/") && c.includes("--repo")));
+	assert.equal(during.autoContinueAtUsageLimit, true);
+	assert.equal(during.autoMode.environment.filter((e) => e.startsWith("Milestone run")).length, 2);
+	assert.ok(!during.autoMode.environment.some((e) => e.startsWith("M4 run")), "the old M4 notes are removed");
+	assert.ok(existsSync(join(home, ".claude", "hooks", "workout-optimizer", "guard-edit.mjs")));
+	assert.ok(existsSync(`${settingsPath}.bak-run`));
+	assert.equal(cli("start", "--milestone", "M5", "--epic", "1", "--tracking", "2").status, 1, "only one run at a time");
+	assert.match(cli("status").stdout, /Active run: .*"run\/m4b".*\n.*present.*\n.*3 registered/s);
+
+	assert.equal(cli("end").status, 0);
+	assert.ok(!existsSync(marker));
+	assert.ok(!existsSync(join(home, ".claude", "hooks", "workout-optimizer")));
+	assert.deepEqual(JSON.parse(readFileSync(settingsPath, "utf8")), { theme: "dark" });
+	assert.match(cli("status").stdout, /No milestone run is active/);
 });
