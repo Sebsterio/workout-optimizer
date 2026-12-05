@@ -54,7 +54,8 @@ Level:
   stored, but not shown. A metric added later has no value in existing lines: the modal shows an empty box (or an
   unticked checkbox), and Save stores a value only for an input the user changed. When the target no longer has the
   entry's level (deleted, or missing from this protocol's copy of the target), the modal shows it as Custom, prefilled
-  with its intensity and recovery, and saving it unchanged keeps it as it was.
+  with its intensity and recovery, and saving it unchanged keeps it as it was. A line holds at most 32 values, those of
+  removed metrics included; Save refuses to pass that, rather than drop any.
 - **M-11** An entry has at most one level, either planned or done. The selected level's button shows which:
   half-selected for planned, fully selected for done. The level has no Done box.
 - **M-12** Tapping a level sets it as the entry's level, saves the entry (with any other edits) and closes the modal.

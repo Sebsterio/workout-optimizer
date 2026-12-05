@@ -13,9 +13,8 @@ including the evidence behind each line, is in [LOG.md](LOG.md).
   is [ADR 0032](decisions/0032-entry-model.md).
 
 ## Next step
-After the user merges the ADR 0032 PR (#158): the M4a milestone run for #159–#164 (ADR 0030), with planned stops
-after #159 and after #161; at each stop the user drops the app's collections in the dev database (ADR 0032, Storage).
-Then plan M4b.
+After the user merges the ADR 0032 PR (#158): the M4a run for #159–#164 (ADR 0030), stopping after #159 and #161,
+where the user drops the app's dev-database collections (ADR 0032, Storage). Then plan M4b.
 
 ## Open follow-ups
 - M4 leftovers: #125 (health-check ping timeout test); #128 (cap log-entry params) moves into M4a's #161.

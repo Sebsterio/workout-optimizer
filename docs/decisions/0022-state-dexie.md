@@ -1,7 +1,8 @@
 # 0022. Client state: Dexie (IndexedDB) as the store, TanStack Query for server data
 
 - Date: 2026-12-03
-- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): step 10's "one value per param".
+- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): step 10's "one value per param", and the table
+  names.
 
 ## Context
 Today the client keeps everything in Redux 4 with thunks, persisted to localStorage by redux-persist:
@@ -71,7 +72,8 @@ Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-servi
   record and its outbox entry, from the clock stored in `meta`. IndexedDB serializes overlapping read-write
   transactions, also across tabs, so one node's stamps only increase, which step 9's server relies on.
 - **Tables:** `programs`, `logEntries`, `settings` (tombstones are kept), `outbox` (one entry per record), `meta`
-  (`node`, `clock`, `cursor`, `mode`, `accountId`, `persistAsked`).
+  (`node`, `clock`, `cursor`, `mode`, `accountId`, `persistAsked`). *(Superseded by [0032](0032-entry-model.md):
+  `protocols` and `entries`, and `mode: "guest"`.)*
 - **A library program**, once saved, keeps the library copy's id and is the user's own: it's edited in place, no
   longer forked on its first edit.
 - **Joining an account** (sign-up or sign-in) pushes every local record with the cursor at 0, and the server's

@@ -1,8 +1,8 @@
 # 0020. Sync: our own per-record sync
 
 - Date: 2026-12-03
-- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): the wire format's record names and the log
-  entry's shape.
+- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
+  of the log entry, the program and the published copy.
 
 ## Context
 Multi-device sync with no silent data loss is a v1 requirement ([0002](0002-v1-scope.md)). Today's sync loses data by
@@ -103,6 +103,9 @@ about 8 s. Two devices, sharing one account:
 ## Addendum: the wire format (2026-12-04, approved on #93)
 Drafted in M4 step 7, for steps 9 and 10. Code: `shared/src/sync.ts`.
 
+*Superseded in part by [0032](0032-entry-model.md): the record names (types, ids, fields) and the record data. The
+HLC, the clamp, the change envelope, the cursor, paging, batching and `userId` stand.*
+
 - **HLC string:** `<wall>:<counter>:<node>`, fixed width, so string order is time order.
   - `wall` is Unix ms, 15 zero-padded digits.
   - `counter` has 5 digits.
@@ -120,6 +123,7 @@ Drafted in M4 step 7, for steps 9 and 10. Code: `shared/src/sync.ts`.
   - **Record data,** following [0021](0021-database-mongodb.md):
     - A program has a name, a description and up to 30 fields. Each field has an id, a name, a description, an
       icon key (not a URL), up to 6 levels (`intensity`, `rest`) and up to 4 params (`number` or `checkbox`).
+      *Superseded by [0032](0032-entry-model.md): new names, sources, hidden targets and required defaults.*
     - A log entry is `{ date, fieldId, intensity, rest, params, notes }`, with `params` keyed by param id.
       0021's "level" is `intensity` and `rest`.
       *Superseded by [0032](0032-entry-model.md): an entry holds lines and a planned or done level, and the record

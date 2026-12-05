@@ -33,7 +33,7 @@ alignment milestone's rename.
 | Timeline | The tracker's horizontal axis: one column per day. | none | `timeline` |
 | Entry | What one tracker cell holds: one target on one day. It has details, a level and notes, each optional. | `LogEntry`, `logEntry` | `Entry`, `entry` |
 | Details | An entry's lines. | `params` (one flat record since M4) | `details` |
-| Line | One line of an entry's details: a value for each of the target's metrics, and a Done box. A *log* when Done is ticked; a *plan* otherwise. | none since M4 | `Line` (`values`, `done`) |
+| Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | none since M4 | `Line` (`values`, `done`) |
 | Planned / done level | An entry's level is either planned (intended) or done (performed). | none | `level.done` |
 | Recovery tail | The shading after a level, across the days of recovery it requires. | `restLookback`, "Recovery" (UI) | `recoveryTail` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProgram` | `library`, `PublicProtocol` |

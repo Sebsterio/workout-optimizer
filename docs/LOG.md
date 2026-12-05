@@ -706,3 +706,8 @@ when the history of a past change matters.
   - at most 20 sources; an import past 20 drops the oldest after the first.
   - Claude's own choice, as the brief asked: the republish permission lives on each source, so imports and duplicates
     inherit it with the sources.
+- 2026-12-05: the reviewer (xhigh) on ADR 0032 found that Claude's cap of 8 values per line silently dropped values
+  that M-21 keeps, and that a protocol full of control characters (6 bytes each in JSON) passes the 256 kB body limit.
+  The user's decisions: at most 32 values per line, and Save refuses past it rather than drop any; labelling the
+  entries of archived targets in statistics waits for M6 (#168), so nothing stores their definitions until then.
+  The schemas now refuse control characters (derived).
