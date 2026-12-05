@@ -14,8 +14,8 @@
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell and fades with distance. A planned level's tail differs from a done level's tail in the same way their
   cells differ.
-- **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N;
-  *today*, the format is open). Logs and plans use different font styles, for example lighter or thinner for plans.
+- **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
+  Keep today's value format; redesigning it belongs to a later epic, not M4a. Logs and plans use different font styles, for example lighter or thinner for plans.
   At most 3 lines show; when there are more, "…" is appended. *(revisit after v1)* An entry with no lines shows no
   text. *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
@@ -111,6 +111,6 @@ Sets a level from the grid without opening the modal.
 - **Q-5** Lines and notes stay as they are.
 
 ## Open questions
-- T-8: the value format.
+- None for v1. *(later)* T-8's value format, in another epic.
 - Settled elsewhere: switching protocols keeps every entry, and protocols that share a target share its history
   ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.
