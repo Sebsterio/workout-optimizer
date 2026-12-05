@@ -22,6 +22,7 @@ instruction files also go stale and start to contradict themselves.
   demand, not read at start. A lesson that still applies is put where it acts, not left only in the log. Why: after
   M2, about 7.5k of the roughly 10k tokens read at each session start were history, some of it superseded, and the
   log grows with every milestone.
+- `docs/STATUS.md` stays at most 30 lines (added 2026-12-05). Evidence and narrative go to `docs/LOG.md`.
 
 ## Consequences
 - No project facts go into auto memory.
