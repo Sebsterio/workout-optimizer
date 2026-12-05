@@ -36,3 +36,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Superseded by 0030 |
 | [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |
 | [0030](0030-milestone-runs.md) | Autonomous milestone runs | Accepted |
+| [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted |

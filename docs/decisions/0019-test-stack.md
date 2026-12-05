@@ -40,7 +40,8 @@ fixes in M4 or the features in M6.
     a known bug, the fix flips its existing expected-fail test.
 
   The test-writer agent follows both modes.
-- Lighthouse CI arrives with the performance budgets in M6.
+- Lighthouse CI arrives with the performance budgets in M6. Note, 2026-12-05: [ADR 0031](0031-performance-no-ssr.md)
+  moves it to M6b, the performance pass.
 
 ## Consequences
 - M4 adds devDependencies: `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`,
