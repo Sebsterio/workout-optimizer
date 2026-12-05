@@ -16,8 +16,7 @@ After the user merges #156 and the agent-rules PR: M4a, starting with #158 (ADR 
 session. M4a fixes the M4 regression that flattened an entry's lines, and applies the renames. Then plan M4b.
 
 ## Open follow-ups
-- M4 leftovers: #125 (health-check ping timeout test); #128 (cap log-entry params) moves into M4a's #161, which also
-  confirms the decided 0–99 metric values (P-27): they cap kg at 99.
+- M4 leftovers: #125 (health-check ping timeout test); #128 (cap log-entry params) moves into M4a's #161.
 - Before the public deploy (M5): #134 (per-user rate limits and quotas). M6: #135 (a device clock > 60 s fast).
 - Tooling: #131, #133, #136, #137; guard-hook heuristic gaps #151. M4b: #114 (colour contrast).
 

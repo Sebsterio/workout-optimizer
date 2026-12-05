@@ -693,3 +693,5 @@ when the history of a past change matters.
     metric values as whole numbers 0 to 99, at most 3 lines per cell).
 - 2026-12-05: M4a (epic #165, issues #158–#164) was inserted before M4b. The library items (P-9, P-14, P-32) moved to
   M6.
+- 2026-12-05, the user's corrections after the session: metric values are whole numbers from 0 to 999, not 0 to 99
+  (P-27, M-4); the Undo toast also has a Dismiss button (M-17); Quick level is a Tracker mode (Q-1).

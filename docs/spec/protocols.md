@@ -90,7 +90,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-26** The icon comes from a fixed set. *(today)*
 - **P-27** Up to 4 metrics. Each has a label (1 to 30 characters, unique within the target), a type (number or
   checkbox) and a default value. A new number metric defaults to 1, a checkbox to unticked. *(today)* Number defaults,
-  like the values in lines (M-4), are whole numbers from 0 to 99. Done is built
+  like the values in lines (M-4), are whole numbers from 0 to 999. Done is built
   into every line (M-4), so it isn't a metric, and the label "done" is no longer reserved. *(derived)*
 - **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
   a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with

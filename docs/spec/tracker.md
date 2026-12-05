@@ -32,7 +32,7 @@ Header and notes:
 
 Details:
 - **M-4** A list of lines. Each line has one input per metric (a number box or a checkbox, as the protocol defines it)
-  and a Done box. A ticked line is a log; an unticked one is a plan. Number values are whole numbers from 0 to 99
+  and a Done box. A ticked line is a log; an unticked one is a plan. Number values are whole numbers from 0 to 999
   (P-27). An entry holds at most 20 lines. *(the cap is derived)* A target with no metrics has no Details section.
   *(derived)*
 - **M-5** An empty cell opens with no lines. Lines are optional: an entry can have a level and no lines.
@@ -75,8 +75,9 @@ Level:
 
 Buttons:
 - **M-17** **Delete** removes the whole entry at once, without confirmation. It is disabled for an empty cell. A
-  prominent toast then summarizes what was deleted (its lines, level and notes) and offers **Undo**, which restores the
-  entry. *(the toast's lifetime is derived: 10 seconds, or until dismissed)*
+  prominent toast then summarizes what was deleted (its lines, level and notes), with two buttons: **Undo**, which
+  restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is derived: 10 seconds, or until
+  dismissed)*
 - **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
 - **M-19** **Cancel** closes the modal and discards the edits.
 - **M-20** **Save** saves the edits and closes the modal.
@@ -97,10 +98,10 @@ Buttons:
 
 ## Quick level *(later)*
 Sets a level from the grid without opening the modal.
-- **Q-1** It is triggered by an interaction other than the click that opens the modal. The candidates are a long press,
-  a double click, or a Quick level mode that changes what a click does, like Duplicate's pick mode. *(open)*
-  Recommendation: the mode. A double click delays every single click, a long press fights scrolling on touch screens,
-  and a mode also works from the keyboard.
+- **Q-1** Quick level is a Tracker mode. While it is on, a click on a cell applies Q-2 to Q-4 instead of opening the
+  Entry modal. A toggle on the tracker turns it on and off, and Escape also turns it off. *(the toggle and Escape are
+  derived)* (A double click would delay every single click, and a long press fights scrolling on touch screens; a mode
+  also works from the keyboard.)
 - **Q-2** On a today or past cell with a planned level, it marks the level done.
 - **Q-3** On any other cell (no level, or a done level), it steps through the target's levels in order, then back to
   none. The new level is done on today or a past day, and planned on a future day. *(derived: the return to none, and
@@ -110,6 +111,6 @@ Sets a level from the grid without opening the modal.
 - **Q-5** Lines and notes stay as they are.
 
 ## Open questions
-- T-8: the value format. Q-1: the trigger (later).
+- T-8: the value format.
 - Settled elsewhere: switching protocols keeps every entry, and protocols that share a target share its history
   ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.
