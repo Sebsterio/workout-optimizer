@@ -11,14 +11,13 @@ including the evidence behind each line, is in [LOG.md](LOG.md).
   per-record sync; Express 5, a shared Zod contract, Better Auth, Mongoose 9 on MongoDB 8 ([ADRs](decisions/README.md)).
 
 ## Next step
-The post-M4 configuration restructure, before M4b (proposal on #104): ADR 0030 and the milestone-run kit, conditional
-guard hooks, the CLAUDE.md rewrite, the context budget, `.env.example`, and CI for `run/**` branches. Then replace the
-dev database (the old collections are not migrated).
+Plan M4b (epic #85) with the user: detail its ROADMAP section and decide whether it runs unattended on `run/m4b`
+([checklist](milestone-runs.md), ADR 0030). Also replace the dev database (the old collections are not migrated).
 
 ## Open follow-ups
-- M4 leftovers: #104 (configuration), #125 (health-check ping timeout test), #128 (cap log-entry params).
+- M4 leftovers: #125 (health-check ping timeout test), #128 (cap log-entry params).
 - Before the public deploy (M5): #134 (per-user rate limits and quotas). M6: #135 (a device clock > 60 s fast).
-- Tooling: #131, #133, #136, #137. M4b: #114 (colour contrast).
+- Tooling: #131, #133, #136, #137; guard-hook heuristic gaps #151. M4b: #114 (colour contrast).
 
 ## Open decisions (the user's)
 - Deleting the leftover spike folder `C:/wo-spike-toolchain`.

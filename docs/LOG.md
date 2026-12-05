@@ -662,3 +662,10 @@ when the history of a past change matters.
   in 40 files, `client-build` succeeded, `test:e2e` passed 22 tests and `npm audit --omit=dev` found 0
   vulnerabilities; `client/src` had no `.js`/`.jsx` files and no expected-fail tests remained. The open decisions on
   `migrator.md` and the "ask before" scope were settled by the proposal above.
+- 2026-12-05, the restructure (#143–#150, all merged; the user applied the `run/**` ruleset and deleted the `m4` one):
+  - **The guard hooks' reviews found real bypasses.** Two reviewer rounds (Opus, xhigh) on #145 found `.env` reads
+    through the new grep-pattern exemption, and an older one: `withoutHeredocs` dropped the rest of the `<<TAG` line, so
+    `cat <<'EOF' ; git push --force origin main` passed all three guards. Fixed with regression tests; the remaining
+    shell-heuristic limits are #151. Lesson kept in the reviewer agent: re-review after fixing a high finding.
+  - **CLAUDE.md didn't shrink:** 8,006 bytes against 7,549. The plan projected about 5,000, but the new stack and the
+    decided rule lines add text; the per-session saving comes from turning off artifacts, connectors and synced skills.
