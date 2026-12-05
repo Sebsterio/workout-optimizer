@@ -1,7 +1,7 @@
 # 0028. M4 runs unattended on an integration branch
 
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Superseded by [0030](0030-milestone-runs.md)
 - Amends: [0011](0011-agent-autonomy.md) for the duration of M4
 
 ## Context
