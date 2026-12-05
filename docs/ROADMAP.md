@@ -57,6 +57,11 @@ survives a reload, and the axe contrast checks pass.
 - PR previews as tagged revisions, each with a throwaway database ([ADR 0010](decisions/0010-cicd-previews-no-staging.md)).
 - GitHub Actions authenticating to Google Cloud via OIDC, with no stored keys.
 - A $1 budget alert, Secret Manager, a health check, free-tier error tracking, and a backup plan.
+- Cache headers ([ADR 0031](decisions/0031-performance-no-ssr.md)): `/assets/*` gets `public, max-age=31536000,
+  immutable`; `index.html`, `manifest.json` and later `sw.js` get `no-cache`. An API test checks them.
+- A warn-only bundle-size report on each PR: a small Node script (`zlib`, no new package) that reports the gzipped size
+  of the initial JS.
+- Measure the cold start (time to first byte from a scaled-to-zero instance) and keep server startup lean.
 - Done early (before M4): the `e2e` job runs in Playwright's container image, so apt no longer stalls it, and docs-only
   PRs skip the heavy jobs (`chore/ci-e2e-container`).
 
@@ -67,19 +72,34 @@ is $0.
 
 ## M6: v1 features (outline)
 - Multi-device sync correctness, with conflict tests.
-- Basic statistics.
+- Basic statistics. A chart library, if any, loads lazily with its route; aggregates are precomputed in Dexie.
 - A hardened public library. Decide what saving your own public program should do: today it adds a second private
-  row with the same name (found in M2).
-- An offline, installable PWA.
+  row with the same name (found in M2). The list query gets a MongoDB index, `.lean()` reads and pagination.
+- An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
+  that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route
+  ([ADR 0031](decisions/0031-performance-no-ssr.md)).
 - Password reset by email, with a free email provider that the user sets up
   ([ADR 0024](decisions/0024-auth-better-auth.md)). Account deletion moved to M4.
 - A privacy policy.
-- Accessibility and performance budgets, enforced with Lighthouse CI.
 - Monetization seams ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)).
 
-**Done when:** each feature's acceptance tests pass in CI and the Lighthouse thresholds are met.
+**Done when:** each feature's acceptance tests pass in CI.
 
 **Mode:** one issue per feature, in parallel worktrees or cloud sessions, with the reviewer agent on each PR.
+
+## M6b: Performance pass (outline)
+Epic: #153. After the features and the final UI exist, so the measurements are real
+([ADR 0031](decisions/0031-performance-no-ssr.md)). The numbers feed the M7 case study.
+- Accessibility and performance budgets, enforced with Lighthouse CI (moved from M6) against the PR preview URL, mobile
+  preset, as a `ci-pass` need. `@lhci/cli` is a new package and needs approval.
+- The bundle-size report from M5 becomes a failing budget, set from the measured baseline.
+- Vendor chunks (React and the router, Better Auth, Dexie, TanStack Query), so app releases don't invalidate them.
+- Brotli, if the installed `compression` supports it (1.8+).
+- `ETag` and a short `max-age` on the public library GETs.
+- Fix what Lighthouse and the profiler flag (fonts, images, render cost).
+
+**Done when:** the Lighthouse thresholds pass in CI on the preview URL, and the bundle budget fails the build when
+exceeded.
 
 ## M7: v1 release (outline)
 - Decide on a domain (needs budget approval).
@@ -92,5 +112,8 @@ is $0.
 ## Later
 - **M8: Theme editor and user themes.** Salvage from `archive/theme-js-2024` (see PRODUCT.md, Theming).
 - **M9: Monetization.** Ads or paid sync, decided from usage data.
+- **Performance, measure first:** React Compiler or list virtualisation only if profiling shows a need; real-user Web
+  Vitals through the M5 error tracker if its free tier covers it; build-time prerendering of public pages only if M7
+  adds a landing page (no SSR, [ADR 0031](decisions/0031-performance-no-ssr.md)).
 - **Ongoing:** a weekly scheduled cloud task that produces a dependency and security digest, and Dependabot
   version updates after M4.
