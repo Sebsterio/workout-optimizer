@@ -1,7 +1,7 @@
 // Tests for the guard hooks: `node --test ".claude/hooks/*.test.mjs"` (also run by the CI `hooks` job).
 // Each case pipes a PreToolUse payload into the hook and checks the exit code: 0 allows, 2 blocks.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -293,8 +293,9 @@ test("run.mjs: start, status and end round-trip in a scratch home", () => {
 	assert.equal(started.status, 0, started.stderr);
 	assert.deepEqual(
 		{ ...JSON.parse(readFileSync(marker, "utf8")), started: "x" },
-		{ milestone: "M4b", branch: "run/m4b", epic: 85, tracking: 150, started: "x", restore: { autoContinueAtUsageLimit: null } },
+		{ milestone: "M4b", branch: "run/m4b", epic: 85, tracking: 150, started: "x" },
 	);
+	assert.ok(existsSync(join(home, ".claude", "workout-optimizer-run.json")), "restore data outside the repo");
 	const during = JSON.parse(readFileSync(settingsPath, "utf8"));
 	const commands = during.hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
 	assert.equal(commands.length, 3);
@@ -311,5 +312,59 @@ test("run.mjs: start, status and end round-trip in a scratch home", () => {
 	assert.ok(!existsSync(marker));
 	assert.ok(!existsSync(join(home, ".claude", "hooks", "workout-optimizer")));
 	assert.deepEqual(JSON.parse(readFileSync(settingsPath, "utf8")), { theme: "dark" });
+	assert.ok(!existsSync(join(home, ".claude", "workout-optimizer-run.json")));
 	assert.match(cli("status").stdout, /No milestone run is active/);
+
+	// Review of #145: a lost marker loses nothing, and the user's own settings come back as they were.
+	writeFileSync(settingsPath, JSON.stringify({ autoContinueAtUsageLimit: false, autoMode: { environment: ["my note"] } }));
+	assert.equal(cli("start", "--milestone", "M4b", "--epic", "85", "--tracking", "150").status, 0);
+	rmSync(marker);
+	assert.equal(cli("start", "--milestone", "M4b", "--epic", "85", "--tracking", "150").status, 1, "an unended run blocks start");
+	assert.equal(cli("end").status, 0);
+	assert.deepEqual(JSON.parse(readFileSync(settingsPath, "utf8")), { autoContinueAtUsageLimit: false, autoMode: { environment: ["my note"] } });
+});
+
+// Bypasses found by the review of #145.
+test("review of #145: .env stays blocked through search commands, escapes and substitutions", () => {
+	for (const cmd of [
+		'grep "$(cat .env >&2)" server',
+		'grep "$(echo x > .env)" server',
+		'grep "`cat .env`" server',
+		"grep -ie. .env",
+		"rg -ie. .env",
+		"git grep --no-index -ie. .env",
+		"grep --regex=. .env",
+		"grep -f p.txt .env",
+		"grep --file=p.txt .env",
+		"Select-String -Li .env .",
+		"cat -b .env",
+		"cat -t .env",
+	]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd)).code, 2, cmd);
+	}
+	for (const p of [".env::$DATA", "server/.env.", "C:/x/.env:stream"]) {
+		assert.equal(run("guard-edit.mjs", edit(p, "Write")).code, 2, p);
+	}
+	assert.equal(run("guard-edit.mjs", edit("C:/x/.env.example", "Write")).code, 0, "C: is a drive, .env.example is fine");
+});
+
+test("review of #145: run-only guards hold during a run", () => {
+	for (const cmd of [
+		"echo \\'; rm .claude/settings.json; echo \\'",
+		'ls \\"; rm .claude/settings.json; ls \\"',
+		'echo "$(x; rm .claude/settings.json)"',
+		"rm .git/milestone-run*",
+		"Remove-Item .git\\milestone-run*",
+		"node .cl*/hooks/run.mjs end",
+	]) {
+		assert.equal(run("guard-edit.mjs", bash(cmd), active).code, 2, cmd);
+	}
+	// The user-level copy (--repo) treats a missing marker as an active run, and ignores GUARD_RUN_MARKER.
+	const userCopy = (payload) => run("guard-edit.mjs", payload, {}, ["--repo", repo]).code;
+	assert.equal(userCopy(edit(join(homedir(), ".claude", "hooks", "workout-optimizer", "guard-merge.mjs"))), 2);
+	assert.equal(userCopy(edit(".claude/settings.json")), 2);
+	// A marker naming a non-run branch doesn't allow a self-merge there.
+	const odd = join(tmp, "odd-marker.json");
+	writeFileSync(odd, JSON.stringify({ branch: "feat/x" }));
+	assert.equal(run("guard-merge.mjs", merge(), { ...fixture("odd", { base: "feat/x" }), GUARD_RUN_MARKER: odd }).code, 2);
 });

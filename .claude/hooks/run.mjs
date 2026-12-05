@@ -7,7 +7,8 @@
 // `start` writes the run marker (<git-common-dir>/milestone-run.json, lib.mjs), copies the guard hooks to
 // ~/.claude/hooks/workout-optimizer/ and registers them in ~/.claude/settings.json with `--repo <this repo>`, so an edit
 // inside the repo can't switch them off and other projects are unaffected. It also sets `autoContinueAtUsageLimit` and
-// adds two `autoMode.environment` notes for this repo, after saving the settings to settings.json.bak-run.
+// adds two `autoMode.environment` notes for this repo, after saving the settings to settings.json.bak-run and what `end`
+// restores to ~/.claude/workout-optimizer-run.json. It refuses while a run, or an unended one, is on record.
 // `end` removes the marker, the copies, the registration and the notes, and restores `autoContinueAtUsageLimit`.
 // GUARD_RUN_MARKER overrides the marker path (tests); HOME or USERPROFILE decide the user folder.
 import { execFileSync } from "node:child_process";
@@ -25,6 +26,8 @@ const marker = markerPath(here);
 const home = homedir().replace(/\\/g, "/");
 const target = `${home}/.claude/hooks/workout-optimizer`;
 const settingsPath = `${home}/.claude/settings.json`;
+// What `end` restores, kept outside the repo so a lost marker can't lose it. Its presence also means a run wasn't ended.
+const restorePath = `${home}/.claude/workout-optimizer-run.json`;
 const FILES = ["lib.mjs", "guard-push.mjs", "guard-merge.mjs", "guard-edit.mjs"];
 const MARK = "/.claude/hooks/workout-optimizer/";
 // Auto mode reads `autoMode` only from user settings, as prose rules for its classifier. The M4 prefix is the notes
@@ -68,6 +71,7 @@ function arg(name) {
 function start() {
 	const current = activeRun(here);
 	if (current) fail(`a run is already active (${JSON.stringify(current)}, marker ${marker}); run \`end\` first.`);
+	if (existsSync(restorePath)) fail(`the last run wasn't ended (${restorePath} exists); run \`end\` first.`);
 	const milestone = arg("milestone");
 	const epic = Number(arg("epic"));
 	const tracking = Number(arg("tracking"));
@@ -83,6 +87,10 @@ function start() {
 	const restore = { autoContinueAtUsageLimit: "autoContinueAtUsageLimit" in settings ? settings.autoContinueAtUsageLimit : null };
 
 	unregister(settings);
+	const env = settings.autoMode?.environment || [];
+	restore.addedDefaults = !env.includes("$defaults");
+	if (restore.addedDefaults) env.unshift("$defaults");
+	writeFileSync(restorePath, JSON.stringify(restore, null, 2) + "\n");
 	mkdirSync(target, { recursive: true });
 	for (const f of FILES) copyFileSync(join(here, f), `${target}/${f}`);
 	const cmd = (f) => ({ type: "command", command: `node "${target}/${f}" --repo "${repo}"` });
@@ -93,12 +101,10 @@ function start() {
 		{ matcher: "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit", hooks: [cmd("guard-edit.mjs")] },
 	];
 	settings.autoContinueAtUsageLimit = true;
-	const env = settings.autoMode?.environment || ["$defaults"];
-	if (!env.includes("$defaults")) env.unshift("$defaults");
 	settings.autoMode = { ...(settings.autoMode || {}), environment: [...env, ...ENVIRONMENT] };
 	writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
 
-	const run = { milestone, branch, epic, tracking, started: new Date().toISOString(), restore };
+	const run = { milestone, branch, epic, tracking, started: new Date().toISOString() };
 	writeFileSync(marker, JSON.stringify(run, null, 2) + "\n");
 	console.log(`Started ${milestone} on ${branch} (epic #${epic}, tracking #${tracking}).`);
 	console.log(`Marker: ${marker}\nUser-level guards: ${target}, registered in ${settingsPath} (backup: ${settingsPath}.bak-run).`);
@@ -106,13 +112,20 @@ function start() {
 
 function end() {
 	const run = activeRun(here);
+	const restore = existsSync(restorePath) ? JSON.parse(readFileSync(restorePath, "utf8")) : {};
 	const settings = unregister(loadSettings());
-	const prev = run?.restore?.autoContinueAtUsageLimit;
+	const prev = restore.autoContinueAtUsageLimit;
 	if (prev === null) delete settings.autoContinueAtUsageLimit;
 	else if (prev !== undefined) settings.autoContinueAtUsageLimit = prev;
+	if (restore.addedDefaults && settings.autoMode?.environment) {
+		settings.autoMode.environment = settings.autoMode.environment.filter((e) => e !== "$defaults");
+		if (!settings.autoMode.environment.length) delete settings.autoMode.environment;
+		if (!Object.keys(settings.autoMode).length) delete settings.autoMode;
+	}
 	if (existsSync(settingsPath)) writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
 	rmSync(target, { recursive: true, force: true });
 	rmSync(marker, { force: true });
+	rmSync(restorePath, { force: true });
 	console.log(`${run ? `Ended ${run.milestone || "the run"}` : "No run was active"}: marker, user-level guards and notes removed (${settingsPath}).`);
 }
 

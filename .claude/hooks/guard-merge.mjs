@@ -120,7 +120,8 @@ function checkMerge(args, cwd) {
 		return "";
 	}
 	const run = activeRun(cwd);
-	if (!run?.branch || pr.baseRefName !== run.branch) {
+	// Only a run/** branch: outside a run nothing guards the marker, so it can't widen the rule to any branch.
+	if (!run?.branch || !String(run.branch).startsWith("run/") || pr.baseRefName !== run.branch) {
 		const active = run?.branch ? `the active run's branch is ${run.branch}` : "no milestone run is active";
 		return `PR #${pr.number} goes into ${pr.baseRefName}, and ${active}; the user merges it (ADR 0030)`;
 	}

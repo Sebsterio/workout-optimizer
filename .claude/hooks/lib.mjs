@@ -19,9 +19,11 @@ const SHELLS = new Set(["bash", "sh", "zsh", "cmd", "powershell", "pwsh", "start
 const SHELL_FLAGS = new Set(["-c", "/c", "/k", "/s", "-command", "-argumentlist", "-noprofile", "-noninteractive", "-filepath", "-wait", "-nonewwindow", "-lc", "--"]);
 
 // Split a command line on `;`, `|`, `||`, `&&` and newlines, but not inside quotes: `grep -E "a|b" f` is one command.
-// Used where a false split would block a harmless command (guard-edit); segments() keeps the plain split, which errs
-// towards checking more.
-export function splitOutsideQuotes(s) {
+// Outside quotes, `\` (bash) and a backtick before a quote (PowerShell) escape the next character, so `echo \'; rm x`
+// is two commands. The insides of `$(…)` and `…` (backticks) are commands too, wherever they appear except in single
+// quotes, and are returned as extra parts. Used where a false split would block a harmless command (guard-edit);
+// segments() keeps the plain split, which errs towards checking more.
+export function splitOutsideQuotes(s, depth = 0) {
 	const out = [];
 	let cur = "";
 	let quote = "";
@@ -31,6 +33,8 @@ export function splitOutsideQuotes(s) {
 			cur += c;
 			if (quote === '"' && c === "\\" && i + 1 < s.length) cur += s[++i];
 			else if (c === quote) quote = "";
+		} else if ((c === "\\" || (c === "`" && /["']/.test(s[i + 1] || ""))) && i + 1 < s.length) {
+			cur += c + s[++i];
 		} else if (c === '"' || c === "'") {
 			quote = c;
 			cur += c;
@@ -41,7 +45,35 @@ export function splitOutsideQuotes(s) {
 		} else cur += c;
 	}
 	out.push(cur);
-	return out.filter((part) => part.trim());
+	const parts = out.filter((part) => part.trim());
+	if (depth < 3) for (const inner of substitutions(s)) parts.push(...splitOutsideQuotes(inner, depth + 1));
+	return parts;
+}
+
+// The commands inside `$(…)` and backticks, outside single quotes.
+function substitutions(s) {
+	const found = [];
+	let single = false;
+	for (let i = 0; i < s.length; i++) {
+		const c = s[i];
+		if (c === "'" && s[i - 1] !== "\\") single = !single;
+		if (single) continue;
+		if (c === "$" && s[i + 1] === "(") {
+			let level = 0;
+			let j = i + 1;
+			for (; j < s.length; j++) {
+				if (s[j] === "(") level++;
+				else if (s[j] === ")" && --level === 0) break;
+			}
+			found.push(s.slice(i + 2, j));
+			i = j;
+		} else if (c === "`" && !/["']/.test(s[i + 1] || "")) {
+			const j = s.indexOf("`", i + 1);
+			found.push(s.slice(i + 1, j < 0 ? s.length : j));
+			i = j < 0 ? s.length : j;
+		}
+	}
+	return found;
 }
 
 // Split a shell command on separators, then tokenize each part with simple quote handling. A segment that runs another
@@ -116,13 +148,18 @@ export function block(hook, reason) {
 
 // The run marker (ADR 0030): `<git-common-dir>/milestone-run.json`, shared by the main checkout and every worktree. Its
 // presence means a milestone run is active; it holds { milestone, branch, epic, tracking }. The user-level copies find
-// it from `--repo`; tests point GUARD_RUN_MARKER at a file of their own.
+// it from `--repo`, the project copies from git, and tests from GUARD_RUN_MARKER (ignored with `--repo`).
 export const MARKER_NAME = "milestone-run.json";
 
-export function markerPath(cwd = process.cwd()) {
-	if (process.env.GUARD_RUN_MARKER) return resolve(process.env.GUARD_RUN_MARKER);
+const repoArg = () => {
 	const i = process.argv.indexOf("--repo");
-	if (i >= 0 && process.argv[i + 1]) return join(resolve(process.argv[i + 1]), ".git", MARKER_NAME);
+	return i >= 0 ? process.argv[i + 1] || "" : null;
+};
+
+export function markerPath(cwd = process.cwd()) {
+	const repo = repoArg();
+	if (repo) return join(resolve(repo), ".git", MARKER_NAME);
+	if (process.env.GUARD_RUN_MARKER) return resolve(process.env.GUARD_RUN_MARKER);
 	try {
 		const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
 			cwd,
@@ -136,10 +173,11 @@ export function markerPath(cwd = process.cwd()) {
 }
 
 // The active run, or null. A marker that doesn't parse still counts as active (the run-only guards stay on), with no
-// branch, so no self-merge is allowed.
+// branch, so no self-merge is allowed. The user-level copies (`--repo`) are installed only for a run, so for them a
+// missing marker counts as active too: deleting the marker must not switch them off. `run.mjs end` removes them.
 export function activeRun(cwd) {
 	const path = markerPath(cwd);
-	if (!path || !existsSync(path)) return null;
+	if (!path || !existsSync(path)) return repoArg() !== null ? {} : null;
 	try {
 		const run = JSON.parse(readFileSync(path, "utf8"));
 		return run && typeof run === "object" ? run : {};
@@ -152,13 +190,17 @@ export function activeRun(cwd) {
 // them during a milestone run (ADR 0030). A predicate on a repo-relative or absolute path.
 const GUARDRAIL_FILES = new Set(["claude.md", "claude.local.md", ".mcp.json", ".claude.json", ".gitleaksignore", ".gitleaks.toml", MARKER_NAME]);
 export function isGuardrailPath(p) {
-	const parts = String(p).replace(/\\/g, "/").toLowerCase().split("/");
+	const parts = String(p).replace(/\\/g, "/").toLowerCase().split("/").map(windowsName);
 	return parts.includes(".claude") || parts.includes(".github") || GUARDRAIL_FILES.has(parts.at(-1)) || isEnvFile(p);
 }
 
+// The name Windows opens for a path segment: without an alternate data stream (`.env::$DATA`, `.env:x`) and without
+// trailing dots and spaces (`.env.` is `.env`). A drive (`C:`) is left alone.
+const windowsName = (segment) => (/^[a-z]:$/i.test(segment) ? segment : segment.replace(/:.*$/, "").replace(/[. ]+$/, "") || segment);
+
 // `.env`, `.env.local` and the like, but not `.env.example`.
 export function isEnvFile(p) {
-	const base = String(p).replace(/\\/g, "/").split("/").pop();
+	const base = windowsName(String(p).replace(/\\/g, "/").split("/").pop());
 	return /^\.env(\..+)?$/i.test(base) && !/^\.env\.example$/i.test(base);
 }
 

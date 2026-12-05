@@ -28,60 +28,74 @@ const READ_ONLY = new Set(
 );
 const GIT_WRITES = new Set(["checkout", "restore", "rm", "mv", "clean", "apply", "am", "stash", "reset", "cherry-pick"]);
 const ENV_RE = /(?<![\w$.])\.env(?:\.[\w.-]+)?(?![\w-])/gi;
-const GUARD_RE = /(^|[\s"'=:(\\/])(\.claude|\.github)([\\/\s"')]|$)|claude(\.local)?\.md|\.mcp\.json|\.claude\.json|\.gitleaks(ignore|\.toml)|milestone-run\.json/i;
+const GUARD_RE = /(^|[\s"'=:(\\/])(\.claude|\.github)([\\/\s"')]|$)|claude(\.local)?\.md|\.mcp\.json|\.claude\.json|\.gitleaks(ignore|\.toml)|milestone-run|\brun\.mjs\b/i;
 
-// Searches whose first positional argument (or -e/--regexp/-Pattern value) is a pattern, not a file name.
+// Searches whose first positional argument (or -e/--regexp/-Pattern value) is a pattern, not a file name. The pattern
+// is dropped only when the whole command is understood: every flag before it is on these no-value lists, and the
+// pattern holds no `$`, backtick, parenthesis, redirect or separator. Anything else (an unknown or abbreviated flag,
+// -f, a cluster such as -ie) leaves the command whole, so a .env in it blocks.
 const SEARCHES = new Set(["grep", "egrep", "fgrep", "rg", "select-string", "sls"]);
-const PATTERN_FLAGS = new Set(["-e", "--regexp", "-pattern"]);
-// Flags that take a value which is not the pattern: the value stays and is checked (a glob or a pattern file can name
-// a .env file).
-const VALUE_FLAGS = new Set(
-	["-A", "-B", "-C", "-m", "-t", "-T", "-j", "-g", "-f", "-M", "--max-count", "--context", "--after-context", "--before-context", "--type", "--type-not", "--threads", "--glob", "--iglob", "--file", "--include", "--exclude", "--exclude-dir", "--max-columns", "-path", "-literalpath", "-include", "-exclude", "-encoding"],
+const GREP_SHORT = /^-[rRnilLcvwxEFPosqHhIazSuN]+$/;
+const GREP_LONG = new Set(
+	"--recursive --line-number --ignore-case --files-with-matches --files-without-match --count --invert-match --word-regexp --line-regexp --extended-regexp --fixed-strings --perl-regexp --only-matching --no-messages --quiet --with-filename --no-filename --text --null --hidden --no-ignore --smart-case --case-sensitive --no-line-number --color --colour --heading --no-heading --column --vimgrep --multiline".split(" "),
 );
-// Long flags (--x, PowerShell's -Pattern) compare without case or `=value`; short flags keep their case (-c vs -C).
-const flagKey = (t) => (t.startsWith("--") || /^-[A-Za-z]{2,}$/.test(t.split("=")[0]) ? t.toLowerCase().split("=")[0] : t);
-
-// Message text is not a file operation: drop the values of message flags and heredoc bodies before checking, so a
-// commit message or issue comment that mentions `.env` or CLAUDE.md doesn't block. A redirect stays visible.
-function withoutText(command) {
-	return withoutHeredocs(command)
-		.replace(/(^|\s)(-m|--message|-t|--title|-b|--body|--subject)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g, "$1$2$3text");
-}
+const NUM_FLAGS = new Set(["-A", "-B", "-C", "-m", "--max-count", "--context", "--after-context", "--before-context", "--max-depth"]);
+const PS_SWITCHES = new Set(["-simplematch", "-casesensitive", "-allmatches", "-notmatch", "-quiet", "-list", "-raw"]);
+const PS_PATHS = new Set(["-path", "-literalpath"]);
+const safePattern = (t) => t !== undefined && !/[$`()<>;|&]/.test(t);
 
 // A command's tokens without a search's pattern: `grep -rn "\.env" src` → `grep -rn src`. Other commands unchanged.
 function withoutSearchPattern(tokens) {
-	let at = SEARCHES.has(exeName(tokens[0] || "")) ? 1 : -1;
-	if (exeName(tokens[0] || "") === "git" && tokens.slice(1).find((t) => !t.startsWith("-")) === "grep") at = tokens.indexOf("grep") + 1;
+	const exe = exeName(tokens[0] || "");
+	let at = SEARCHES.has(exe) ? 1 : -1;
+	if (exe === "git") {
+		const sub = tokens.findIndex((t, k) => k > 0 && !t.startsWith("-"));
+		if (tokens[sub] === "grep") at = sub + 1;
+	}
 	if (at < 0) return tokens;
-	const out = tokens.slice(0, at);
+	const ps = exe === "select-string" || exe === "sls";
 	const rest = tokens.slice(at);
-	// With -e/--regexp/-Pattern the pattern is that flag's value, and every positional argument is a file.
-	let patternSeen = rest.some((t) => PATTERN_FLAGS.has(flagKey(t)) || /^-e./.test(t));
+	const drop = (i, n) => (rest.slice(i, i + n).every((t, k) => k < n - 1 || safePattern(t)) ? [...tokens.slice(0, at), ...rest.slice(0, i), ...rest.slice(i + n)] : tokens);
 	for (let i = 0; i < rest.length; i++) {
 		const t = rest[i];
-		const key = flagKey(t);
-		if (PATTERN_FLAGS.has(key)) {
-			if (!t.includes("=")) i++;
-			continue;
+		const key = t.split("=")[0];
+		const lower = key.toLowerCase();
+		// The explicit pattern flag, spelled out in full: drop the flag and its value.
+		if (ps ? lower === "-pattern" && t === key : t === "-e" || t === "--regexp") return drop(i, 2);
+		if (!ps && key === "--regexp") return safePattern(t.slice(9)) ? drop(i, 1) : tokens;
+		if (!t.startsWith("-")) return drop(i, 1); // the first positional is the pattern
+		if (ps) {
+			if (PS_SWITCHES.has(lower)) continue;
+			if (PS_PATHS.has(lower) && t === key) {
+				i++; // the path stays in the command and is checked
+				continue;
+			}
+			return tokens;
 		}
-		if (/^-e./.test(t)) continue; // -ePATTERN
-		if (VALUE_FLAGS.has(key) && !t.includes("=")) {
-			out.push(t, rest[++i] ?? "");
-			continue;
+		if (GREP_SHORT.test(t) || GREP_LONG.has(lower) || /^-[ABCm]\d+$/.test(t)) continue;
+		if (NUM_FLAGS.has(key)) {
+			if (t !== key ? /^\d+$/.test(t.slice(key.length + 1)) : /^\d+$/.test(rest[i + 1] || "")) {
+				if (t === key) i++;
+				continue;
+			}
 		}
-		if (!t.startsWith("-") && !patternSeen) {
-			patternSeen = true;
-			continue;
-		}
-		out.push(t);
+		return tokens;
 	}
-	return out;
+	return tokens;
+}
+
+// Message text is not a file operation: in git and gh commands, drop the values of message flags, so a commit message
+// or issue comment that mentions `.env` or CLAUDE.md doesn't block. Other commands keep their flags (`cat -b .env`).
+function withoutMessages(part) {
+	const exe = exeName(tokenize(part.trim())[0] || "");
+	if (exe !== "git" && exe !== "gh") return part;
+	return part.replace(/(^|\s)(-m|--message|-t|--title|-b|--body|--subject)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g, "$1$2$3text");
 }
 
 // Returns null, or { reason, run } where run is set when the block comes from the run-only check.
 export function checkShell(full, getRun) {
-	const command = withoutText(full);
-	const parts = splitOutsideQuotes(command);
+	const parts = splitOutsideQuotes(withoutHeredocs(full)).map(withoutMessages);
+	const command = parts.join("\n");
 	for (const raw of parts) {
 		const text = withoutSearchPattern(tokenize(raw.trim())).join(" ");
 		for (const m of text.matchAll(ENV_RE)) {
