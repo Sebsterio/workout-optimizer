@@ -669,3 +669,27 @@ when the history of a past change matters.
     shell-heuristic limits are #151. Lesson kept in the reviewer agent: re-review after fixing a high finding.
   - **CLAUDE.md didn't shrink:** 8,006 bytes against 7,549. The plan projected about 5,000, but the new stack and the
     decided rule lines add text; the per-session saving comes from turning off artifacts, connectors and synced skills.
+
+## Spec alignment session (2026-12-05)
+- 2026-12-05, **the rows regression and how it was found.** The user wrote a functional spec (`docs/spec/`, PR #156)
+  because agents had derived the product from the code. In the Tracker interview, the user described an exercise
+  (now "entry") as a list of rows (now "lines"), each with New log / New plan and a remove button. M4 had replaced it
+  with one flat `params` record, and Done had become a program param.
+  - Three surveys (2 explorers on Sonnet, 1 scout on Haiku) and `git show 98af34e:<file>` traced it. The rows were
+    lost in the docs before any code: ADR 0021:44 wrote a log entry as `{ date, fieldId, level, params }`, ADR 0020's
+    wire format (approved on #93) made `params` one record, and ADR 0022:65 recorded "one value per param, instead of
+    rows of 'sets'" as a consequence. Nobody asked whether rows were intended.
+  - In 98af34e, `done` was a reserved param that each row's Add buttons set, and completion was counted over the rows.
+    M4 kept `done` as a visible checkbox and computed done/partial/planned across all checkbox params instead.
+  - The tests passed because test-writer's characterization mode tests "what the code does today", and test-first
+    works "from the issue or the ADR": neither had a source of intent. Fix: the spec is authoritative for agents
+    (separate PR), and every test cites a spec ID.
+- 2026-12-05, user decisions in the session (all recorded in `docs/spec/`):
+  - the Protocols spec (P-1 to P-33), including Add target, hiding, archiving or deleting a target, sources, and the
+    republish permission;
+  - the renames (protocol, target, entry, line, metric, recovery, guest mode, library), applied everywhere in one PR,
+    the wire format included; "Target" was chosen because "focus" collides with keyboard focus in code;
+  - the test-relevant gaps (M-21 level snapshot, M-22 empty entries, an Undo toast instead of a delete confirmation,
+    metric values as whole numbers 0 to 99, at most 3 lines per cell).
+- 2026-12-05: M4a (epic #165, issues #158–#164) was inserted before M4b. The library items (P-9, P-14, P-32) moved to
+  M6.
