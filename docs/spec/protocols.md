@@ -89,10 +89,11 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-25** The name is 1 to 50 characters and unique within the protocol. The description is optional, up to 1000.
   *(today)*
 - **P-26** The icon comes from a fixed set. *(today)*
-- **P-27** Up to 4 metrics. Each has a label (1 to 30 characters, unique within the target), a type (number or
-  checkbox) and a default value. A new number metric defaults to 1, a checkbox to unticked. *(today)* Number defaults,
-  like the values in lines (M-4), are whole numbers from 0 to 999. Done is built
-  into every line (M-4), so it isn't a metric, and the label "done" is no longer reserved. *(derived)*
+- **P-27** Up to 3 metrics (4 today), so a line holds at most 3 values besides its Done box (M-4). Each has a label (1
+  to 30 characters, unique within the target), a type (number or checkbox) and a default value. A new number metric
+  defaults to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole numbers
+  from 0 to 999. Done is built into every line (M-4), so it isn't a metric, and the label "done" is no longer
+  reserved. *(derived)*
 - **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
   a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with
   intensity 1 and recovery 1. The order here is the order in the Entry modal (M-10). *(today; the order is derived)*

@@ -712,3 +712,7 @@ when the history of a past change matters.
   entries of archived targets in statistics waits for M6 (#168), so nothing stores their definitions until then.
   The schemas now refuse control characters and lone surrogates, account names included (derived; the second review
   pass found the surrogates and the names).
+- 2026-12-05, the user's corrections after the PR opened (#169): a line holds at most 3 values besides Done, so a
+  target has at most 3 metrics (P-27, from 4), and saving an entry drops the values of removed metrics (M-21); this
+  replaces the cap of 32. The dev database isn't dropped at the run's stops: the user connects a fresh one, with a new
+  account, after the run.

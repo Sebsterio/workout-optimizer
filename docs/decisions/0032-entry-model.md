@@ -50,7 +50,7 @@ EntryData = {
   notes?: string;            // 1 to 1000 characters (M-3), not only whitespace (M-22)
 };
 Line = {
-  values: Record<MetricId, number | boolean>; // at most 32 keys; numbers are whole, 0 to 999 (M-4, P-27)
+  values: Record<MetricId, number | boolean>; // at most 3 keys; numbers are whole, 0 to 999 (M-4, P-27)
   done: boolean;             // true: a log; false: a plan (M-4)
 };
 EntryLevel = {
@@ -71,10 +71,10 @@ EntryLevel = {
   value only for an input the user changed, and the cell shows `?` in its place, as in `3-?-20` (T-8; user,
   2026-12-05). An input counts as changed when its final state differs from how it opened, so ticking and unticking a
   checkbox stores nothing *(derived)*.
-- **A line keeps the values of metrics removed later,** stored but not shown (M-21). The cap of 32 values leaves room
-  for them: reaching it takes about 28 metrics replaced on one target. When a save would pass it, Save explains and
-  stores nothing, so no value is lost silently (user, 2026-12-05). This closes #128, which proposed a cap of 4 before
-  M-21 kept removed values.
+- **A line keeps the values of metrics removed later** (M-21), stored but not shown, until its entry is saved again.
+  Save writes only the values of the current protocol's metrics, so a line holds at most 3 values, like a target's
+  metrics (P-27; user, 2026-12-05). A value that another protocol's copy of the target still uses goes too. Untouched
+  entries, their cells and their tails don't change. This closes #128, which proposed a cap of 4, the metric cap then.
 - **The level is a snapshot** (M-21). Tapping a level (M-12) writes the level's id and its current intensity and
   recovery; saving Custom (M-15) writes the two numbers and no id. Other writes keep the snapshot as stored: Duplicate
   copies it, and D-4 changes only its `done`. So editing or deleting a level in the protocol changes no entry, and the
@@ -112,7 +112,7 @@ Target = {
   id: TargetId; name: string; description?: string; icon: string; // as today (P-25, P-26)
   hidden?: true;             // hidden (P-22); absent: shown
   levels: Level[];           // at most 6 (P-28); ids unique
-  metrics: Metric[];         // at most 4 (P-27); ids unique
+  metrics: Metric[];         // at most 3 (P-27; 4 today); ids unique
 };                           // at least one level or one metric (P-29)
 Level = { id: LevelId; label: string; intensity: number; recovery: number }; // 1–30 chars; whole 0–10, 0–14 (P-28)
 Metric = { id: MetricId; label: string } &   // label 1–30 characters (P-27)
@@ -165,7 +165,7 @@ device and on the server.
 | Hidden targets aren't published (P-31) | server, at publish | |
 | No publishing when a source disallows it (P-32) | the publish request's schema; the UI disables Publish (M6) | |
 | The day rules: Add log and Add plan by day (M-6), no Done in the future (M-8), the level's state by day (M-12, M-15), the switch on today only (M-13), a copy to the future plans everything (D-4) | UI only | "today" is the device's local date (below) |
-| Values and `levelId` match the target's metrics and levels, and each value's type matches its metric | UI only | an entry names no protocol; a target can sit in several protocols with different metrics and levels; removed metrics keep their values (M-21) |
+| Values and `levelId` match the target's metrics and levels, and each value's type matches its metric | UI only | an entry names no protocol; a target can sit in several protocols with different metrics and levels; removed metrics' values stay until the next save (M-21) |
 | Labels and names are unique (P-25, P-27, P-28) | the editor | entries refer to ids, so a repeated label breaks nothing stored |
 | Sources can't be edited (P-14) | the UI | |
 
@@ -183,12 +183,12 @@ P-32 is a courtesy the app keeps, not a security boundary: a modified client can
 - A delete is a tombstone with no data, and a later write revives the record (Undo, M-17).
 - Every record object is strict: the server and the client's write checks refuse unknown keys.
 - The clamp, the cursor, paging and batching don't change. Sizes, measured in the review of this ADR:
-  - The largest valid protocol (30 targets with 6 levels and 4 metrics, all hidden, and 20 sources) is about 79 kB in
-    ASCII and about 173 kB in a 3-byte script, under the 256 kB body limit. ADR 0020's 215 kB was 72 kB × 3, an
+  - The largest valid protocol (30 targets with 6 levels and 3 metrics, all hidden, and 20 sources) is about 76 kB in
+    ASCII and about 167 kB in a 3-byte script, under the 256 kB body limit. ADR 0020's 215 kB was 72 kB × 3, an
     overestimate.
   - With control characters or lone surrogates it would reach about 312 kB (today's schema: about 285 kB), get a 413
     and stay in the outbox. So the schemas refuse them (above).
-  - The largest entry is about 33 kB: 20 lines of 32 values, and 1000 characters of notes in a 3-byte script.
+  - The largest entry is about 7 kB: 20 lines of 3 values, and 1000 characters of notes in a 3-byte script.
   - #161's body-limit tests build these worst cases. The old tests built a 200 kB entry from thousands of params,
     which the caps now refuse, as #128 says.
 
@@ -202,11 +202,12 @@ then the shapes in #161.
 - **Server.** The record models keep their envelope: `data` is Mixed and validated by the shared schemas
   ([0021](0021-database-mongodb.md) addendum). #159 renames the collections and the library model's `fields`, and
   #161 adds `sources` and `allowRepublish` to the library model.
-- **Dev database.** It's replaced, not migrated. Before #159's code, and again #161's, runs against the dev database
-  (at the planned stops), the user drops the app's collections there: `programs`, `logEntries` and `publicPrograms`
-  (for #161: `protocols`, `entries` and `publicProtocols`), `settings` and `syncCounters`. `settings` keeps its name,
-  but its old data would fail the strict schema on pull. Better Auth's collections can stay: a device whose cursor is
-  past the new counter starts again from 0 (ADR 0020's addendum). The tests use in-memory databases.
+- **Dev database.** It's replaced, not migrated, and not during the run: the run's tests, end-to-end ones included,
+  use in-memory databases. After the run, the user connects a fresh dev database with a new account (user,
+  2026-12-05). Until then, the old one doesn't match the format: an account's records from before #159, or from
+  between #159 and #161, can't sync after the change (`settings` keeps its name, but not its shape), and a copy
+  published between #159 and #161 can't be read after #161. To try the app at a stop, use guest mode or an account
+  created after the change, and don't publish.
 
 ### Which PR builds what
 - #159: the names above, Dexie version 2, the collection names, and the starter's name "Standard protocol" (P-8),
@@ -218,8 +219,8 @@ then the shapes in #161.
 - #162: the Entry modal, the cell text and Duplicate, with the UI rules above (the day rules, missing values, a level
   the target no longer has). Notes drop pasted control characters other than line feed and tab, so a write can't fail
   on them.
-- #163: the protocol editor: Add target, hidden targets and the delete dialogs. Its text inputs drop pasted control
-  characters in the same way.
+- #163: the protocol editor: Add target, hidden targets, the delete dialogs, and at most 3 metrics per target. Its
+  text inputs drop pasted control characters in the same way.
 - M6: showing the sources, the republish checkbox, and Publish disabled with its reason.
 
 ## Consequences
