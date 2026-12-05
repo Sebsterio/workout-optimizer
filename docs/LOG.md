@@ -695,3 +695,24 @@ when the history of a past change matters.
   M6.
 - 2026-12-05, the user's corrections after the session: metric values are whole numbers from 0 to 999, not 0 to 99
   (P-27, M-4); the Undo toast also has a Dismiss button (M-17); Quick level is a Tracker mode (Q-1).
+
+## M4a
+- 2026-12-05: ADR 0032, the entry model (#158), written in an attended session. The user's decisions, all recorded
+  in `docs/spec/` and the ADR:
+  - lines have no ids (sync merges whole entries);
+  - a line can lack a value (a metric added later, or an emptied number box); the cell shows `?`, as in `3-?-20`.
+    Claude first offered `-`, which collides with T-8's `-` separator, and asked again;
+  - a level the target no longer has shows as Custom, prefilled, and keeps its `levelId`;
+  - at most 20 sources; an import past 20 drops the oldest after the first.
+  - Claude's own choice, as the brief asked: the republish permission lives on each source, so imports and duplicates
+    inherit it with the sources.
+- 2026-12-05: the reviewer (xhigh) on ADR 0032 found that Claude's cap of 8 values per line silently dropped values
+  that M-21 keeps, and that a protocol full of control characters (6 bytes each in JSON) passes the 256 kB body limit.
+  The user's decisions: at most 32 values per line, and Save refuses past it rather than drop any; labelling the
+  entries of archived targets in statistics waits for M6 (#168), so nothing stores their definitions until then.
+  The schemas now refuse control characters and lone surrogates, account names included (derived; the second review
+  pass found the surrogates and the names).
+- 2026-12-05, the user's corrections after the PR opened (#169): a line holds at most 3 values besides Done, so a
+  target has at most 3 metrics (P-27, from 4), and saving an entry drops the values of removed metrics (M-21); this
+  replaces the cap of 32. The dev database isn't dropped at the run's stops: the user connects a fresh one, with a new
+  account, after the run.

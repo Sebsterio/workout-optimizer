@@ -15,9 +15,10 @@
   entry's cell and fades with distance. A planned level's tail differs from a done level's tail in the same way their
   cells differ.
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
-  Keep today's value format; redesigning it belongs to a later epic, not M4a. Logs and plans use different font
-  styles, for example lighter or thinner for plans. At most 3 lines show; when there are more, "…" is appended.
-  *(revisit after v1)* An entry with no lines shows no text. *(derived)*
+  Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4,
+  M-21) shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for
+  plans. At most 3 lines show; when there are more, "…" is appended. *(revisit after v1)* An entry with no lines
+  shows no text. *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
   between tails in the same state, the one with the most recovery left wins.
 
@@ -33,8 +34,8 @@ Header and notes:
 Details:
 - **M-4** A list of lines. Each line has one input per metric (a number box or a checkbox, as the protocol defines it)
   and a Done box. A ticked line is a log; an unticked one is a plan. Number values are whole numbers from 0 to 999
-  (P-27). An entry holds at most 20 lines. *(the cap is derived)* A target with no metrics has no Details section.
-  *(derived)*
+  (P-27). A number box can be left empty: the line then has no value for that metric. An entry holds at most 20
+  lines. *(the cap is derived)* A target with no metrics has no Details section. *(derived)*
 - **M-5** An empty cell opens with no lines. Lines are optional: an entry can have a level and no lines.
 - **M-6** Under the list, **Add log** shows on today and past days, and **Add plan** on today and future days. A new
   line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
@@ -49,8 +50,13 @@ Level:
 - **M-21** An entry's level records which of the target's levels it is (its identity) and a copy of its intensity and
   recovery. Editing or deleting that level later doesn't change past entries, their cells or their tails. The modal
   marks the selected level by its identity, so two levels with the same intensity can't both look selected. A custom
-  level (M-15) is linked to no level. Likewise, a line keeps its values for a metric that was removed later; they are
-  stored, but not shown.
+  level (M-15) is linked to no level. Likewise, a line keeps its values for a metric that was removed later, stored
+  but not shown, until its entry is saved again: Save writes only the current metrics' values, so a line never holds
+  more than 3 (P-27). A metric added later has no value in existing lines: the modal shows an empty box (or an
+  unticked checkbox), and Save stores a value only for an input the user changed: one whose final state differs from
+  how it opened. *(the meaning of changed is derived)* When the target no longer has the
+  entry's level (deleted, or missing from this protocol's copy of the target), the modal shows it as Custom, prefilled
+  with its intensity and recovery, and saving it unchanged keeps it as it was.
 - **M-11** An entry has at most one level, either planned or done. The selected level's button shows which:
   half-selected for planned, fully selected for done. The level has no Done box.
 - **M-12** Tapping a level sets it as the entry's level, saves the entry (with any other edits) and closes the modal.
@@ -63,7 +69,8 @@ Level:
   | Future | planned |
 
   Levels can't be planned for the past or done in the future. A level planned earlier stays planned after its day
-  passes, like plans in the details; tapping a level then logs it as done. *(the last part is derived)*
+  passes, like plans in the details; tapping a level then logs it as done. *(the last part is derived)* A Save that
+  leaves the level untouched keeps its state, for a custom level too. *(derived)*
 - **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
   modal opens. *(the starting position is derived)*
 - **M-14** When the entry has a level, a **Clear level** button removes it, saves and closes the modal. If the entry
@@ -82,7 +89,8 @@ Buttons:
 - **M-19** **Cancel** closes the modal and discards the edits.
 - **M-20** **Save** saves the edits and closes the modal.
 - **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
-  saving an entry that has become empty deletes it.
+  saving an entry that has become empty deletes it. Lines that hold only values of removed metrics (M-21) still count,
+  so such an entry can be deleted even when its cell shows no text. *(derived)*
 
 ## Duplicate
 - **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked is the destination. Pick mode
