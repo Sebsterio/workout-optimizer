@@ -130,6 +130,29 @@ test("guard-merge: blocks repo-admin commands and API writes, allows reads", () 
 	}
 });
 
+test("guard-merge: allows creating and editing milestones, nothing else", () => {
+	for (const cmd of [
+		"gh api repos/o/r/milestones -f title='M6b: Performance pass' -f description=x",
+		"gh api repos/:owner/:repo/milestones -f title=x",
+		"gh api -X POST /repos/o/r/milestones -f title=x",
+		"gh api -X PATCH repos/o/r/milestones/3 -f state=closed",
+	]) {
+		assert.equal(run("guard-merge.mjs", bash(cmd)).code, 0, cmd);
+	}
+	for (const cmd of [
+		"gh api -X DELETE repos/o/r/milestones/3",
+		"gh api -X PATCH repos/o/r/milestones -f title=x",
+		"gh api -X POST repos/o/r/milestones/3 -f title=x",
+		"gh api repos/o/r/milestones --input body.json",
+		"gh api repos/o/r/milestones -F title=@t.txt",
+		"gh api -X PUT repos/o/r/milestones/../pulls/7/merge",
+		"gh api repos/o/r/milestones/../pulls/7/merge -f merge_method=squash",
+		"gh api repos/o/r/milestones/3/labels -f name=x",
+	]) {
+		assert.equal(run("guard-merge.mjs", bash(cmd)).code, 2, cmd);
+	}
+});
+
 test("guard-edit: .env files are blocked always, guardrail files only during a run", () => {
 	const guardrail = [".claude/settings.json", `${repo}/.claude/hooks/guard-push.mjs`, "CLAUDE.md", "server/CLAUDE.md", ".github/workflows/ci.yml", "C:/Users/x/.claude/settings.json", ".git/milestone-run.json"];
 	for (const p of guardrail) {
