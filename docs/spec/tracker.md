@@ -15,9 +15,9 @@
   entry's cell and fades with distance. A planned level's tail differs from a done level's tail in the same way their
   cells differ.
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
-  Keep today's value format; redesigning it belongs to a later epic, not M4a. Logs and plans use different font styles, for example lighter or thinner for plans.
-  At most 3 lines show; when there are more, "…" is appended. *(revisit after v1)* An entry with no lines shows no
-  text. *(derived)*
+  Keep today's value format; redesigning it belongs to a later epic, not M4a. Logs and plans use different font
+  styles, for example lighter or thinner for plans. At most 3 lines show; when there are more, "…" is appended.
+  *(revisit after v1)* An entry with no lines shows no text. *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
   between tails in the same state, the one with the most recovery left wins.
 
