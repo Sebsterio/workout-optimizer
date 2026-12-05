@@ -16,8 +16,10 @@
   cells differ.
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N;
   *today*, the format is open). Logs and plans use different font styles, for example lighter or thinner for plans.
-- **T-9** *(open)* How a tail shows on a day that has its own level, and which wins when tails overlap, planned and done
-  ones included. Today, a cell with its own level shows no tail, and the tail with the most recovery left wins.
+  At most 3 lines show; when there are more, "…" is appended. *(revisit after v1)* An entry with no lines shows no
+  text. *(derived)*
+- **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
+  between tails in the same state, the one with the most recovery left wins.
 
 ## Entry modal
 Clicking a cell opens the Entry modal for that target and day.
@@ -25,20 +27,30 @@ Clicking a cell opens the Entry modal for that target and day.
 Header and notes:
 - **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise.
 - **M-2** The modal shows the target's name, the date and the target's description (if any).
-- **M-3** A Notes box holds free text for this entry (this target on this day), not for the target.
+- **M-3** A Notes box holds free text for this entry (this target on this day), not for the target. It takes several
+  lines, up to 1000 characters. *(derived; today it is a single line)*
 
 Details:
 - **M-4** A list of lines. Each line has one input per metric (a number box or a checkbox, as the protocol defines it)
-  and a Done box. A ticked line is a log; an unticked one is a plan.
+  and a Done box. A ticked line is a log; an unticked one is a plan. Number values are whole numbers from 0 to 99
+  (P-27). An entry holds at most 20 lines. *(the cap is derived)* A target with no metrics has no Details section.
+  *(derived)*
 - **M-5** An empty cell opens with no lines. Lines are optional: an entry can have a level and no lines.
 - **M-6** Under the list, **Add log** shows on today and past days, and **Add plan** on today and future days. A new
-  line starts with the metrics' default values, with Done ticked (log) or unticked (plan).
+  line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
+  *(the position is derived)*
 - **M-7** Each line can be removed. *(derived from the 2020 app)*
 - **M-8** On a future day, Done can't be ticked.
 - **M-9** Plans don't expire: on a past day, plans stay plans, and the user can tick them done later.
 
 Level:
-- **M-10** The section lists the target's levels, each with its label and its recovery, and a Custom button.
+- **M-10** The section lists the target's levels, each with its label and its recovery, and a Custom button. A target
+  with no levels shows only Custom. *(derived)*
+- **M-21** An entry's level records which of the target's levels it is (its identity) and a copy of its intensity and
+  recovery. Editing or deleting that level later doesn't change past entries, their cells or their tails. The modal
+  marks the selected level by its identity, so two levels with the same intensity can't both look selected. A custom
+  level (M-15) is linked to no level. Likewise, a line keeps its values for a metric that was removed later; they are
+  stored, but not shown.
 - **M-11** An entry has at most one level, either planned or done. The selected level's button shows which:
   half-selected for planned, fully selected for done. The level has no Done box.
 - **M-12** Tapping a level sets it as the entry's level, saves the entry (with any other edits) and closes the modal.
@@ -62,21 +74,26 @@ Level:
   *(derived from the WCAG 2.2 AA target)*
 
 Buttons:
-- **M-17** **Delete** removes the whole entry. It is disabled for an empty cell. *(open: ask for confirmation?)*
+- **M-17** **Delete** removes the whole entry at once, without confirmation. It is disabled for an empty cell. A
+  prominent toast then summarizes what was deleted (its lines, level and notes) and offers **Undo**, which restores the
+  entry. *(the toast's lifetime is derived: 10 seconds, or until dismissed)*
 - **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
 - **M-19** **Cancel** closes the modal and discards the edits.
 - **M-20** **Save** saves the edits and closes the modal.
+- **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
+  saving an entry that has become empty deletes it.
 
 ## Duplicate
-- **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked is the destination. *(open:
-  how to leave pick mode without picking)*
+- **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked is the destination. Pick mode
+  shows a banner ("Pick a day to copy to") with **Cancel**; Escape also cancels. Either way, the source's modal
+  returns.
 - **D-2** The modal reopens on the destination, prefilled with a copy of the source's lines, level (with its state) and
   notes. Nothing is written until Save; Cancel leaves the destination as it was.
 - **D-3** If the destination already holds an entry, the app asks for confirmation; saving replaces it.
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
   planned. *(derived)*
-- **D-5** *(open)* Whether Duplicate copies the saved entry or the modal's unsaved edits. Today it copies the saved
-  entry.
+- **D-5** Duplicate first saves the source's unsaved edits, then copies the saved entry, so the copy matches what was on
+  screen. (Today it copies the last saved entry and loses the edits.)
 
 ## Quick level *(later)*
 Sets a level from the grid without opening the modal.
@@ -93,6 +110,6 @@ Sets a level from the grid without opening the modal.
 - **Q-5** Lines and notes stay as they are.
 
 ## Open questions
-- T-8 cell format, T-9 tails, M-17 confirmation, D-1 leaving pick mode, D-5 unsaved edits, Q-1 trigger.
-- How a target's entries change when its metrics or levels change. (Switching protocols keeps every entry, and
-  protocols that share a target share its history: [P-5](protocols.md), P-13. Deleting a target: P-21.)
+- T-8: the value format. Q-1: the trigger (later).
+- Settled elsewhere: switching protocols keeps every entry, and protocols that share a target share its history
+  ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.

@@ -19,7 +19,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
   |---|---|---|
   | Cancel | kept | unchanged |
   | Delete protocol, keep data | deleted; its targets are archived (P-21) | kept, in statistics |
-  | Delete protocol and data | deleted | deleted *(open: see Open questions)* |
+  | Delete protocol and data | deleted | deleted, except those of targets that another saved protocol still holds *(derived)* |
 
 - **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
   starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
@@ -64,7 +64,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   discards the new target. *(the discard is derived)*
 - **P-18** Duplicate inserts a copy before the original, named "<name> (copy)", with a new id, so the copy has its own
   history. *(today)*
-- **P-19** A protocol holds at most 30 targets. At 30, Add target and Duplicate are disabled. *(today)*
+- **P-19** A protocol holds at most 30 targets, hidden ones included. At 30, Add target and Duplicate are disabled.
+  *(today; counting hidden targets is derived)*
 - **P-20** Hidden targets (P-22) are listed in a collapsed **Hidden** section under the target list, each with **Show**,
   which returns it to the end of the list. *(the position is derived)*
 
@@ -76,7 +77,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
   | Cancel | unchanged | unchanged |
   | Hide | stays in the protocol, hidden (P-22) | kept, in statistics |
   | Archive | leaves the protocol; it returns only if a protocol holding it is imported again | kept, in statistics |
-  | Delete | leaves the protocol | deleted *(open: see Open questions)* |
+  | Delete | leaves the protocol | deleted, unless another saved protocol still holds the target *(derived)* |
 
 - **P-22** A hidden target isn't shown in the tracker and isn't published (P-31). Duplicating its protocol keeps it
   hidden. Show restores it with its history (P-20).
@@ -88,7 +89,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   *(today)*
 - **P-26** The icon comes from a fixed set. *(today)*
 - **P-27** Up to 4 metrics. Each has a label (1 to 30 characters, unique within the target), a type (number or
-  checkbox) and a default value. A new number metric defaults to 1, a checkbox to unticked. *(today)* Done is built
+  checkbox) and a default value. A new number metric defaults to 1, a checkbox to unticked. *(today)* Number defaults,
+  like the values in lines (M-4), are whole numbers from 0 to 99. Done is built
   into every line (M-4), so it isn't a metric, and the label "done" is no longer reserved. *(derived)*
 - **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
   a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with
@@ -107,7 +109,5 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).
 
 ## Open questions
-- P-6 and P-21: target ids are shared between protocols (P-5, P-13). Does deleting data also delete the entries of
-  targets that another saved protocol still uses? Recommendation: keep those.
 - P-8: the starter protocol's description.
-- How a target's entries change when its metrics or levels change (also open in [tracker.md](tracker.md)).
+- Settled elsewhere: editing a target's metrics or levels leaves past entries as they were ([M-21](tracker.md)).
