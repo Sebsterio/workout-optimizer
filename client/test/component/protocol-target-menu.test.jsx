@@ -11,12 +11,17 @@ import { savedProtocol, startLocal, target, withProtocol } from "./seed.js";
 const arms = target("standard-arms", "arms", { description: "Curls and dips" });
 const back = target("standard-back", "back");
 
-const renderMenu = async () => {
+const renderMenu = async (menuTarget = arms) => {
 	await startLocal();
-	await withProtocol("p1", { name: "My protocol", targets: [arms, back] });
+	await withProtocol("p1", {
+		name: "My protocol",
+		targets: [menuTarget, back],
+	});
 	const closeModal = () => {};
 	await renderAt(
-		() => <ProtocolTargetMenu data={{ protocolId: "p1", target: arms }} closeModal={closeModal} />,
+		() => (
+			<ProtocolTargetMenu data={{ protocolId: "p1", target: menuTarget }} closeModal={closeModal} />
+		),
 		{
 			url: "/protocols/p1/edit",
 		}
@@ -46,6 +51,22 @@ describe("Edit Target modal", () => {
 				["standard-arms", "biceps"],
 				["standard-back", "back"],
 			])
+		);
+	});
+
+	it("P-22: saving an edited target keeps its hidden flag", async () => {
+		await renderMenu({ ...arms, hidden: true });
+		const name = screen.getByLabelText("name");
+		await userEvent.clear(name);
+		await userEvent.type(name, "biceps");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () =>
+			expect((await savedProtocol("p1")).data.targets[0]).toMatchObject({
+				id: "standard-arms",
+				name: "biceps",
+				hidden: true,
+			})
 		);
 	});
 
