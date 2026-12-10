@@ -6,13 +6,13 @@ import { describe, expect, it } from "vitest";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 
 import { renderAt } from "./render.jsx";
-import { savedProtocol, startLocal, target, withProtocol } from "./seed.js";
+import { savedProtocol, startGuest, target, withProtocol } from "./seed.js";
 
 const arms = target("standard-arms", "arms", { description: "Curls and dips" });
 const back = target("standard-back", "back");
 
 const renderMenu = async (menuTarget = arms) => {
-	await startLocal();
+	await startGuest();
 	await withProtocol("p1", {
 		name: "My protocol",
 		targets: [menuTarget, back],
@@ -30,7 +30,7 @@ const renderMenu = async (menuTarget = arms) => {
 };
 
 describe("Edit Target modal", () => {
-	it("shows the tabs and the target's labelled name and description", async () => {
+	it("P-24: shows the tabs and the target's labelled name and description", async () => {
 		await renderMenu();
 		for (const tab of ["Description", "Icon", "Metrics", "Levels"]) {
 			expect(screen.getByRole("button", { name: tab })).toBeVisible();
@@ -39,7 +39,7 @@ describe("Edit Target modal", () => {
 		expect(screen.getByLabelText("description")).toHaveValue("Curls and dips");
 	});
 
-	it("saves a renamed target into the protocol, keeping the target's id", async () => {
+	it("P-30: saves a renamed target into the protocol, keeping the target's id", async () => {
 		await renderMenu();
 		const name = screen.getByLabelText("name");
 		await userEvent.clear(name);
@@ -70,7 +70,7 @@ describe("Edit Target modal", () => {
 		);
 	});
 
-	it("lets a target keep its own name while editing it (names are unique among the other targets)", async () => {
+	it("P-25: lets a target keep its own name while editing it (names are unique among the other targets)", async () => {
 		await renderMenu();
 		const name = screen.getByLabelText("name");
 		await userEvent.clear(name);
@@ -78,7 +78,7 @@ describe("Edit Target modal", () => {
 		expect(name).toHaveValue("arms");
 	});
 
-	it("adds a metric with a stable id, typed as a number with default 1, and keeps it when saved", async () => {
+	it("P-27: adds a metric with a stable id, typed as a number with default 1, and keeps it when saved", async () => {
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
 		await userEvent.click(screen.getByRole("button", { name: "New metric" }));

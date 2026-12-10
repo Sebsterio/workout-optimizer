@@ -12,7 +12,7 @@ ask the user.
 | Statistics | [statistics.md](statistics.md) | S |
 
 Sign-in and accounts are out of scope. The spec applies equally to a signed-in user and to a guest, who uses the app
-without an account ("Continue as guest"; the "Use offline" button today).
+without an account ("Continue as guest").
 
 Conventions:
 - Every requirement has a stable ID, such as `M-6`, and tests cite it in their titles (`it("M-6: …")`). A retired

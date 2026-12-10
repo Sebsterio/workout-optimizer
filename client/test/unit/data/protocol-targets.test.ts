@@ -73,7 +73,7 @@ describe("newTarget", () => {
 });
 
 describe("deleteTarget", () => {
-	it("removes the target with that id without touching the input", () => {
+	it("P-21: removes the target with that id without touching the input", () => {
 		const { a, c, targets } = make();
 		expect(deleteTarget(targets, "standard-b")).toEqual([a, c]);
 		expect(targets).toHaveLength(3);
@@ -107,7 +107,7 @@ describe("replaceTarget", () => {
 });
 
 describe("duplicateTarget", () => {
-	it("inserts a copy before the original, named 'x (copy)', with a new id, and leaves the input alone", () => {
+	it("P-18: inserts a copy before the original, named 'x (copy)', with a new id, and leaves the input alone", () => {
 		const { a, b, c, targets } = make();
 		const result = duplicateTarget(targets, "standard-b");
 		expect(result).toHaveLength(4);
@@ -144,18 +144,18 @@ describe("duplicateTarget", () => {
 });
 
 describe("moveTarget", () => {
-	it("up swaps with the previous target (the input is untouched)", () => {
+	it("P-16: up swaps with the previous target (the input is untouched)", () => {
 		const { a, b, c, targets } = make();
 		expect(moveTarget(targets, "standard-b", "up")).toEqual([b, a, c]);
 		expect(targets).toEqual([a, b, c]);
 	});
 
-	it("down swaps with the next target", () => {
+	it("P-16: down swaps with the next target", () => {
 		const { a, b, c, targets } = make();
 		expect(moveTarget(targets, "standard-b", "down")).toEqual([a, c, b]);
 	});
 
-	it("moving the first target up, or the last one down, changes nothing (today's code wrapped around)", () => {
+	it("P-16: moving the first target up, or the last one down, changes nothing (today's code wrapped around)", () => {
 		const { targets } = make();
 		expect(moveTarget(targets, "standard-a", "up")).toEqual(targets);
 		expect(moveTarget(targets, "standard-c", "down")).toEqual(targets);
