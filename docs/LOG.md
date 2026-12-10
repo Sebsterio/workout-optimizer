@@ -716,3 +716,13 @@ when the history of a past change matters.
   target has at most 3 metrics (P-27, from 4), and saving an entry drops the values of removed metrics (M-21); this
   replaces the cap of 32. The dev database isn't dropped at the run's stops: the user connects a fresh one, with a new
   account, after the run.
+- 2026-12-10: M4a run, step #159 (renames). The guard hook refused the runbook's `node .claude/hooks/run.mjs status`
+  (`node` on a guardrail path), so the run's parameters came from the start message; reported on #170. A lapsed
+  subscription stopped the session and the migrator mid-step with the work uncommitted: it was saved as a checkpoint
+  commit and the migrator resumed by SendMessage, then re-ran the whole verification. Lesson: have agents commit as
+  they go, not at the end.
+- 2026-12-10, #159 decisions within the issue: the level button's "Rest:" and the modal's "Intensity and rest" now
+  read "Recovery" (general.md, Naming, avoids "rest"). `MetricId` waits for #161, which defines it (ADR 0032); the
+  entry's values stay keyed by `LocalId`. The legacy `/edit-program` redirect keeps its old URL, and the Dexie
+  version-1 declaration keeps the old table names, which version 2 deletes. `log.ts`, `log-utils.ts` and `logChange`
+  keep their names: the issue doesn't list them.
