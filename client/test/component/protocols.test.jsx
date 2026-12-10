@@ -84,6 +84,9 @@ describe("Protocols page, private list", () => {
 		await renderApp("/protocols/private");
 		const row = (await screen.findByText("Mine")).closest(".snippet");
 		await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
+		// Delete asks first (P-6)
+		const ask = await screen.findByRole("alertdialog");
+		await userEvent.click(within(ask).getByRole("button", { name: "Delete protocol, keep data" }));
 		await waitFor(() => expect(screen.queryByText("Mine")).toBeNull());
 		expect(await getProtocol("p1")).toBeUndefined();
 	});

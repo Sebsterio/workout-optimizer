@@ -57,17 +57,15 @@ const Modal = ({
 }: ModalProps) => {
 	const titleId = useId();
 
-	// Escape cancels the pick mode, or the confirmation first if it shows (D-1, D-3)
+	// Escape cancels the pick mode (D-1); while the confirmation shows, it cancels that instead (AskDialog, D-3)
 	useEffect(() => {
-		if (!picking) return;
+		if (!picking || confirming) return;
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			if (confirming) cancelReplace();
-			else cancelPicking();
+			if (e.key === "Escape") cancelPicking();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	}, [picking, confirming, cancelPicking, cancelReplace]);
+	}, [picking, confirming, cancelPicking]);
 
 	// The data differs by mode (ModalData is loose); each menu's data type is documented where it is declared, and the
 	// code that opens the modal in that mode builds it, so the casts below only name what the mode guarantees.

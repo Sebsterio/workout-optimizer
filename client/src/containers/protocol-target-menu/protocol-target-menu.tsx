@@ -1,5 +1,5 @@
 import { useAlert } from "@/contexts/alert";
-import { replaceTarget } from "@/data/protocol-targets";
+import { MAX_TARGETS, addTarget, replaceTarget } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
 import type { ProtocolData } from "@workout-optimizer/shared";
@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, Heading, Menu, Row, Stack } from "@/components";
+import { cleanText } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
 import { isUnique, validateTarget } from "./protocol-target-menu.utils";
@@ -58,6 +59,8 @@ const tabsList: Tab[] = [
 interface ProtocolTargetMenuProps {
 	protocol: SavedProtocol;
 	target: Target;
+	/** A blank target from Add target, not in the protocol until Save (P-17). */
+	isNew: boolean;
 	closeModal: () => void;
 	modifyProtocol: (protocol: SavedProtocol, changes: Partial<ProtocolData>) => void;
 }
@@ -65,6 +68,7 @@ interface ProtocolTargetMenuProps {
 const ProtocolTargetMenu = ({
 	protocol,
 	target,
+	isNew,
 	closeModal,
 	modifyProtocol,
 }: ProtocolTargetMenuProps) => {
@@ -91,13 +95,20 @@ const ProtocolTargetMenu = ({
 		const newTarget: Target = { ...target, name, levels, metrics, icon };
 		if (description) newTarget.description = description;
 		else delete newTarget.description;
-		modifyProtocol(protocol, { targets: replaceTarget(protocol.targets, target.id, newTarget) });
+		if (isNew && protocol.targets.length >= MAX_TARGETS)
+			return showAlert(`A protocol holds at most ${MAX_TARGETS} targets.`);
+		// A new target goes at the end (P-17); an edited one stays in its place
+		const targets = isNew
+			? addTarget(protocol.targets, newTarget)
+			: replaceTarget(protocol.targets, target.id, newTarget);
+		modifyProtocol(protocol, { targets });
 		closeModal();
 	};
 
 	const handleEditName = (val: string) => {
 		const others = protocol.targets.filter((f) => f.id !== target.id);
-		if (isUnique(val, others, "name")) setName(val);
+		const cleaned = cleanText(val);
+		if (isUnique(cleaned, others, "name")) setName(cleaned);
 		else alert("Names must be unique.");
 	};
 
@@ -105,7 +116,7 @@ const ProtocolTargetMenu = ({
 
 	const menuHeader = (
 		<Stack>
-			<Heading>Edit Target</Heading>
+			<Heading>{isNew ? "Add Target" : "Edit Target"}</Heading>
 			<Row>
 				{tabsList.map((tab) => (
 					<Button
@@ -133,7 +144,7 @@ const ProtocolTargetMenu = ({
 				name,
 				handleEditName,
 				description,
-				setDescription,
+				setDescription: (text) => setDescription(cleanText(text, { multiline: true })),
 				icon,
 				setIcon,
 				metrics,

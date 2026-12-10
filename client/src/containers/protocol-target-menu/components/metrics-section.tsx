@@ -5,6 +5,7 @@ import type { InputProps } from "@/components/input/input";
 
 import {
 	LIMITS,
+	clampMetricDefault,
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
@@ -39,7 +40,8 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		const { name, type, dataset } = target;
 		const checked = target instanceof HTMLInputElement && target.checked;
 		const { index } = dataset;
-		const newValue = getValueFromInput(type, checked, value);
+		const read = getValueFromInput(type, checked, value);
+		const newValue = name === "default" ? clampMetricDefault(read) : read;
 		if (name === "type")
 			return setMetrics(
 				metrics.map((p, i) => (i === Number(index) ? withType(p, newValue as Metric["type"]) : p))

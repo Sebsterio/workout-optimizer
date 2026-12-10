@@ -1,6 +1,5 @@
-// Deleting protocols and targets, hidden targets and Add target (spec: protocols.md, P-6, P-17, P-20, P-21, P-22),
-// written before the code: expected to fail until #163 builds the dialogs and the editor's new controls (and #161 the
-// record shapes, hidden targets and data deletion the tests seed and check).
+// Deleting protocols and targets, hidden targets and Add target (spec: protocols.md, P-6, P-17, P-19 to P-22). Written
+// before the code (#160); #161 built the data deletion and hidden targets, #163 the dialogs and the editor's controls.
 import { getProtocol, listSavedProtocols } from "@/data/protocols.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -44,7 +43,7 @@ describe("Deleting a protocol (P-6)", () => {
 		return askDialog();
 	};
 
-	it.fails("#163: P-6: Delete asks with three choices; Cancel changes nothing", async () => {
+	it("P-6: Delete asks with three choices; Cancel changes nothing", async () => {
 		const ask = await openAsk();
 		for (const name of ["Cancel", "Delete protocol, keep data", "Delete protocol and data"])
 			expect(within(ask).getByRole("button", { name })).toBeVisible();
@@ -58,7 +57,7 @@ describe("Deleting a protocol (P-6)", () => {
 		expect(screen.getByText("Own protocol")).toBeVisible();
 	});
 
-	it.fails("#163: P-6: Delete protocol, keep data keeps the targets' entries", async () => {
+	it("P-6: Delete protocol, keep data keeps the targets' entries", async () => {
 		const ask = await openAsk();
 		await pressIn(ask, "Delete protocol, keep data");
 
@@ -67,7 +66,7 @@ describe("Deleting a protocol (P-6)", () => {
 		for (const t of [SQUATS, SECRET, STRETCH]) expect(await stored(NOW, t.id)).toBeTruthy();
 	});
 
-	it.fails("#163: P-6: Delete and data deletes entries except those still held", async () => {
+	it("P-6: Delete and data deletes entries except those still held", async () => {
 		const ask = await openAsk();
 		await pressIn(ask, "Delete protocol and data");
 
@@ -87,7 +86,7 @@ describe("Protocol editor: Add target (P-17)", () => {
 	};
 	const modal = () => within(globalThis.document.querySelector(".modal"));
 
-	it.fails("#163: P-17: Add target adds a blank one at the end and opens it", async () => {
+	it("P-17: Add target adds a blank one at the end and opens it", async () => {
 		await openEditor();
 		const add = screen.getByRole("button", { name: "Add target" });
 		await userEvent.click(add);
@@ -106,7 +105,7 @@ describe("Protocol editor: Add target (P-17)", () => {
 		expect(added.metrics.length + added.levels.length).toBeGreaterThan(0);
 	});
 
-	it.fails("#163: P-17: Cancel in the new target's editor discards the target", async () => {
+	it("P-17: Cancel in the new target's editor discards the target", async () => {
 		await openEditor();
 		const before = globalThis.document.querySelectorAll(".snippet").length;
 		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
@@ -118,6 +117,22 @@ describe("Protocol editor: Add target (P-17)", () => {
 		expect(await names(OWN)).toEqual(["squats", "secret", "stretch"]);
 		expect(globalThis.document.querySelectorAll(".snippet")).toHaveLength(before);
 	});
+
+	it("P-19: at 30 targets, hidden ones included, Add target and Duplicate are disabled", async () => {
+		await startLocal();
+		const thirty = Array.from({ length: 30 }, (_, i) => ({
+			...SQUATS,
+			id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`,
+			name: `t${i}`,
+			...(i < 10 ? { hidden: true } : {}),
+		}));
+		await withProtocol(OWN, { name: "Full", sources: [], targets: thirty });
+		await renderApp(`/protocols/${OWN}/edit`);
+		await screen.findByRole("heading", { name: "Edit Protocol" });
+
+		expect(screen.getByRole("button", { name: "Add target" })).toBeDisabled();
+		expect(within(await rowOf("t10")).getByRole("button", { name: "Duplicate" })).toBeDisabled();
+	});
 });
 
 describe("Protocol editor: deleting a target (P-21)", () => {
@@ -128,7 +143,7 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		return askDialog();
 	};
 
-	it.fails("#163: P-21: Delete asks Cancel, Hide, Archive or Delete; Cancel no-op", async () => {
+	it("P-21: Delete asks Cancel, Hide, Archive or Delete; Cancel no-op", async () => {
 		const ask = await openAsk("squats");
 		for (const name of ["Cancel", "Hide", "Archive", "Delete"])
 			expect(within(ask).getByRole("button", { name })).toBeVisible();
@@ -142,7 +157,7 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeTruthy();
 	});
 
-	it.fails("#163: P-21: Hide keeps the target in place, hidden, with its entries", async () => {
+	it("P-21: Hide keeps the target in place, hidden, with its entries", async () => {
 		const ask = await openAsk("squats");
 		await pressIn(ask, "Hide");
 
@@ -152,7 +167,7 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		await waitFor(() => notShown("squats")); // listed only under Hidden, collapsed
 	});
 
-	it.fails("#163: P-21: Archive removes the target and keeps its entries", async () => {
+	it("P-21: Archive removes the target and keeps its entries", async () => {
 		const ask = await openAsk("squats");
 		await pressIn(ask, "Archive");
 
@@ -161,7 +176,7 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeTruthy();
 	});
 
-	it.fails("#163: P-21: Delete removes the target and deletes its entries", async () => {
+	it("P-21: Delete removes the target and deletes its entries", async () => {
 		const ask = await openAsk("squats");
 		await pressIn(ask, "Delete");
 
@@ -170,7 +185,7 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		expect(await stored(NOW, STRETCH.id)).toBeTruthy(); // other targets' entries stay
 	});
 
-	it.fails("#163: P-21: Delete keeps entries of a target another protocol holds", async () => {
+	it("P-21: Delete keeps entries of a target another protocol holds", async () => {
 		const ask = await openAsk("stretch");
 		await pressIn(ask, "Delete");
 
@@ -187,7 +202,7 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 		await screen.findByRole("heading", { name: "Edit Protocol" });
 	};
 
-	it.fails("#163: P-20: hidden targets sit in a collapsed section; Show returns them", async () => {
+	it("P-20: hidden targets sit in a collapsed section; Show returns them", async () => {
 		await openEditor();
 		const toggle = screen.getByRole("button", { name: /^Hidden/ });
 		expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -204,7 +219,7 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 		expect((await getProtocol(OWN)).targets.at(-1).hidden).toBeFalsy();
 	});
 
-	it.fails("#163: P-22: Show restores a hidden target with its history", async () => {
+	it("P-22: Show restores a hidden target with its history", async () => {
 		await openEditor();
 		await userEvent.click(screen.getByRole("button", { name: /^Hidden/ }));
 		await userEvent.click(within(await rowOf("secret")).getByRole("button", { name: "Show" }));

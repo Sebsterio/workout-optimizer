@@ -92,3 +92,46 @@ describe("Edit Target modal", () => {
 		});
 	});
 });
+
+describe("Edit Target modal: the spec's metric rules (#163)", () => {
+	const savedTarget = async () => (await savedProtocol("p1")).data.targets[0];
+
+	it("P-29: Save refuses a target with neither a level nor a metric", async () => {
+		const oneMetric = target("standard-arms", "arms", {
+			levels: [],
+			metrics: [{ id: "p-sets", label: "sets", type: "number", default: 3 }],
+		});
+		await renderMenu(oneMetric);
+		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+		await userEvent.click(screen.getByRole("button", { name: "-" }));
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(
+			await screen.findByText("A target needs at least one level or one metric.")
+		).toBeVisible();
+		expect((await savedTarget()).metrics).toHaveLength(1);
+	});
+
+	it("P-27: a number default is a whole number from 0 to 999", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+		const [setsDefault] = screen.getAllByRole("spinbutton");
+		await userEvent.clear(setsDefault);
+		await userEvent.type(setsDefault, "1500");
+		expect(setsDefault).toHaveValue(999);
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () => expect((await savedTarget()).metrics[0].default).toBe(999));
+	});
+
+	it("P-27: the label 'done' isn't reserved", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+		const label = screen.getByDisplayValue("sets");
+		await userEvent.clear(label);
+		await userEvent.type(label, "done");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () => expect((await savedTarget()).metrics[0].label).toBe("done"));
+	});
+});

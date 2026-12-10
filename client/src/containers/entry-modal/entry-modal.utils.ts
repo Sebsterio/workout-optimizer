@@ -4,7 +4,7 @@ import type { Target } from "@/data/protocol-targets";
 import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
 
 import { fromLocalDate } from "@/utils/date";
-import { truncate } from "@/utils/text";
+import { cleanText, truncate } from "@/utils/text";
 
 /** An entry holds at most this many lines (M-4). */
 export const MAX_LINES = 20;
@@ -121,21 +121,13 @@ export function toNumber(text: string, max: number): number | undefined {
 // ------------------------------------------------------------------------------------------------------------------
 // Notes
 
-const LONE_SURROGATE = /\p{Surrogate}/gu; // in unicode mode a pair is one code point, so only a lone one matches
-
 /**
  * The notes as typed or pasted, cut to 1000 characters (M-3). They keep line feeds and tabs and drop every other
  * control character and any lone surrogate, which the record's string rule refuses (ADR 0032), so Save can't fail on
- * them. A carriage return before a line feed goes; a lone one becomes a line feed.
+ * them.
  */
-export function cleanNotes(text: string): string {
-	let kept = "";
-	for (const char of text.replace(/\r\n?/g, "\n").replace(LONE_SURROGATE, "")) {
-		const code = char.charCodeAt(0);
-		if (code >= 0x20 || code === 0x0a || code === 0x09) kept += char;
-	}
-	return truncate(kept, MAX_NOTES);
-}
+export const cleanNotes = (text: string): string =>
+	truncate(cleanText(text, { multiline: true }), MAX_NOTES);
 
 // ------------------------------------------------------------------------------------------------------------------
 // Delete

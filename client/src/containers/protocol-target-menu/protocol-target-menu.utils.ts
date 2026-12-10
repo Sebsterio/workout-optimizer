@@ -1,6 +1,8 @@
 import { newLocalId } from "@/data/ids";
 import type { Target } from "@/data/protocol-targets";
 
+import { cleanText } from "@/utils/text";
+
 export type Level = Target["levels"][number];
 export type Metric = Target["metrics"][number];
 /** The row an input belongs to: a data-index attribute (a string), or a number. */
@@ -17,6 +19,7 @@ export const LIMITS = {
 	metrics: 3,
 	intensity: 10,
 	recovery: 14,
+	metricValue: 999,
 };
 
 export const isUnique = <T extends object>(val: unknown, arr: T[], propName: keyof T) =>
@@ -32,6 +35,7 @@ export const getUniqueLabel = (arr: { label: string }[]) => {
 	return newLabel;
 };
 
+// Text drops control characters and lone surrogates, which the records' string rule refuses (ADR 0032)
 export const getValueFromInput = (type: string, checked: boolean, value: string): InputValue =>
 	type === "checkbox"
 		? checked
@@ -39,7 +43,11 @@ export const getValueFromInput = (type: string, checked: boolean, value: string)
 			? Number.isFinite(Number(value))
 				? Number(value)
 				: 0
-			: value;
+			: cleanText(value);
+
+// A number metric's default is a whole number from 0 to 999, like the values in lines (P-27, M-4)
+export const clampMetricDefault = (value: InputValue): InputValue =>
+	typeof value === "number" ? Math.min(LIMITS.metricValue, Math.max(0, Math.round(value))) : value;
 
 export const isInputValid = (name: string, val: InputValue, arr: { label: string }[]) => {
 	if (name === "label") {
@@ -112,5 +120,6 @@ export function validateTarget({
 		return `The description can be up to ${LIMITS.description} characters.`;
 	if ([...levels, ...metrics].some((item) => tooLong(item.label)))
 		return `Every level and metric needs a label of 1 to ${LIMITS.label} characters.`;
+	if (!levels.length && !metrics.length) return "A target needs at least one level or one metric.";
 	return null;
 }

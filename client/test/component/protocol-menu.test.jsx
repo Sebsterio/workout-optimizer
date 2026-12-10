@@ -76,8 +76,11 @@ describe("Protocol editor", () => {
 		expect(copy.id).not.toBe(original.id);
 		expect(original.id).toBe("standard-arms");
 
+		// Delete asks first (P-21)
 		const row = (await screen.findByText("arms (copy)")).closest(".snippet");
 		await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
+		const ask = await screen.findByRole("alertdialog");
+		await userEvent.click(within(ask).getByRole("button", { name: "Delete" }));
 		await waitFor(async () => expect((await getProtocol("p1")).targets).toHaveLength(2));
 	});
 
