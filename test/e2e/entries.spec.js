@@ -1,0 +1,416 @@
+// The Entry modal journeys (M4a #160, acceptance tests for the spec in docs/spec/tracker.md). The modal, the tracker's
+// cell display and Duplicate are built by #162: until then each journey is an expected failure (`test.fail()`), and it
+// should pass unchanged when #162 lands. Every journey runs on the starter protocol's "arms" target: three number
+// metrics (sets, reps, kg; defaults 1, 10, 20) and the levels Light, Medium and Hard (recoveries 0, 1 and 2 days).
+import { expect, test } from "./fixtures.js";
+import { AccountPage } from "./pages/account.js";
+import { EntryModal } from "./pages/entry-modal.js";
+import { ApiLog } from "./pages/network.js";
+import { TrackerDays } from "./pages/tracker-days.js";
+import { TrackerPage } from "./pages/tracker.js";
+
+const ISSUE = "https://github.com/Sebsterio/workout-optimizer/issues/162";
+const expectedToFail = () => {
+	test.fail();
+	test.info().annotations.push({ type: "issue", description: ISSUE });
+};
+
+const TARGET = "arms";
+
+// A guest with the starter protocol on the tracker
+async function openAsGuest(page) {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+}
+
+// Adds a log with the three metrics filled in
+async function addLogWith(modal, index, [sets, reps, kg]) {
+	await modal.addLog();
+	await modal.fillMetric(index, "sets", sets);
+	await modal.fillMetric(index, "reps", reps);
+	await modal.fillMetric(index, "kg", kg);
+}
+
+test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a level, which survive a reload", async ({
+	page,
+}) => {
+	expectedToFail();
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+
+	// An empty cell opens with no lines (M-5); a past day offers Add log but not Add plan (M-6)
+	await days.open(TARGET, -2);
+	await modal.expectOpen("Add entry");
+	await expect(modal.lines()).toHaveCount(0);
+	await expect(modal.addLogButton).toBeVisible();
+	await expect(modal.addPlanButton).toHaveCount(0);
+
+	// A new line has the metrics' defaults and Done ticked (M-6)
+	await modal.addLog();
+	await expect(modal.lines()).toHaveCount(1);
+	await expect(modal.metric(0, "sets")).toHaveValue("1");
+	await expect(modal.metric(0, "reps")).toHaveValue("10");
+	await expect(modal.metric(0, "kg")).toHaveValue("20");
+	await expect(modal.done(0)).toBeChecked();
+	await modal.fillMetric(0, "sets", 3);
+	await addLogWith(modal, 1, [4, 8, 25]);
+	await expect(modal.lines()).toHaveCount(2);
+
+	// Tapping a level saves the lines with it and closes the modal; on a past day it is done (M-12)
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -2, [
+		["log", "3-10-20"],
+		["log", "4-8-25"],
+	]);
+	await days.expectLevel(TARGET, -2, "done");
+
+	// All of it is still there after a reload, and the modal shows it (M-11)
+	await page.reload();
+	await new TrackerPage(page).expectVisible();
+	await days.expectLines(TARGET, -2, [
+		["log", "3-10-20"],
+		["log", "4-8-25"],
+	]);
+	await days.expectLevel(TARGET, -2, "done");
+	await days.open(TARGET, -2);
+	await modal.expectOpen("Edit entry");
+	await expect(modal.lines()).toHaveCount(2);
+	await expect(modal.metric(1, "kg")).toHaveValue("25");
+	await modal.expectLevelState("Hard", "true");
+	await modal.expectLevelState("Light", "false");
+	await modal.cancel();
+	await modal.expectClosed();
+});
+
+test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan with the switch, then a log, then Clear level", async ({
+	page,
+}) => {
+	expectedToFail();
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+
+	// Today offers both Add log and Add plan; the switch starts at Logging (M-13, M-16)
+	await days.open(TARGET, 0);
+	await modal.expectOpen("Add entry");
+	await expect(modal.addLogButton).toBeVisible();
+	await expect(modal.addPlanButton).toBeVisible();
+	await modal.expectLogging(true);
+
+	// A plan is an unticked line; with the switch at Planning the tapped level is planned
+	await modal.addPlan();
+	await expect(modal.done(0)).not.toBeChecked();
+	await modal.switchTo("Planning");
+	await modal.tapLevel("Medium");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, 0, [["plan", "1-10-20"]]);
+	await days.expectLevel(TARGET, 0, "planned");
+	// Medium recovers for 1 day: tomorrow carries a planned tail, and the level's own cell carries none (T-7, T-9)
+	await days.expectTail(TARGET, 1, "planned");
+	await days.expectTail(TARGET, 0, null);
+
+	// Reopened, the switch is back at Logging and the level shows as planned (M-11, M-13)
+	await days.open(TARGET, 0);
+	await modal.expectOpen("Edit entry");
+	await modal.expectLogging(true);
+	await modal.expectLevelState("Medium", "mixed");
+
+	// Add a log, and tap Hard at Logging: the level is now done
+	await modal.addLog();
+	await expect(modal.lines()).toHaveCount(2);
+	await expect(modal.done(1)).toBeChecked();
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, 0, [
+		["plan", "1-10-20"],
+		["log", "1-10-20"],
+	]);
+	await days.expectLevel(TARGET, 0, "done");
+	await days.expectTail(TARGET, 1, "done");
+	await days.expectTail(TARGET, 2, "done");
+
+	// Clear level removes the level, saves and closes; the lines stay (M-14)
+	await days.open(TARGET, 0);
+	await modal.expectLevelState("Hard", "true");
+	await modal.clearLevel();
+	await modal.expectClosed();
+	await days.expectLevel(TARGET, 0, null);
+	await days.expectTail(TARGET, 1, null);
+	await days.expectLines(TARGET, 0, [
+		["plan", "1-10-20"],
+		["log", "1-10-20"],
+	]);
+	await days.open(TARGET, 0);
+	await modal.expectOpen("Edit entry");
+	await expect(modal.clearLevelButton).toHaveCount(0);
+	await modal.cancel();
+});
+
+test("M-6, M-8, M-9, M-12, M-20, T-8: a future plan stays a plan when the clock moves on, and is then ticked done", async ({
+	page,
+}) => {
+	expectedToFail();
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await page.clock.install({ time: new Date("2026-12-10T10:00:00Z") });
+	await openAsGuest(page);
+
+	// A future day offers Add plan but not Add log; its plan can't be ticked done (M-6, M-8)
+	await days.open(TARGET, 2);
+	await modal.expectOpen("Add entry");
+	await expect(modal.addPlanButton).toBeVisible();
+	await expect(modal.addLogButton).toHaveCount(0);
+	await modal.addPlan();
+	await expect(modal.done(0)).not.toBeChecked();
+	await expect(modal.done(0)).toBeDisabled();
+	await modal.fillMetric(0, "sets", 5);
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectLines(TARGET, 2, [["plan", "5-10-20"]]);
+
+	// Three days later that day is in the past: the plan is still a plan (M-9)
+	await page.clock.setSystemTime(new Date("2026-12-13T10:00:00Z"));
+	await page.reload();
+	await new TrackerPage(page).expectVisible();
+	await days.expectLines(TARGET, -1, [["plan", "5-10-20"]]);
+
+	// and it can be ticked done on the past day
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Edit entry");
+	await expect(modal.done(0)).not.toBeChecked();
+	await expect(modal.done(0)).toBeEnabled();
+	await modal.done(0).check();
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+});
+
+test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, and Cancel leaves the destination as it was", async ({
+	page,
+}) => {
+	expectedToFail();
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+
+	// Duplicate is disabled on an empty cell (M-18)
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await expect(modal.duplicateButton).toBeDisabled();
+	await modal.cancel();
+	await modal.expectClosed();
+
+	// The destination: a log and a Light level two days ago
+	await days.open(TARGET, -2);
+	await modal.expectOpen("Add entry");
+	await addLogWith(modal, 0, [9, 9, 9]);
+	await modal.tapLevel("Light");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -2, [["log", "9-9-9"]]);
+
+	// The source: a different log and a Medium level yesterday
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await addLogWith(modal, 0, [5, 10, 20]);
+	await modal.tapLevel("Medium");
+	await modal.expectClosed();
+
+	// Pick mode: Escape cancels, and the source's modal returns (D-1)
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Edit entry");
+	await modal.duplicate();
+	await modal.expectPicking(true);
+	await expect(modal.dialog).toHaveCount(0);
+	await page.keyboard.press("Escape");
+	await modal.expectPicking(false);
+	await modal.expectOpen("Edit entry");
+	await expect(modal.metric(0, "sets")).toHaveValue("5");
+
+	// Pick the filled cell: the app asks to confirm (D-3), then the modal opens on the destination with a copy (D-2)
+	await modal.duplicate();
+	await modal.expectPicking(true);
+	await (await days.cell(TARGET, -2)).click();
+	await expect(modal.confirm).toBeVisible();
+	await modal.continueReplace();
+	await expect(modal.confirm).toHaveCount(0);
+	await expect(modal.lines()).toHaveCount(1);
+	await expect(modal.metric(0, "sets")).toHaveValue("5");
+	await expect(modal.metric(0, "reps")).toHaveValue("10");
+	await expect(modal.metric(0, "kg")).toHaveValue("20");
+	await modal.expectLevelState("Medium", "true");
+
+	// Nothing was written yet; Cancel leaves the destination as it was (D-2, M-19)
+	await days.expectLines(TARGET, -2, [["log", "9-9-9"]]);
+	await modal.cancel();
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -2, [["log", "9-9-9"]]);
+	await days.expectLevel(TARGET, -2, "done");
+	await days.open(TARGET, -2);
+	await modal.expectLevelState("Light", "true");
+	await modal.expectLevelState("Medium", "false");
+	await modal.cancel();
+	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+});
+
+test("M-17: Delete removes the entry at once, and Undo restores it", async ({ page }) => {
+	expectedToFail();
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+
+	// Delete is disabled on an empty cell
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await expect(modal.deleteButton).toBeDisabled();
+	await modal.cancel();
+
+	// An entry with a log and a level
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await addLogWith(modal, 0, [3, 10, 20]);
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+
+	// Delete: no confirmation, the modal closes, the cell is empty and a toast offers Undo and Dismiss
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Edit entry");
+	await modal.delete();
+	await modal.expectClosed();
+	await days.expectEmpty(TARGET, -1);
+	await expect(modal.toast).toBeVisible();
+	await expect(modal.dismissButton).toBeVisible();
+
+	// Undo restores the lines and the level, and the toast goes
+	await modal.undo();
+	await expect(modal.toast).toHaveCount(0);
+	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLevel(TARGET, -1, "done");
+
+	// The restored entry is stored again: it survives a reload
+	await page.reload();
+	await new TrackerPage(page).expectVisible();
+	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLevel(TARGET, -1, "done");
+
+	// Dismiss only closes the toast: the entry stays deleted
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Edit entry");
+	await modal.delete();
+	await expect(modal.toast).toBeVisible();
+	await modal.dismiss();
+	await expect(modal.toast).toHaveCount(0);
+	await days.expectEmpty(TARGET, -1);
+});
+
+test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across two browsers", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	expectedToFail();
+	const account = new AccountPage(page);
+	const api = new ApiLog(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+
+	// Browser A: sign up, log a line with a done level on a past day, plan a line with a planned level today
+	const user = await account.signUp("Entries");
+	await tracker.expectVisible();
+
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await addLogWith(modal, 0, [4, 6, 30]);
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	expect(
+		(
+			await api.waitForPush(
+				(c) =>
+					c.type === "entry" &&
+					c.data?.level?.done === true &&
+					c.data.details.length === 1 &&
+					c.data.details[0].done === true
+			)
+		).status
+	).toBe(200);
+
+	await days.open(TARGET, 0);
+	await modal.expectOpen("Add entry");
+	await modal.addPlan();
+	await modal.switchTo("Planning");
+	await modal.tapLevel("Medium");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, 0, [["plan", "1-10-20"]]);
+	await days.expectLevel(TARGET, 0, "planned");
+	expect(
+		(
+			await api.waitForPush(
+				(c) =>
+					c.type === "entry" &&
+					c.data?.level?.done === false &&
+					c.data.details.length === 1 &&
+					c.data.details[0].done === false
+			)
+		).status
+	).toBe(200);
+	await tracker.expectSync("synced");
+
+	// Browser B: signs in and sees the same lines and level states
+	const second = await newContext();
+	try {
+		const pageB = await second.newPage();
+		watch(pageB);
+		const accountB = new AccountPage(pageB);
+		const trackerB = new TrackerPage(pageB);
+		const apiB = new ApiLog(pageB);
+		const daysB = new TrackerDays(pageB);
+		const modalB = new EntryModal(pageB);
+
+		await accountB.goto();
+		await accountB.login(user);
+		await trackerB.expectVisible();
+		await trackerB.expectSync("synced");
+		await pageB.reload();
+		await trackerB.expectVisible();
+		await daysB.expectLines(TARGET, -1, [["log", "4-6-30"]]);
+		await daysB.expectLevel(TARGET, -1, "done");
+		await daysB.expectLines(TARGET, 0, [["plan", "1-10-20"]]);
+		await daysB.expectLevel(TARGET, 0, "planned");
+
+		// B logs today: ticks the plan done and taps Hard at Logging; the level becomes done
+		await daysB.open(TARGET, 0);
+		await modalB.expectOpen("Edit entry");
+		await modalB.expectLevelState("Medium", "mixed");
+		await modalB.done(0).check();
+		await modalB.tapLevel("Hard");
+		await modalB.expectClosed();
+		await daysB.expectLines(TARGET, 0, [["log", "1-10-20"]]);
+		await daysB.expectLevel(TARGET, 0, "done");
+		expect(
+			(
+				await apiB.waitForPush(
+					(c) =>
+						c.type === "entry" &&
+						c.data?.level?.done === true &&
+						c.data.details[0]?.done === true &&
+						c.data.details.length === 1
+				)
+			).status
+		).toBe(200);
+		await trackerB.expectSync("synced");
+
+		// A picks it up when the browser comes back online, without a reload
+		await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+		await days.expectLines(TARGET, 0, [["log", "1-10-20"]]);
+		await days.expectLevel(TARGET, 0, "done");
+		await days.expectLines(TARGET, -1, [["log", "4-6-30"]]);
+	} finally {
+		await second.close();
+	}
+});

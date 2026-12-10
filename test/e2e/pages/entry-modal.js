@@ -1,0 +1,144 @@
+import { expect } from "@playwright/test";
+
+// The Entry modal (spec: tracker.md "Entry modal", M-1 to M-22) and the Duplicate pick mode (D-1 to D-5). Accessible
+// names follow the M4a brief (#160); #162 builds the modal to them.
+export class EntryModal {
+	constructor(page) {
+		this.page = page;
+		this.dialog = page.getByRole("dialog");
+		this.title = this.dialog.getByRole("heading", { name: /^(Add|Edit) entry$/ });
+		this.notes = this.dialog.getByRole("textbox", { name: "Notes", exact: true });
+		this.details = this.dialog.getByRole("list", { name: "Details", exact: true });
+		this.addLogButton = this.dialog.getByRole("button", { name: "Add log", exact: true });
+		this.addPlanButton = this.dialog.getByRole("button", { name: "Add plan", exact: true });
+		this.levelGroup = this.dialog.getByRole("group", { name: "Level", exact: true });
+		this.customButton = this.levelGroup.getByRole("button", { name: "Custom" });
+		this.loggingSwitch = this.levelGroup.getByRole("switch", { name: "Logging" });
+		this.clearLevelButton = this.dialog.getByRole("button", { name: "Clear level", exact: true });
+		this.deleteButton = this.dialog.getByRole("button", { name: "Delete", exact: true });
+		this.duplicateButton = this.dialog.getByRole("button", { name: "Duplicate", exact: true });
+		this.cancelButton = this.dialog.getByRole("button", { name: "Cancel", exact: true });
+		this.saveButton = this.dialog.getByRole("button", { name: "Save", exact: true });
+
+		// The Delete toast (M-17): the status region that holds an Undo button
+		this.toast = page
+			.getByRole("status")
+			.filter({ has: page.getByRole("button", { name: "Undo", exact: true }) });
+		this.undoButton = this.toast.getByRole("button", { name: "Undo", exact: true });
+		this.dismissButton = this.toast.getByRole("button", { name: "Dismiss", exact: true });
+
+		// Duplicate (D-1, D-3)
+		this.pickBanner = page.getByRole("status").filter({ hasText: "Pick a day to copy to" });
+		this.pickCancelButton = this.pickBanner.getByRole("button", { name: "Cancel", exact: true });
+		this.confirm = page.getByRole("alertdialog");
+		this.continueButton = this.confirm.getByRole("button", { name: "Continue", exact: true });
+		this.confirmCancelButton = this.confirm.getByRole("button", { name: "Cancel", exact: true });
+	}
+
+	async expectOpen(title) {
+		await expect(this.title).toHaveText(title);
+	}
+
+	async expectClosed() {
+		await expect(this.dialog).toHaveCount(0);
+	}
+
+	lines() {
+		return this.details.getByRole("listitem");
+	}
+
+	line(index) {
+		return this.lines().nth(index);
+	}
+
+	metric(index, label) {
+		return this.line(index).getByRole("spinbutton", { name: label, exact: true });
+	}
+
+	done(index) {
+		return this.line(index).getByRole("checkbox", { name: "Done", exact: true });
+	}
+
+	removeButton(index) {
+		return this.line(index).getByRole("button", { name: "Remove", exact: true });
+	}
+
+	async fillMetric(index, label, value) {
+		await this.metric(index, label).fill(String(value));
+	}
+
+	async addLog() {
+		await this.addLogButton.click();
+	}
+
+	async addPlan() {
+		await this.addPlanButton.click();
+	}
+
+	// One button per level, named by its label (the name may carry the recovery too)
+	level(label) {
+		return this.levelGroup.getByRole("button", { name: label });
+	}
+
+	// Tapping a level saves the entry and closes the modal (M-12)
+	async tapLevel(label) {
+		await this.level(label).click();
+	}
+
+	// aria-pressed: "mixed" for planned, "true" for done, "false" otherwise (M-11, M-16)
+	async expectLevelState(label, state) {
+		await expect(this.level(label)).toHaveAttribute("aria-pressed", state);
+	}
+
+	// The Planning / Logging switch, today only (M-13): checked is Logging
+	async expectLogging(logging) {
+		await expect(this.loggingSwitch).toHaveAttribute("aria-checked", String(logging));
+	}
+
+	async switchTo(mode) {
+		const logging = mode === "Logging";
+		if ((await this.loggingSwitch.getAttribute("aria-checked")) !== String(logging))
+			await this.loggingSwitch.click();
+		await this.expectLogging(logging);
+	}
+
+	async clearLevel() {
+		await this.clearLevelButton.click();
+	}
+
+	async save() {
+		await this.saveButton.click();
+	}
+
+	async cancel() {
+		await this.cancelButton.click();
+	}
+
+	async delete() {
+		await this.deleteButton.click();
+	}
+
+	async duplicate() {
+		await this.duplicateButton.click();
+	}
+
+	async undo() {
+		await this.undoButton.click();
+	}
+
+	async dismiss() {
+		await this.dismissButton.click();
+	}
+
+	async expectPicking(picking) {
+		await expect(this.pickBanner).toHaveCount(picking ? 1 : 0);
+	}
+
+	async cancelPicking() {
+		await this.pickCancelButton.click();
+	}
+
+	async continueReplace() {
+		await this.continueButton.click();
+	}
+}
