@@ -7,14 +7,14 @@ import { describe, expect, it } from "vitest";
 
 import { NOW, SECRET, SQUATS, STRETCH, seedEntry, sleep, stored } from "./entry-support.js";
 import { renderApp } from "./render.jsx";
-import { startLocal, withProtocol } from "./seed.js";
+import { startGuest, withProtocol } from "./seed.js";
 
 const OWN = "00000000-0000-4000-8000-0000000000b1"; // squats, secret (hidden), stretch
 const OTHER = "00000000-0000-4000-8000-0000000000b2"; // stretch: shares it with OWN
 
 // Two protocols and one entry for each of OWN's targets, today
 const seed = async () => {
-	await startLocal();
+	await startGuest();
 	await withProtocol(OWN, {
 		name: "Own protocol",
 		sources: [],
@@ -119,7 +119,7 @@ describe("Protocol editor: Add target (P-17)", () => {
 	});
 
 	it("P-19: at 30 targets, hidden ones included, Add target and Duplicate are disabled", async () => {
-		await startLocal();
+		await startGuest();
 		const thirty = Array.from({ length: 30 }, (_, i) => ({
 			...SQUATS,
 			id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`,

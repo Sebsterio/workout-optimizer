@@ -5,7 +5,7 @@ import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 
-test("duplicate the standard protocol, rename it, change descriptions, and keep it after a reload", async ({ page }) => {
+test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descriptions, and keep it after a reload", async ({ page }) => {
 	const stamp = Date.now();
 	const copyName = `Copy ${stamp}`;
 	const description = `Described ${stamp}`;

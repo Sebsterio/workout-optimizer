@@ -105,7 +105,7 @@ is $0.
 ## M6: v1 features (outline)
 - Multi-device sync correctness, with conflict tests.
 - Basic statistics. A chart library, if any, loads lazily with its route; aggregates are precomputed in Dexie.
-- A hardened public library. Decide what saving your own public program should do: today it adds a second private
+- A hardened public library. Decide what saving your own public protocol should do: today it adds a second private
   row with the same name (found in M2). The list query gets a MongoDB index, `.lean()` reads and pagination.
   From the spec: More loads the next page (P-9), the preview and editor show a protocol's sources (P-14, P-12), and
   the publisher sets "Allow others to republish" (P-32). M4a stores the fields.

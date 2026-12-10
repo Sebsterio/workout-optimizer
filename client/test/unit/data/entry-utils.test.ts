@@ -19,11 +19,11 @@ const entry = (date: string, recovery: number, done = true) =>
 	entryData(date, TARGET_X, { details: [], level: entryLevel(2, recovery, done) });
 
 describe("getRecoveryLevel", () => {
-	it("is null without entries", () => {
+	it("T-7: is null without entries", () => {
 		expect(getRecoveryLevel("2026-12-04", [], 5)).toBeNull();
 	});
 
-	it("yesterday's entry with recovery 3 leaves 3 days of recovery today", () => {
+	it("T-7: yesterday's entry with recovery 3 leaves 3 days of recovery today", () => {
 		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 3)], 3)).toEqual({
 			today: 3,
 			initial: 3,
@@ -31,7 +31,7 @@ describe("getRecoveryLevel", () => {
 		});
 	});
 
-	it("the recovery shrinks by a day for every day back", () => {
+	it("T-7: the recovery shrinks by a day for every day back", () => {
 		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-02", 3)], 3)).toEqual({
 			today: 2,
 			initial: 3,
@@ -44,11 +44,11 @@ describe("getRecoveryLevel", () => {
 		});
 	});
 
-	it("is null once the recovery is used up", () => {
+	it("T-7: is null once the recovery is used up", () => {
 		expect(getRecoveryLevel("2026-12-04", [entry("2026-11-30", 3)], 4)).toBeNull();
 	});
 
-	it("is null for a level without recovery", () => {
+	it("T-7: is null for a level without recovery", () => {
 		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 0)], 3)).toBeNull();
 	});
 
@@ -75,7 +75,7 @@ describe("getRecoveryLevel", () => {
 		).toBeNull();
 	});
 
-	it("a planned level casts a planned tail", () => {
+	it("T-7: a planned level casts a planned tail", () => {
 		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 3, false)], 3)).toEqual({
 			today: 3,
 			initial: 3,
@@ -83,7 +83,7 @@ describe("getRecoveryLevel", () => {
 		});
 	});
 
-	it("reads the entry's snapshot, whatever the levelId names", () => {
+	it("M-21, T-7: reads the entry's snapshot, whatever the levelId names", () => {
 		const snapshot = entryData("2026-12-03", TARGET_X, {
 			details: [],
 			level: entryLevel(2, 3, true, "l-deleted"),
@@ -95,12 +95,12 @@ describe("getRecoveryLevel", () => {
 		});
 	});
 
-	it("an entry with level null casts nothing", () => {
+	it("T-7: an entry with level null casts nothing", () => {
 		const plain = entryData("2026-12-03", TARGET_X, { level: null });
 		expect(getRecoveryLevel("2026-12-04", [plain], 3)).toBeNull();
 	});
 
-	it("takes the entry that leaves the most recovery", () => {
+	it("T-9: takes the entry that leaves the most recovery", () => {
 		const entries = [entry("2026-12-03", 1), entry("2026-12-01", 5)]; // 1 left from yesterday, 3 left from 3 days ago
 		expect(getRecoveryLevel("2026-12-04", entries, 5)).toEqual({
 			today: 3,

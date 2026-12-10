@@ -7,7 +7,7 @@ import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocol
 export const withStandardProtocol = () => ensureStarter();
 
 // The user chose "Continue as guest"
-export const startLocal = async () => {
+export const startGuest = async () => {
 	await ensureStarter();
 	await setMode("guest");
 };

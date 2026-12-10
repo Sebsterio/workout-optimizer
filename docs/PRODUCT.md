@@ -22,13 +22,14 @@ constraints.
 
 ## v1 scope ([ADR 0002](decisions/0002-v1-scope.md))
 Must have:
-- A tracker grid of fields × days with recovery shading. Users can add, edit and delete entries.
-- A program editor covering fields, levels, params and icons, with multiple saved programs.
+- A tracker grid of targets × days with recovery shading. Users can add, edit, delete and duplicate entries: lines
+  of details, each logged or planned, and a level, planned or done ([ADR 0032](decisions/0032-entry-model.md)).
+- A protocol editor covering targets, levels, metrics and icons, with multiple saved protocols.
 - Accounts with cloud sync that stays correct across multiple devices, with no silent data loss.
-- Local mode: the whole app works without an account. Signing up, or signing in to an existing account, keeps the
+- Guest mode: the whole app works without an account. Signing up, or signing in to an existing account, keeps the
   local data by merging it into the account ([ADR 0020](decisions/0020-sync-per-record.md)).
-- A public program library: publishing requires sign-in; anyone can browse and download.
-- Basic statistics, such as per-field history and streaks, replacing the "Coming soon" page.
+- A public protocol library: publishing requires sign-in; anyone can browse and download.
+- Basic statistics, such as per-target history and streaks, replacing the "Coming soon" page.
 - An installable PWA that works offline.
 - 2–3 preset themes built on design tokens (see Theming).
 - Account deletion that removes all of the user's data.
@@ -106,7 +107,8 @@ Salvage pointers (inspect at the theme milestone; reuse ideas, don't copy design
 - Sync bugs kept coming back. Each sync replaces the whole other copy (last write wins), with no conflict handling, so
   sync correctness is a v1 requirement with its own tests.
 - Deployment was fragile: about 10 fix commits on Heroku. Deploy a container built in CI and verify it on PR previews.
-- Program fields and log entries are stored as JSON strings, which blocks both validation and statistics.
+- The prototype stored program fields and log entries as JSON strings, which blocked both validation and statistics.
+  (Now typed records: [ADR 0021](decisions/0021-database-mongodb.md), [ADR 0032](decisions/0032-entry-model.md).)
 
 ## Data policy
 Start fresh. No user data from the 2020 database is migrated, and the old cluster is deleted or has its password

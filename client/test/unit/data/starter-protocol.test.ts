@@ -19,7 +19,7 @@ import { freshDatabasePerTest } from "../support/fresh-db.ts";
 freshDatabasePerTest();
 
 describe("the starter protocol constant", () => {
-	it("has the fixed id standard", () => {
+	it("P-8: has the fixed id standard", () => {
 		expect(STARTER_PROTOCOL_ID).toBe("standard");
 	});
 
@@ -28,7 +28,7 @@ describe("the starter protocol constant", () => {
 		expect(starterProtocol.name).toBe("Standard protocol");
 	});
 
-	it("has today's eight targets in today's order, with fixed ids standard-<letters>", () => {
+	it("P-8: has today's eight targets in today's order, with fixed ids standard-<letters>", () => {
 		expect(starterProtocol.targets.map((f) => [f.id, f.name])).toEqual([
 			["standard-cardio", "cardio"],
 			["standard-arms", "arms"],
@@ -41,7 +41,7 @@ describe("the starter protocol constant", () => {
 		]);
 	});
 
-	it("keeps today's levels: Light, Medium and Hard with intensities 1 to 3; cardio recovers in 0-0-1 days, the others in 0-1-2", () => {
+	it("P-8: keeps today's levels: Light, Medium and Hard with intensities 1 to 3; cardio recovers in 0-0-1 days, the others in 0-1-2", () => {
 		for (const f of starterProtocol.targets) {
 			expect(f.levels.map((l) => [l.label, l.intensity])).toEqual([
 				["Light", 1],
@@ -95,7 +95,7 @@ describe("the starter protocol constant", () => {
 });
 
 describe("ensureStarter", () => {
-	it("on the first start (an empty database) writes the starter protocol and settings pointing to it", async () => {
+	it("P-8: on the first start (an empty database) writes the starter protocol and settings pointing to it", async () => {
 		await ensureStarter();
 		expect(await db.protocols.toArray()).toEqual([
 			expect.objectContaining({ id: "standard", deleted: false, data: starterProtocol }),
@@ -141,7 +141,7 @@ describe("ensureStarter", () => {
 		expect(await db.protocols.get("standard")).toBeUndefined();
 	});
 
-	it("writes the starter again when every protocol has been deleted (only tombstones are left)", async () => {
+	it("P-7: writes the starter again when every protocol has been deleted (only tombstones are left)", async () => {
 		await saveProtocol(ID_A, protocolData("Mine"));
 		await db.protocols.update(ID_A, { deleted: true, data: undefined });
 		await ensureStarter();
@@ -152,7 +152,7 @@ describe("ensureStarter", () => {
 		expect((await db.settings.get("settings"))?.data).toEqual({ currentProtocolId: "standard" });
 	});
 
-	it("brings the starter back with a newer stamp after it was deleted by a tombstone", async () => {
+	it("P-7: brings the starter back with a newer stamp after it was deleted by a tombstone", async () => {
 		await ensureStarter();
 		await db.protocols.update("standard", { deleted: true, data: undefined }); // as a pulled tombstone would leave it
 		const tombstone = (await db.protocols.get("standard"))!;
