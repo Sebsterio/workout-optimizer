@@ -89,8 +89,8 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: Au
 				{/* My PTs: (component consiting of blocks - 1 for each connected PT) */}
 				<Heading small text="Feature currently unavailable" />
 				<Text>
-					By connecting with a PT, you authrize him/her to view and modify your program and exercise
-					log.
+					By connecting with a PT, you authrize him/her to view and modify your protocol and
+					exercise log.
 				</Text>
 				{emailInput("PT email")}
 				{passwordInput("Your password")}

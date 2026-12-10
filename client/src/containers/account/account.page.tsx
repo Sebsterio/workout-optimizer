@@ -8,13 +8,13 @@ import type { AuthFormMode } from "./components/auth-form/auth-form";
 
 interface AccountPageProps {
 	user: SessionUser | null;
-	isLocal: boolean;
+	isGuest: boolean;
 	logout: () => void;
 	skipAuth: () => void;
 	clearError: () => void;
 }
 
-const AccountPage = ({ user, isLocal, logout, skipAuth, clearError }: AccountPageProps) => {
+const AccountPage = ({ user, isGuest, logout, skipAuth, clearError }: AccountPageProps) => {
 	const [form, setForm] = useState<AuthFormMode | null>(null);
 
 	const openForm = (mode: AuthFormMode) => {
@@ -43,7 +43,7 @@ const AccountPage = ({ user, isLocal, logout, skipAuth, clearError }: AccountPag
 				<Stack compact>
 					<Button text="Log in" handler={() => openForm("login")} />
 					<Button text="Create account" handler={() => openForm("register")} />
-					<Button text="Use offline" handler={skipAuth} disabled={isLocal} />
+					<Button text="Continue as guest" handler={skipAuth} disabled={isGuest} />
 				</Stack>
 			)}
 		</Page>

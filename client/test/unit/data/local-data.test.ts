@@ -3,51 +3,56 @@
 //
 // Contract these tests fix:
 //   @/data/local-data.ts  clearLocalData(database = db): Promise<void>   empties every table, then writes the starter
-//                                                                        program and settings again (ensureStarter)
-//                         enqueueAll(database = db): Promise<void>       one outbox entry per program, log entry and
+//                                                                        protocol and settings again (ensureStarter)
+//                         enqueueAll(database = db): Promise<void>       one outbox entry per protocol, entry and
 //                                                                        settings record (tombstones too), each with the
 //                                                                        record's own stamp (no new stamps), and the cursor
 //                                                                        reset to 0, in one transaction
-//                         removeLegacyStorage(storage = localStorage): void   removes `persist:root` and `persist:programs`
-//   @/data/meta.ts        getMode(database = db): Promise<"local" | "account" | undefined>; setMode(mode, database = db)
+//                         removeLegacyStorage(storage = localStorage): void   removes `persist:root` and `persist:protocols`
+//   @/data/meta.ts        getMode(database = db): Promise<"guest" | "account" | undefined>; setMode(mode, database = db)
 //                         getCursor(database = db): Promise<number> (0 when never stored); setCursor(n, database = db)
 //                         countPending(database = db): Promise<number> (the outbox size)
 import { db } from "@/data/db.ts";
 import { clearLocalData, enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
-import { saveLogEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/log.ts";
 import { countPending, getCursor, getMode, getNode, setCursor, setMode } from "@/data/meta.ts";
-import { deleteProgram, ensureStarter, saveProgram, setCurrentProgram } from "@/data/programs.ts";
-import { starterProgram } from "@/data/starter-program.ts";
+import {
+	deleteProtocol,
+	ensureStarter,
+	saveProtocol,
+	setCurrentProtocol,
+} from "@/data/protocols.ts";
+import { starterProtocol } from "@/data/starter-protocol.ts";
 import { describe, expect, it } from "vitest";
 
-import { FIELD_X, ID_A, ID_B, logData, programData } from "../support/builders.ts";
+import { ID_A, ID_B, TARGET_X, logData, protocolData } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
 
 const populate = async () => {
 	await ensureStarter();
-	await saveProgram(ID_A, programData("Mine"));
-	await setCurrentProgram(ID_A);
-	await saveLogEntry("2026-12-04", FIELD_X, logData("2026-12-04", FIELD_X));
+	await saveProtocol(ID_A, protocolData("Mine"));
+	await setCurrentProtocol(ID_A);
+	await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
 	await setMode("account");
 	await setCursor(9);
 };
 
 describe("clearLocalData", () => {
-	it("removes every program, log entry and tombstone of the user, and the starter program is written again", async () => {
+	it("removes every protocol, entry and tombstone of the user, and the starter protocol is written again", async () => {
 		await populate();
-		await saveProgram(ID_B, programData("Gone"));
-		await deleteProgram(ID_B);
+		await saveProtocol(ID_B, protocolData("Gone"));
+		await deleteProtocol(ID_B);
 		await clearLocalData();
-		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
-		expect(await db.programs.get("standard")).toMatchObject({
+		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
+		expect(await db.protocols.get("standard")).toMatchObject({
 			deleted: false,
-			data: starterProgram,
+			data: starterProtocol,
 		});
-		expect(await db.logEntries.count()).toBe(0);
+		expect(await db.entries.count()).toBe(0);
 		expect((await db.settings.toArray()).map((s) => s.data)).toEqual([
-			{ currentProgramId: "standard" },
+			{ currentProtocolId: "standard" },
 		]);
 	});
 
@@ -55,7 +60,7 @@ describe("clearLocalData", () => {
 		await populate();
 		await clearLocalData();
 		const keys = (await db.outbox.toArray()).map((e) => e.key).sort();
-		expect(keys.every((k) => ["program:standard", "settings:settings"].includes(k))).toBe(true);
+		expect(keys.every((k) => ["protocol:standard", "settings:settings"].includes(k))).toBe(true);
 	});
 
 	it("empties meta: no mode (the start screen shows again) and the cursor is back to 0", async () => {
@@ -69,29 +74,29 @@ describe("clearLocalData", () => {
 	it("leaves a database that works: the next write is stamped and queued", async () => {
 		await populate();
 		await clearLocalData();
-		await saveProgram(ID_A, programData("New"));
-		expect(await db.outbox.get(`program:${ID_A}`)).toBeDefined();
+		await saveProtocol(ID_A, protocolData("New"));
+		expect(await db.outbox.get(`protocol:${ID_A}`)).toBeDefined();
 		expect(await getNode()).toMatch(/^[0-9a-f]{16}$/);
 	});
 });
 
 describe("enqueueAll", () => {
-	it("queues every program, log entry and settings record with the record's own stamp", async () => {
+	it("queues every protocol, entry and settings record with the record's own stamp", async () => {
 		await populate();
-		await saveLogEntry("2026-12-03", FIELD_X, logData("2026-12-03", FIELD_X));
+		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
 		await db.outbox.clear(); // as if everything had been sent earlier
 		await enqueueAll();
 		const entries = await db.outbox.orderBy("key").toArray();
 		expect(entries.map((e) => e.key)).toEqual([
-			`logEntry:2026-12-03:${FIELD_X}`,
-			`logEntry:2026-12-04:${FIELD_X}`,
-			`program:${ID_A}`,
-			"program:standard",
+			`entry:2026-12-03:${TARGET_X}`,
+			`entry:2026-12-04:${TARGET_X}`,
+			`protocol:${ID_A}`,
+			"protocol:standard",
 			"settings:settings",
 		]);
 		const stamps = new Map<string, string>([
-			...(await db.programs.toArray()).map((r): [string, string] => [`program:${r.id}`, r.hlc]),
-			...(await db.logEntries.toArray()).map((r): [string, string] => [`logEntry:${r.id}`, r.hlc]),
+			...(await db.protocols.toArray()).map((r): [string, string] => [`protocol:${r.id}`, r.hlc]),
+			...(await db.entries.toArray()).map((r): [string, string] => [`entry:${r.id}`, r.hlc]),
 			...(await db.settings.toArray()).map((r): [string, string] => [`settings:${r.id}`, r.hlc]),
 		]);
 		for (const entry of entries) {
@@ -103,11 +108,11 @@ describe("enqueueAll", () => {
 
 	it("queues tombstones too, so a deletion made before sign-in reaches the server", async () => {
 		await populate();
-		await saveLogEntry("2026-12-04", FIELD_X, null);
+		await saveEntry("2026-12-04", TARGET_X, null);
 		await db.outbox.clear();
 		await enqueueAll();
-		const tombstone = (await db.logEntries.toArray())[0]!;
-		expect((await db.outbox.get(`logEntry:2026-12-04:${FIELD_X}`))?.hlc).toBe(tombstone.hlc);
+		const tombstone = (await db.entries.toArray())[0]!;
+		expect((await db.outbox.get(`entry:2026-12-04:${TARGET_X}`))?.hlc).toBe(tombstone.hlc);
 	});
 
 	it("resets the cursor to 0", async () => {
@@ -119,10 +124,10 @@ describe("enqueueAll", () => {
 
 	it("does not change the records or the clock", async () => {
 		await populate();
-		const programs = await db.programs.toArray();
+		const protocols = await db.protocols.toArray();
 		const clock = (await db.meta.get("clock"))?.value;
 		await enqueueAll();
-		expect(await db.programs.toArray()).toEqual(programs);
+		expect(await db.protocols.toArray()).toEqual(protocols);
 		expect((await db.meta.get("clock"))?.value).toBe(clock);
 	});
 });
@@ -130,8 +135,8 @@ describe("enqueueAll", () => {
 describe("mode, cursor and pending count in meta", () => {
 	it("the mode is absent before the start screen, then local or account", async () => {
 		expect(await getMode()).toBeUndefined();
-		await setMode("local");
-		expect(await getMode()).toBe("local");
+		await setMode("guest");
+		expect(await getMode()).toBe("guest");
 		await setMode("account");
 		expect(await getMode()).toBe("account");
 	});
@@ -145,9 +150,9 @@ describe("mode, cursor and pending count in meta", () => {
 
 	it("the pending count is the number of outbox entries", async () => {
 		expect(await countPending()).toBe(0);
-		await saveProgram(ID_A, programData("A"));
-		await saveProgram(ID_B, programData("B"));
-		await saveProgram(ID_A, programData("A2"));
+		await saveProtocol(ID_A, protocolData("A"));
+		await saveProtocol(ID_B, protocolData("B"));
+		await saveProtocol(ID_A, protocolData("A2"));
 		expect(await countPending()).toBe(2);
 	});
 });
@@ -155,11 +160,11 @@ describe("mode, cursor and pending count in meta", () => {
 describe("removeLegacyStorage", () => {
 	it("removes the old redux-persist keys and leaves other keys alone (ADR 0013: no migration)", () => {
 		localStorage.setItem("persist:root", "{}");
-		localStorage.setItem("persist:programs", "{}");
+		localStorage.setItem("persist:protocols", "{}");
 		localStorage.setItem("theme", "dark");
 		removeLegacyStorage();
 		expect(localStorage.getItem("persist:root")).toBeNull();
-		expect(localStorage.getItem("persist:programs")).toBeNull();
+		expect(localStorage.getItem("persist:protocols")).toBeNull();
 		expect(localStorage.getItem("theme")).toBe("dark");
 		localStorage.clear();
 	});

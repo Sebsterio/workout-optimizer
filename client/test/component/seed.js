@@ -1,15 +1,15 @@
 // Database seeding helpers shared by the component tests (the database itself is fresh for every test, setup.js).
 import { db } from "@/data/db.ts";
 import { setMeta, setMode } from "@/data/meta.ts";
-import { ensureStarter, saveProgram, setCurrentProgram } from "@/data/programs.ts";
+import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 
-// The app's first start: the starter program is saved (App does this at startup)
-export const withStandardProgram = () => ensureStarter();
+// The app's first start: the starter protocol is saved (App does this at startup)
+export const withStandardProtocol = () => ensureStarter();
 
-// The user chose "Use offline"
+// The user chose "Continue as guest"
 export const startLocal = async () => {
 	await ensureStarter();
-	await setMode("local");
+	await setMode("guest");
 };
 
 // The user is signed in (pair with `renderApp(url, { user })`)
@@ -21,25 +21,25 @@ export const startAccount = async () => {
 
 export const user = { id: "u1", name: "Ann" };
 
-// A program of the user's own, with the fields given
-export const withProgram = async (id, data, { current = false } = {}) => {
-	await saveProgram(id, { description: "", ...data });
-	if (current) await setCurrentProgram(id);
+// A protocol of the user's own, with the targets given
+export const withProtocol = async (id, data, { current = false } = {}) => {
+	await saveProtocol(id, { description: "", ...data });
+	if (current) await setCurrentProtocol(id);
 };
 
-export const field = (id, name, extra = {}) => ({
+export const target = (id, name, extra = {}) => ({
 	id,
 	name,
 	icon: "arms",
 	levels: [
-		{ id: "l-light", label: "Light", intensity: 1, rest: 0 },
-		{ id: "l-hard", label: "Hard", intensity: 3, rest: 2 },
+		{ id: "l-light", label: "Light", intensity: 1, recovery: 0 },
+		{ id: "l-hard", label: "Hard", intensity: 3, recovery: 2 },
 	],
-	params: [
+	metrics: [
 		{ id: "p-sets", label: "sets", type: "number", default: 3 },
 		{ id: "p-done", label: "done", type: "checkbox" },
 	],
 	...extra,
 });
 
-export const savedProgram = (id) => db.programs.get(id);
+export const savedProtocol = (id) => db.protocols.get(id);

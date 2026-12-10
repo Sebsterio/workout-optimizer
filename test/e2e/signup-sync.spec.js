@@ -2,8 +2,8 @@ import { expect, test } from "./fixtures.js";
 import { App } from "./pages/app.js";
 import { AccountPage } from "./pages/account.js";
 import { ApiLog } from "./pages/network.js";
-import { ProgramEditor } from "./pages/program-editor.js";
-import { ProgramsPage } from "./pages/programs.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
+import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 test("sign up, sync an entry, reload, and see it from a second browser", async ({ page, newContext, watch }) => {
@@ -35,11 +35,11 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	// An entry made signed in is sent to the server by the sync service, a moment after it is saved
 	await app.goTo("Tracker");
 	await tracker.expectVisible();
-	await tracker.addEntry({ field: "arms", level: "Hard" });
+	await tracker.addEntry({ target: "arms", level: "Hard" });
 	await tracker.expectEntry("arms");
-	expect((await api.waitForPush((c) => c.type === "logEntry")).status).toBe(200);
+	expect((await api.waitForPush((c) => c.type === "entry")).status).toBe(200);
 	await tracker.expectSync("synced");
-	expect(api.pushed().filter((c) => c.type === "logEntry").map((c) => c.data.fieldId)).toEqual(["standard-arms"]);
+	expect(api.pushed().filter((c) => c.type === "entry").map((c) => c.data.targetId)).toEqual(["standard-arms"]);
 
 	// Reload: the session is restored from its cookie, the entry is still there and the sync runs again
 	const beforeReload = api.mark();
@@ -74,10 +74,10 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	}
 });
 
-// #42 (https://github.com/Sebsterio/workout-optimizer/issues/42, superseded by per-record sync in M4 step 10): a program
-// made offline used to be lost when registering, because the update of a program with no remote copy rejected on 404
-// before the fallback to creating it. Every program is a record now, and registering uploads them all.
-test("registering after editing offline uploads the edited program, and it is there on a second browser", async ({ page, newContext, watch }) => {
+// #42 (https://github.com/Sebsterio/workout-optimizer/issues/42, superseded by per-record sync in M4 step 10): a protocol
+// made as a guest used to be lost when registering, because the update of a protocol with no remote copy rejected on 404
+// before the fallback to creating it. Every protocol is a record now, and registering uploads them all.
+test("registering after editing as a guest uploads the edited protocol, and it is there on a second browser", async ({ page, newContext, watch }) => {
 	const stamp = Date.now();
 	const user = { name: `Late ${stamp}`, email: `late-${stamp}@example.com`, password: "secret-pass-2" };
 	const copyName = `Offline copy ${stamp}`;
@@ -85,22 +85,22 @@ test("registering after editing offline uploads the edited program, and it is th
 	const api = new ApiLog(page);
 	const app = new App(page);
 	const account = new AccountPage(page);
-	const programs = new ProgramsPage(page);
-	const editor = new ProgramEditor(page);
+	const protocols = new ProtocolsPage(page);
+	const editor = new ProtocolEditor(page);
 
 	await account.goto();
-	await account.useOffline();
-	await app.goTo("Programs");
-	await programs.expectOpen();
-	await programs.duplicate("Standard program");
-	await programs.expectListed("Standard program (copy)");
-	await programs.edit("Standard program (copy)");
+	await account.continueAsGuest();
+	await app.goTo("Protocols");
+	await protocols.expectOpen();
+	await protocols.duplicate("Standard protocol");
+	await protocols.expectListed("Standard protocol (copy)");
+	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
 	await editor.rename(copyName);
 	await editor.save();
 	await editor.done();
-	await programs.expectListed(copyName);
-	// Offline mode never talks to the sync endpoint
+	await protocols.expectListed(copyName);
+	// Guest mode never talks to the sync endpoint
 	expect(api.requestedPaths("/api/sync")).toEqual([]);
 
 	await app.goTo("Account");
@@ -110,58 +110,58 @@ test("registering after editing offline uploads the edited program, and it is th
 	await account.expectWelcome(user.name);
 	await expect(app.alertText()).toHaveCount(0);
 	// Everything that was on the device went up: the edited copy among it
-	expect((await api.waitForPush((c) => c.type === "program" && c.data?.name === copyName)).status).toBe(200);
+	expect((await api.waitForPush((c) => c.type === "protocol" && c.data?.name === copyName)).status).toBe(200);
 
-	// A second browser signs in and has the program
+	// A second browser signs in and has the protocol
 	const second = await newContext();
 	try {
 		const page2 = await second.newPage();
 		watch(page2);
 		const app2 = new App(page2);
 		const account2 = new AccountPage(page2);
-		const programs2 = new ProgramsPage(page2);
+		const protocols2 = new ProtocolsPage(page2);
 
 		await account2.goto();
 		await account2.login(user);
 		await app2.expectHeaderVisible();
-		await app2.goTo("Programs");
-		await programs2.expectOpen();
-		await programs2.expectListed(copyName);
-		await programs2.expectListed("Standard program");
+		await app2.goTo("Protocols");
+		await protocols2.expectOpen();
+		await protocols2.expectListed(copyName);
+		await protocols2.expectListed("Standard protocol");
 	} finally {
 		await second.close();
 	}
 });
 
-// M4 step 10 (#96, Done when): the same account on two browsers shows the same program and entries, and an edit made
+// M4 step 10 (#96, Done when): the same account on two browsers shows the same protocol and entries, and an edit made
 // on one reaches the other.
-test("two browsers: the same program and entries after signing in, and an edit on B reaches A", async ({ page, newContext, watch }) => {
+test("two browsers: the same protocol and entries after signing in, and an edit on B reaches A", async ({ page, newContext, watch }) => {
 	const stamp = Date.now();
-	const programName = `Pair ${stamp}`;
+	const protocolName = `Pair ${stamp}`;
 	const renamed = `Pair renamed ${stamp}`;
 
 	const app = new App(page);
 	const account = new AccountPage(page);
-	const programs = new ProgramsPage(page);
-	const editor = new ProgramEditor(page);
+	const protocols = new ProtocolsPage(page);
+	const editor = new ProtocolEditor(page);
 	const tracker = new TrackerPage(page);
 
-	// Browser A: sign up, make a program the current one, log two entries
+	// Browser A: sign up, make a protocol the current one, log two entries
 	const user = await account.signUp("Pair");
-	await app.goTo("Programs");
-	await programs.expectOpen();
-	await programs.duplicate("Standard program");
-	await programs.edit("Standard program (copy)");
+	await app.goTo("Protocols");
+	await protocols.expectOpen();
+	await protocols.duplicate("Standard protocol");
+	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
-	await editor.rename(programName);
+	await editor.rename(protocolName);
 	await editor.save();
 	await editor.done();
-	await programs.activate(programName);
-	await programs.expectActivated(programName);
+	await protocols.activate(protocolName);
+	await protocols.expectActivated(protocolName);
 	await app.goTo("Tracker");
 	await tracker.expectVisible();
-	await tracker.addEntry({ field: "arms", level: "Hard" });
-	await tracker.addEntry({ field: "chest", level: "Light" });
+	await tracker.addEntry({ target: "arms", level: "Hard" });
+	await tracker.addEntry({ target: "chest", level: "Light" });
 	await tracker.expectSync("synced");
 
 	// Browser B: a second context signs in and reloads
@@ -171,8 +171,8 @@ test("two browsers: the same program and entries after signing in, and an edit o
 		watch(pageB);
 		const appB = new App(pageB);
 		const accountB = new AccountPage(pageB);
-		const programsB = new ProgramsPage(pageB);
-		const editorB = new ProgramEditor(pageB);
+		const protocolsB = new ProtocolsPage(pageB);
+		const editorB = new ProtocolEditor(pageB);
 		const trackerB = new TrackerPage(pageB);
 
 		await accountB.goto();
@@ -187,32 +187,32 @@ test("two browsers: the same program and entries after signing in, and an edit o
 		await trackerB.expectEntry("chest");
 		await trackerB.expectNoEntry("back");
 		await expect(trackerB.activityCount()).toHaveCount(2);
-		// ... and the same program, still the current one
-		await appB.goTo("Programs");
-		await programsB.expectOpen();
-		await programsB.expectListed(programName);
-		await programsB.expectListed("Standard program");
-		await programsB.expectActivated(programName);
+		// ... and the same protocol, still the current one
+		await appB.goTo("Protocols");
+		await protocolsB.expectOpen();
+		await protocolsB.expectListed(protocolName);
+		await protocolsB.expectListed("Standard protocol");
+		await protocolsB.expectActivated(protocolName);
 
-		// An edit on B: rename the program and log a third entry
-		await programsB.edit(programName);
+		// An edit on B: rename the protocol and log a third entry
+		await protocolsB.edit(protocolName);
 		await editorB.expectOpen();
 		await editorB.rename(renamed);
 		await editorB.save();
 		await editorB.done();
 		await appB.goTo("Tracker");
 		await trackerB.expectVisible();
-		await trackerB.addEntry({ field: "back", level: "Medium" });
+		await trackerB.addEntry({ target: "back", level: "Medium" });
 		await trackerB.expectSync("synced");
 
 		// A picks it up when the browser comes back online (the sync's trigger), without a reload
 		await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
 		await tracker.expectEntry("back");
 		await expect(tracker.activityCount()).toHaveCount(3);
-		await app.goTo("Programs");
-		await programs.expectOpen();
-		await programs.expectListed(renamed);
-		await programs.expectListed(programName, 0);
+		await app.goTo("Protocols");
+		await protocols.expectOpen();
+		await protocols.expectListed(renamed);
+		await protocols.expectListed(protocolName, 0);
 
 		// and A keeps all of it after a reload
 		await page.reload();

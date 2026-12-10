@@ -1,16 +1,16 @@
-import type { SavedProgram } from "@/data/programs";
+import type { SavedProtocol } from "@/data/protocols";
 
-import { Column, MiniSpinner, TrackerField } from "../index";
+import { Column, MiniSpinner, TrackerTarget } from "../index";
 
-const Side = ({ program }: { program: SavedProgram | null | undefined }) => {
+const Side = ({ protocol }: { protocol: SavedProtocol | null | undefined }) => {
 	return (
 		<Column
 			isSide
 			head={[<MiniSpinner />]}
 			body={
-				program
-					? program.fields.map((field) => (
-							<TrackerField key={field.id} programId={program.id} field={field} />
+				protocol
+					? protocol.targets.map((target) => (
+							<TrackerTarget key={target.id} protocolId={protocol.id} target={target} />
 						))
 					: []
 			}

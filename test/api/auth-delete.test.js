@@ -8,17 +8,17 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../server/app.ts";
 import { deleteUserData } from "../../server/auth.ts";
 import { createLogger } from "../../server/logger.ts";
-import PublicProgram from "../../server/models/public-program.ts";
+import PublicProtocol from "../../server/models/public-protocol.ts";
 import SyncCounter from "../../server/models/sync-counter.ts";
 import { ORIGIN, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
-import { LIBRARY, createDevice, day, logChange, programChange, programData, settingsChange } from "./sync-helpers.js";
+import { LIBRARY, createDevice, day, logChange, protocolChange, protocolData, settingsChange } from "./sync-helpers.js";
 
 useDatabase();
 
 const DELETE = "/api/auth/delete-user";
 const collection = (name) => mongoose.connection.db.collection(name);
-const FULL = { user: 1, sessions: 2, accounts: 1, programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 };
-const GONE = { user: 0, sessions: 0, accounts: 0, programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 };
+const FULL = { user: 1, sessions: 2, accounts: 1, protocols: 1, entries: 1, settings: 1, syncCounters: 1, publicProtocols: 1 };
+const GONE = { user: 0, sessions: 0, accounts: 0, protocols: 0, entries: 0, settings: 0, syncCounters: 0, publicProtocols: 0 };
 const oid = (id) => new mongoose.Types.ObjectId(id);
 
 /** A logger writing JSON lines into memory. */
@@ -41,27 +41,27 @@ async function seed(user) {
 }
 
 /**
- * One sync record of each type, pushed through POST /api/sync, and a published copy of a program through
- * POST /api/library (M4 step 9). Returns the program's id.
+ * One sync record of each type, pushed through POST /api/sync, and a published copy of a protocol through
+ * POST /api/library (M4 step 9). Returns the protocol's id.
  */
 async function seedSync(user) {
 	const device = createDevice(user);
-	const programId = randomUUID();
-	await device.push([logChange(day(0), "standard-arms", device.stamp()), programChange(programId, device.stamp()), settingsChange(device.stamp(), programId)]);
-	const published = await authed("post", LIBRARY, user.token).send(programData({ name: `Shared by ${user.name}` }));
+	const protocolId = randomUUID();
+	await device.push([logChange(day(0), "standard-arms", device.stamp()), protocolChange(protocolId, device.stamp()), settingsChange(device.stamp(), protocolId)]);
+	const published = await authed("post", LIBRARY, user.token).send(protocolData({ name: `Shared by ${user.name}` }));
 	expect(published.status).toBe(201);
-	return programId;
+	return protocolId;
 }
 
 /** What the user has in the step 9 collections: sync records and the revision counter (by ObjectId userId), published copies (by authorId). */
 async function syncHoldings(user) {
 	const id = oid(user.id);
 	return {
-		programs: await collection("programs").countDocuments({ userId: id }),
-		logEntries: await collection("logEntries").countDocuments({ userId: id }),
+		protocols: await collection("protocols").countDocuments({ userId: id }),
+		entries: await collection("entries").countDocuments({ userId: id }),
 		settings: await collection("settings").countDocuments({ userId: id }),
 		syncCounters: await collection("syncCounters").countDocuments({ userId: id }),
-		publicPrograms: await collection("publicPrograms").countDocuments({ authorId: id }),
+		publicProtocols: await collection("publicProtocols").countDocuments({ authorId: id }),
 	};
 }
 
@@ -174,9 +174,9 @@ describe("POST /api/auth/delete-user", () => {
 		const before = await leftovers(user);
 		expect(Object.keys(before).sort()).toEqual([
 			"account",
-			"logEntries",
-			"programs",
-			"publicPrograms",
+			"entries",
+			"protocols",
+			"publicProtocols",
 			"session",
 			"settings",
 			"syncCounters",
@@ -194,11 +194,11 @@ describe("POST /api/auth/delete-user", () => {
 				"account",
 				"verification",
 				"rateLimit",
-				"programs",
-				"logEntries",
+				"protocols",
+				"entries",
 				"settings",
 				"syncCounters",
-				"publicPrograms",
+				"publicProtocols",
 			])
 		);
 		expect(await leftovers(user)).toEqual({});
@@ -207,11 +207,11 @@ describe("POST /api/auth/delete-user", () => {
 			user: 1,
 			session: 2,
 			account: 1,
-			programs: 1,
-			logEntries: 1,
+			protocols: 1,
+			entries: 1,
 			settings: 1,
 			syncCounters: 1,
-			publicPrograms: 1,
+			publicProtocols: 1,
 		});
 	});
 
@@ -219,20 +219,20 @@ describe("POST /api/auth/delete-user", () => {
 		const user = await registerUser({ name: "Ann" });
 		const other = await registerUser({ name: "Bob" });
 		await seedSync(user);
-		const otherProgramId = await seedSync(other);
-		expect(await syncHoldings(user)).toEqual({ programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 });
+		const otherProtocolId = await seedSync(other);
+		expect(await syncHoldings(user)).toEqual({ protocols: 1, entries: 1, settings: 1, syncCounters: 1, publicProtocols: 1 });
 
 		const res = await authed("post", DELETE, user.token).send({ password: user.password });
 		expect(res.status).toBe(200);
 
-		expect(await syncHoldings(user)).toEqual({ programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 });
-		expect(await syncHoldings(other)).toEqual({ programs: 1, logEntries: 1, settings: 1, syncCounters: 1, publicPrograms: 1 });
+		expect(await syncHoldings(user)).toEqual({ protocols: 0, entries: 0, settings: 0, syncCounters: 0, publicProtocols: 0 });
+		expect(await syncHoldings(other)).toEqual({ protocols: 1, entries: 1, settings: 1, syncCounters: 1, publicProtocols: 1 });
 
 		// Bob's records are all still there, and his published copy is the one left in the library.
 		const device = createDevice(other);
 		await device.pull();
 		expect(device.records.size).toBe(3);
-		expect(device.get("program", otherProgramId).deleted).toBe(false);
+		expect(device.get("protocol", otherProtocolId).deleted).toBe(false);
 		const library = (await api().get(LIBRARY)).body;
 		expect(library.map((p) => p.author)).toEqual(["Bob"]);
 	});
@@ -273,7 +273,7 @@ describe("POST /api/auth/delete-user", () => {
 		await seed(user);
 		const before = await holdings(user);
 		expect(before).toEqual(FULL);
-		const spy = vi.spyOn(PublicProgram, "deleteMany").mockRejectedValue(new Error("boom"));
+		const spy = vi.spyOn(PublicProtocol, "deleteMany").mockRejectedValue(new Error("boom"));
 		try {
 			const res = await api().post(DELETE).set("Cookie", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: user.password });
 			expect(spy).toHaveBeenCalled();
@@ -327,9 +327,9 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 			if (calls === 1) {
 				const userId = oid(user.id);
 				const stamp = "001796358870123:00000:00000000000000aa";
-				await collection("programs").insertOne({ userId, id: "raced", hlc: stamp, rev: 1, deleted: false, data: {} });
+				await collection("protocols").insertOne({ userId, id: "raced", hlc: stamp, rev: 1, deleted: false, data: {} });
 				await collection("syncCounters").insertOne({ userId, rev: 1 });
-				await collection("publicPrograms").insertOne({ id: randomUUID(), authorId: userId, author: "Raced", name: "R", description: "", fields: [], publishedAt: new Date() });
+				await collection("publicProtocols").insertOne({ id: randomUUID(), authorId: userId, author: "Raced", name: "R", description: "", targets: [], publishedAt: new Date() });
 			}
 			return result;
 		});
@@ -340,7 +340,7 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 		} finally {
 			spy.mockRestore();
 		}
-		expect(await syncHoldings(user)).toEqual({ programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 });
+		expect(await syncHoldings(user)).toEqual({ protocols: 0, entries: 0, settings: 0, syncCounters: 0, publicProtocols: 0 });
 		expect(await leftovers(user)).toEqual({});
 	});
 
@@ -350,11 +350,11 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 		await seed(user);
 		await seed(other);
 		await deleteUserData(user.id);
-		expect(await syncHoldings(user)).toEqual({ programs: 0, logEntries: 0, settings: 0, syncCounters: 0, publicPrograms: 0 });
+		expect(await syncHoldings(user)).toEqual({ protocols: 0, entries: 0, settings: 0, syncCounters: 0, publicProtocols: 0 });
 		await expect(deleteUserData(user.id)).resolves.toBeUndefined();
 		await expect(deleteUserData(oid(String(new mongoose.Types.ObjectId())).toString())).resolves.toBeUndefined();
 		// Our collections only: the account itself is Better Auth's to delete.
-		expect(await holdings(user)).toMatchObject({ user: 1, accounts: 1, programs: 0, logEntries: 0 });
+		expect(await holdings(user)).toMatchObject({ user: 1, accounts: 1, protocols: 0, entries: 0 });
 		expect(await holdings(other)).toEqual(FULL);
 	});
 });

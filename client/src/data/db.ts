@@ -1,6 +1,6 @@
 // The local database (ADR 0022): one Dexie database per browser profile. Records are the wire records of the sync
 // protocol (ADR 0020/0021) plus the stamp of their last change; only `src/data/` and `src/sync/` touch it.
-import type { Hlc, LogEntryData, ProgramData, SettingsData } from "@workout-optimizer/shared";
+import type { EntryData, Hlc, ProtocolData, SettingsData } from "@workout-optimizer/shared";
 import Dexie from "dexie";
 import type { Table } from "dexie";
 
@@ -17,20 +17,20 @@ interface StoredRecord<Data = unknown> {
 	data?: Data;
 }
 
-export type ProgramRecord = StoredRecord<ProgramData>;
-/** `date` and `fieldId` repeat the two halves of the id (`<date>:<fieldId>`) so they can be indexed. */
-export interface LogEntryRecord extends StoredRecord<LogEntryData> {
+export type ProtocolRecord = StoredRecord<ProtocolData>;
+/** `date` and `targetId` repeat the two halves of the id (`<date>:<targetId>`) so they can be indexed. */
+export interface EntryRecord extends StoredRecord<EntryData> {
 	date: string;
-	fieldId: string;
+	targetId: string;
 }
 export interface SettingsRecord extends StoredRecord<SettingsData> {
 	id: "settings";
 }
 
 /** A row of any record table, for code that treats the three alike. */
-export type AnyRecord = StoredRecord & { date?: string; fieldId?: string };
+export type AnyRecord = StoredRecord & { date?: string; targetId?: string };
 
-export type RecordType = "program" | "logEntry" | "settings";
+export type RecordType = "protocol" | "entry" | "settings";
 
 /** The latest pending change of one record. The record itself holds the data, so the outbox holds no copy. */
 export interface OutboxEntry {
@@ -50,8 +50,8 @@ export interface MetaValues {
 	node: string;
 	clock: Hlc;
 	cursor: number;
-	mode: "local" | "account";
-	/** The account whose data this device holds (set when joining an account; absent for a local-only device). */
+	mode: "guest" | "account";
+	/** The account whose data this device holds (set when joining an account; absent for a guest device). */
 	accountId: string;
 	persistAsked: boolean;
 }
@@ -64,8 +64,8 @@ interface MetaRow {
 export const outboxKey = (type: RecordType, id: string) => `${type}:${id}`;
 
 export class AppDatabase extends Dexie {
-	programs!: Table<ProgramRecord, string>;
-	logEntries!: Table<LogEntryRecord, string>;
+	protocols!: Table<ProtocolRecord, string>;
+	entries!: Table<EntryRecord, string>;
 	settings!: Table<SettingsRecord, string>;
 	outbox!: Table<OutboxEntry, string>;
 	meta!: Table<MetaRow, MetaKey>;
@@ -79,13 +79,30 @@ export class AppDatabase extends Dexie {
 			outbox: "key",
 			meta: "key",
 		});
+		// Version 2 (ADR 0032, "Storage: no migration"): the tables are renamed (#159) and the device starts as a fresh
+		// install, so nothing is carried over. `meta` keeps `node` and `clock`, so this device's stamps keep increasing.
+		this.version(2)
+			.stores({
+				programs: null,
+				logEntries: null,
+				protocols: "id",
+				entries: "id, date, targetId, [targetId+date]",
+				settings: "id",
+				outbox: "key",
+				meta: "key",
+			})
+			.upgrade(async (tx) => {
+				await tx.table("settings").clear();
+				await tx.table("outbox").clear();
+				await tx.table("meta").where("key").noneOf(["node", "clock"]).delete();
+			});
 	}
 
 	/**
 	 * Every table: the scope of a write transaction. A stamp reads and writes `meta`, so each write includes it.
 	 */
 	get allTables(): Table[] {
-		return [this.programs, this.logEntries, this.settings, this.outbox, this.meta];
+		return [this.protocols, this.entries, this.settings, this.outbox, this.meta];
 	}
 
 	/**
@@ -94,8 +111,8 @@ export class AppDatabase extends Dexie {
 	 */
 	get recordTables(): Record<RecordType, Table<AnyRecord, string>> {
 		return {
-			program: this.programs,
-			logEntry: this.logEntries,
+			protocol: this.protocols,
+			entry: this.entries,
 			settings: this.settings,
 		} as unknown as Record<RecordType, Table<AnyRecord, string>>;
 	}

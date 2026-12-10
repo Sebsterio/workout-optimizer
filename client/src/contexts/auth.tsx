@@ -7,7 +7,7 @@ import { isApiError } from "@/api/call.ts";
 import { useAlert } from "@/contexts/alert.tsx";
 import { clearLocalData, enqueueAll } from "@/data/local-data.ts";
 import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
-import { ensureStarter } from "@/data/programs.ts";
+import { ensureStarter } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import {
 	createContext,
@@ -42,7 +42,7 @@ const AuthContext = createContext<AuthValue | null>(null);
 /**
  * The device's data meets the account's: everything on the device is queued for the server (a default the device
  * wrote itself carries the floor stamp, so it loses to the account's own), then the first sync runs; the starter
- * program comes back when the account has no program. `activate` makes the user the one the sync works for; it runs
+ * protocol comes back when the account has no protocol. `activate` makes the user the one the sync works for; it runs
  * only once the data is the account's (after a clear for another user), never before. Returns false when the user
  * chose to keep the previous account's unsent changes: nothing was changed.
  */

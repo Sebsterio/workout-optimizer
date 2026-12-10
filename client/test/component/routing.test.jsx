@@ -8,86 +8,86 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Guarded, RequireAccount, RequireStart, RouteErrorBoundary } from "@/containers/guards";
 
 import { getPath, renderApp, renderAt } from "./render.jsx";
-import { field, startAccount, startLocal, user, withProgram } from "./seed.js";
+import { startAccount, startLocal, target, user, withProtocol } from "./seed.js";
 
 const notFound = () => screen.getByRole("heading", { name: "Page not found" });
 
-const withMyProgram = async () => {
+const withMyProtocol = async () => {
 	await startLocal();
-	await withProgram("p1", { name: "My program", fields: [field("standard-arms", "arms")] });
+	await withProtocol("p1", { name: "My protocol", targets: [target("standard-arms", "arms")] });
 };
 
 describe("Route table", () => {
 	it("shows the not-found view, with a link home, for an unknown URL", async () => {
-		await withMyProgram();
+		await withMyProtocol();
 		await renderApp("/nowhere");
 		expect(notFound()).toBeVisible();
 		expect(screen.getByRole("link", { name: "Go to the tracker" })).toHaveAttribute("href", "/");
 	});
 
-	it("shows the not-found view for a program id that isn't saved (no crash)", async () => {
-		await withMyProgram();
-		await renderApp("/programs/does-not-exist/edit");
+	it("shows the not-found view for a protocol id that isn't saved (no crash)", async () => {
+		await withMyProtocol();
+		await renderApp("/protocols/does-not-exist/edit");
 		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
-		expect(screen.queryByRole("heading", { name: "Edit Program" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Edit Protocol" })).toBeNull();
 	});
 
-	it("opens the editor for a saved program id", async () => {
-		await withMyProgram();
-		await renderApp("/programs/p1/edit");
-		expect(await screen.findByLabelText("Program Name:")).toHaveValue("My program");
+	it("opens the editor for a saved protocol id", async () => {
+		await withMyProtocol();
+		await renderApp("/protocols/p1/edit");
+		expect(await screen.findByLabelText("Protocol Name:")).toHaveValue("My protocol");
 	});
 
-	it("redirects /programs to the private list", async () => {
-		await withMyProgram();
-		await renderApp("/programs");
-		expect(getPath()).toBe("/programs/private");
+	it("redirects /protocols to the private list", async () => {
+		await withMyProtocol();
+		await renderApp("/protocols");
+		expect(getPath()).toBe("/protocols/private");
 	});
 
-	it("redirects the old /edit-program URL to the private programs list", async () => {
-		await withMyProgram();
+	it("redirects the old /edit-program URL to the private protocols list", async () => {
+		await withMyProtocol();
 		await renderApp("/edit-program");
-		expect(getPath()).toBe("/programs/private");
-		expect(screen.getByRole("heading", { name: "Programs Page" })).toBeVisible();
+		expect(getPath()).toBe("/protocols/private");
+		expect(screen.getByRole("heading", { name: "Protocols Page" })).toBeVisible();
 	});
 
 	// RR stores the index of the current entry in globalThis.history.state; MemoryRouter doesn't, so tests set it
 	afterEach(() => globalThis.history.replaceState(null, ""));
 
-	it("Done returns to the programs list when the editor was opened directly", async () => {
+	it("Done returns to the protocols list when the editor was opened directly", async () => {
 		globalThis.history.replaceState({ idx: 0 }, "");
-		await withMyProgram();
-		await renderApp("/programs/p1/edit");
+		await withMyProtocol();
+		await renderApp("/protocols/p1/edit");
 		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
-		expect(getPath()).toBe("/programs/private");
+		expect(getPath()).toBe("/protocols/private");
 	});
 
 	it("Done goes back to the previous page when there is one", async () => {
 		globalThis.history.replaceState({ idx: 2 }, "");
-		await withMyProgram();
-		// The previous page differs from the fallback (/programs/private), so this tells going back from the fallback.
-		await renderApp(["/", "/statistics", "/programs/p1/edit"]);
+		await withMyProtocol();
+		// The previous page differs from the fallback (/protocols/private), so this tells going back from the fallback.
+		await renderApp(["/", "/statistics", "/protocols/p1/edit"]);
 		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
 		expect(getPath()).toBe("/statistics");
 	});
 });
 
 describe("Start guard", () => {
-	it("shows the start page, at any URL, until the user signs in or chooses local mode", async () => {
-		await renderApp("/programs/private");
-		expect(screen.getByRole("button", { name: /offline|local/i })).toBeVisible();
-		expect(screen.queryByRole("heading", { name: "Programs Page" })).toBeNull();
+	it("shows the start page, at any URL, until the user signs in or chooses guest mode", async () => {
+		await renderApp("/protocols/private");
+		expect(screen.getByRole("button", { name: /guest/i })).toBeVisible();
+		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
 	});
 
-	it("opens the app once local mode is chosen", async () => {
-		await renderApp("/programs/private");
-		await userEvent.click(screen.getByRole("button", { name: "Use offline" }));
-		expect(await screen.findByRole("heading", { name: "Programs Page" })).toBeVisible();
+	it("opens the app once guest mode is chosen", async () => {
+		await renderApp("/protocols/private");
+		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
 	});
 
 	it("opens the app for a session, without a chosen mode (the session is enough)", async () => {
-		await renderApp("/programs/private", { user });
-		expect(await screen.findByRole("heading", { name: "Programs Page" })).toBeVisible();
+		await renderApp("/protocols/private", { user });
+		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
 	});
 });
 

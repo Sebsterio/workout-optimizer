@@ -1,8 +1,8 @@
 /*****************************************************
  * Generate HTML attributes from React props if condition is met
  *
- * @param props - React Component props object
- * @param items - array of items to convert:
+ * @metric props - React Component props object
+ * @metric items - array of items to convert:
  *   item: [
  *     name (String)    - both HTML attribute name and prop variable name
  *     condition (Bool) - item ignored if false (default: true)
@@ -48,9 +48,9 @@ export const getAttributesFromProps = <P extends object>(
 /*****************************************************
  *  Generate classNames from React props
  *
- * @param classes - initial HTML class attribute (String); must contain at least one className, i.e. base class
- * @param props   - React Component props object
- * @param items   - array of strings to convert into an HTML class if a props with a matching name exists
+ * @metric classes - initial HTML class attribute (String); must contain at least one className, i.e. base class
+ * @metric props   - React Component props object
+ * @metric items   - array of strings to convert into an HTML class if a props with a matching name exists
  *
  * Eeach item is converted as ' baseClass[0]--item', e.g:
  *   input:  'button button--blue', props, ['wide', 'secondary']
