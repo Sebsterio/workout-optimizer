@@ -2,7 +2,8 @@
 // model. Targets are matched by id, not by object identity, and nothing is mutated (today's duplicate mutated its input).
 //
 // Contract these tests fix: @/data/protocol-targets.ts, all pure, all return a new array
-//   addTarget(targets, target)                        the new target goes first
+//   addTarget(targets, target)                        the new target goes last (P-17); none past 30 (P-19)
+//   hideTarget / showTarget(targets, targetId)        hide in place; show moves it to the end (P-20, P-22)
 //   replaceTarget(targets, targetId, newTarget)        swaps the target with that id in place
 //   deleteTarget(targets, targetId)
 //   duplicateTarget(targets, targetId)                inserts a copy BEFORE the original: name + " (copy)", a new id from
@@ -13,8 +14,11 @@ import {
 	addTarget,
 	deleteTarget,
 	duplicateTarget,
+	hideTarget,
 	moveTarget,
+	newTarget,
 	replaceTarget,
+	showTarget,
 } from "@/data/protocol-targets.ts";
 import { describe, expect, it } from "vitest";
 
@@ -29,11 +33,42 @@ const make = () => {
 const ids = (targets: { id: string }[]) => targets.map((f) => f.id);
 
 describe("addTarget", () => {
-	it("puts the new target first without touching the input", () => {
+	it("P-17: puts the new target last without touching the input", () => {
 		const { a, b, c, targets } = make();
 		const added = target("standard-new", "new");
-		expect(addTarget(targets, added)).toEqual([added, a, b, c]);
+		expect(addTarget(targets, added)).toEqual([a, b, c, added]);
 		expect(targets).toEqual([a, b, c]);
+	});
+
+	it("P-19: adds nothing at 30 targets, hidden ones included", () => {
+		const thirty = Array.from({ length: 30 }, (_, i) => ({
+			...target(`t-${i}`, `t${i}`),
+			...(i % 2 ? { hidden: true as const } : {}),
+		}));
+		expect(addTarget(thirty, target("t-new", "new"))).toHaveLength(30);
+	});
+});
+
+describe("hideTarget and showTarget", () => {
+	it("P-21, P-22: Hide keeps the target in place, flagged hidden", () => {
+		const { a, b, c, targets } = make();
+		expect(hideTarget(targets, b.id)).toEqual([a, { ...b, hidden: true }, c]);
+		expect(targets).toEqual([a, b, c]);
+	});
+
+	it("P-20: Show drops the flag and moves the target to the end", () => {
+		const { a, b, c } = make();
+		const shown = showTarget([a, { ...b, hidden: true }, c], b.id);
+		expect(shown).toEqual([a, c, b]);
+		expect(shown[2]).not.toHaveProperty("hidden");
+	});
+});
+
+describe("newTarget", () => {
+	it("P-17: is blank, with a new id and the given icon", () => {
+		const blank = newTarget("cardio");
+		expect(blank).toMatchObject({ name: "", icon: "cardio", levels: [], metrics: [] });
+		expect(blank.id).not.toBe(newTarget("cardio").id);
 	});
 });
 
@@ -129,5 +164,13 @@ describe("moveTarget", () => {
 	it("an unknown id leaves the order unchanged", () => {
 		const { targets } = make();
 		expect(moveTarget(targets, "standard-zzz", "up")).toEqual(targets);
+	});
+
+	it("P-22: a move in the visible list steps over hidden targets, which keep their places", () => {
+		const { a, b, c } = make();
+		const hiddenB = { ...b, hidden: true as const };
+		expect(moveTarget([a, hiddenB, c], a.id, "down")).toEqual([c, hiddenB, a]);
+		expect(moveTarget([a, hiddenB, c], c.id, "up")).toEqual([c, hiddenB, a]);
+		expect(moveTarget([a, hiddenB, c], c.id, "down")).toEqual([a, hiddenB, c]);
 	});
 });

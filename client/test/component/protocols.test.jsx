@@ -1,6 +1,6 @@
 // The Protocols page (routes "/protocols" -> redirect, "/protocols/private", "/protocols/public"; main container:
 // containers/protocols).
-import { getProtocol, listSavedProtocols } from "@/data/protocols.ts";
+import { deleteProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -84,8 +84,40 @@ describe("Protocols page, private list", () => {
 		await renderApp("/protocols/private");
 		const row = (await screen.findByText("Mine")).closest(".snippet");
 		await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
+		// Delete asks first (P-6)
+		const ask = await screen.findByRole("alertdialog");
+		await userEvent.click(within(ask).getByRole("button", { name: "Delete protocol, keep data" }));
 		await waitFor(() => expect(screen.queryByText("Mine")).toBeNull());
 		expect(await getProtocol("p1")).toBeUndefined();
+	});
+
+	it("P-6, P-7: the only saved protocol reads Reset, asks like Delete, and the starter comes back", async () => {
+		await startLocal();
+		const mine = "00000000-0000-4000-8000-0000000000c1";
+		await withProtocol(
+			mine,
+			{ name: "Mine", sources: [], targets: [target("standard-x", "x")] },
+			{
+				current: true,
+			}
+		);
+		await deleteProtocol("standard");
+		await renderApp("/protocols/private");
+
+		const row = (await screen.findByText("Mine")).closest(".snippet");
+		const reset = within(row).getByRole("button", { name: "Reset" });
+		await userEvent.click(reset);
+		let ask = await screen.findByRole("alertdialog");
+		await userEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(reset).toHaveFocus(); // focus returns to the button that opened the dialog
+		expect(await getProtocol(mine)).toBeTruthy();
+
+		await userEvent.click(reset);
+		ask = await screen.findByRole("alertdialog");
+		await userEvent.click(within(ask).getByRole("button", { name: "Delete protocol, keep data" }));
+		expect(await screen.findByText("Standard protocol")).toBeVisible();
+		await waitFor(() => expect(screen.queryByText("Mine")).toBeNull());
 	});
 });
 

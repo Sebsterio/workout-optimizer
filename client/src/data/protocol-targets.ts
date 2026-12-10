@@ -11,9 +11,33 @@ export const MAX_TARGETS = 30;
 const COPY_SUFFIX = " (copy)";
 const MAX_TARGET_NAME = 50;
 
-/** The new target goes first. At the limit nothing is added. */
+/** The new target goes at the end (P-17). At the limit, hidden targets included, nothing is added (P-19). */
 export const addTarget = (targets: Target[], target: Target): Target[] =>
-	targets.length >= MAX_TARGETS ? [...targets] : [target, ...targets];
+	targets.length >= MAX_TARGETS ? [...targets] : [...targets, target];
+
+/**
+ * A blank target for Add target (P-17): a new id, no name, the default icon, and no levels or metrics. It isn't a valid
+ * record until the editor gives it a name and a level or a metric (P-29), so it lives only in the editor until Save.
+ */
+export const newTarget = (icon: string): Target => ({
+	id: crypto.randomUUID(),
+	name: "",
+	icon,
+	levels: [],
+	metrics: [],
+});
+
+/** Hide: the target stays in place, flagged hidden (P-21, P-22). */
+export const hideTarget = (targets: Target[], targetId: string): Target[] =>
+	targets.map((t) => (t.id === targetId ? { ...t, hidden: true } : t));
+
+/** Show: the flag goes and the target moves to the end of the list (P-20). */
+export function showTarget(targets: Target[], targetId: string): Target[] {
+	const target = targets.find((t) => t.id === targetId);
+	if (!target) return [...targets];
+	const { hidden: _hidden, ...shown } = target;
+	return [...targets.filter((t) => t.id !== targetId), shown];
+}
 
 export const deleteTarget = (targets: Target[], targetId: string): Target[] =>
 	targets.filter((f) => f.id !== targetId);
@@ -34,17 +58,23 @@ export function duplicateTarget(targets: Target[], targetId: string): Target[] {
 	return [...targets.slice(0, index), copy, ...targets.slice(index)];
 }
 
-/** Swaps the target with its neighbour; at either end nothing changes. */
+/**
+ * Swaps the target with its nearest neighbour of the same kind (visible or hidden), so a move in the visible list steps
+ * over hidden targets, which keep their places (P-22). At either end nothing changes.
+ */
 export function moveTarget(
 	targets: Target[],
 	targetId: string,
 	direction: "up" | "down"
 ): Target[] {
 	const from = targets.findIndex((f) => f.id === targetId);
-	const to = direction === "up" ? from - 1 : from + 1;
 	const a = targets[from];
+	if (!a) return [...targets];
+	const step = direction === "up" ? -1 : 1;
+	let to = from + step;
+	while (targets[to] && !!targets[to]!.hidden !== !!a.hidden) to += step;
 	const b = targets[to];
-	if (!a || !b) return [...targets];
+	if (!b) return [...targets];
 	const moved = [...targets];
 	moved[from] = b;
 	moved[to] = a;

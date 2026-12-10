@@ -5,10 +5,12 @@ import { useModifyProtocol } from "@/containers/protocol-menu/use-modify-protoco
 
 import ProtocolTargetMenu from "./protocol-target-menu";
 
-// `data` is { protocolId, target }: the protocol is read live, so a save changes the protocol as it is now.
+// `data` is { protocolId, target, isNew? }: the protocol is read live, so a save changes the protocol as it is now.
 export interface ProtocolTargetMenuData {
 	protocolId: string;
 	target: Target;
+	/** A blank target from Add target: Save adds it at the end, Cancel discards it (P-17). */
+	isNew?: boolean;
 }
 
 interface ProtocolTargetMenuContainerProps {
@@ -24,6 +26,7 @@ const ProtocolTargetMenuContainer = ({ data, closeModal }: ProtocolTargetMenuCon
 		<ProtocolTargetMenu
 			protocol={protocol}
 			target={data.target}
+			isNew={!!data.isNew}
 			closeModal={closeModal}
 			modifyProtocol={modifyProtocol}
 		/>
