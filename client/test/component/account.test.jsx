@@ -34,7 +34,7 @@ describe("Account page", () => {
 		expect(screen.queryByRole("button", { name: "Log in" })).not.toBeInTheDocument();
 	});
 
-	it("labels the register form's targets, so they can be found by label (#66)", async () => {
+	it("labels the register form's fields, so they can be found by label (#66)", async () => {
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		expect(screen.getByLabelText("Name")).toHaveAttribute("name", "name");
@@ -43,7 +43,7 @@ describe("Account page", () => {
 		expect(screen.getByRole("button", { name: "Register" })).toBeVisible();
 	});
 
-	it("gives every target of a form its own id, even with the same label in two forms (#66)", async () => {
+	it("gives every field of a form its own id, even with the same label in two forms (#66)", async () => {
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		const ids = ["Name", "Email", "Password"].map((l) => screen.getByLabelText(l).id);

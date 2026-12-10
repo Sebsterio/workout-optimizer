@@ -1,5 +1,5 @@
 // The public protocol library (M4 step 9, #95): GET /api/library and POST /api/library, on the `publicProtocols`
-// collection. The old /api/protocols/public and /api/protocol/publish were retired in step 11 (#97).
+// collection. The old /api/programs/public and /api/program/publish (named before #159) were retired in step 11 (#97).
 import { randomUUID } from "node:crypto";
 import * as shared from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
@@ -71,8 +71,8 @@ describe("GET /api/library", () => {
 		expect(shared.endpoints.listLibrary.response.body.safeParse(res.body).success).toBe(true);
 	});
 
-	it("the old /api/protocols/public endpoint is gone: a JSON 404", async () => {
-		const res = await api().get("/api/protocols/public");
+	it("the old /api/programs/public endpoint is gone: a JSON 404", async () => {
+		const res = await api().get("/api/programs/public");
 		expect(res.status).toBe(404);
 		expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
 	});

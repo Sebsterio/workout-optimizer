@@ -125,11 +125,14 @@ function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
 
 /**
  * Saves a library protocol as the user's own, under the library copy's id, so "saved" means a record with that id
- * exists. From then on it's an ordinary protocol: edits change it in place.
+ * exists. From then on it's an ordinary protocol: edits change it in place, and saving it again adds nothing and
+ * keeps those edits (P-13).
  */
 export const saveLibraryProtocol = (protocol: PublicProtocol, database: AppDatabase = db) =>
-	write(database, () =>
-		putProtocol(database, protocol.id, {
+	write(database, async () => {
+		const saved = await database.protocols.get(protocol.id);
+		if (saved && !saved.deleted) return;
+		await putProtocol(database, protocol.id, {
 			name: protocol.name,
 			description: protocol.description,
 			// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
@@ -139,8 +142,8 @@ export const saveLibraryProtocol = (protocol: PublicProtocol, database: AppDatab
 				return copy;
 			}),
 			sources: sourcesOfImport(protocol),
-		})
-	);
+		});
+	});
 
 /** The saved protocols: the current one first, the rest by name. */
 export async function listSavedProtocols(database: AppDatabase = db): Promise<SavedProtocol[]> {

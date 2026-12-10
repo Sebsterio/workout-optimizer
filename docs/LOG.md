@@ -760,3 +760,9 @@ when the history of a past change matters.
   The obsolete completion tests #164 names went in #162. The old names survive only in Dexie's version-1 store
   definition and the upgrade test that seeds it, which an upgrade needs. ADRs 0020 to 0022 already pointed at
   ADR 0032 (#158); the spec's Concepts table now has one "In the code" column (option (b) on #159).
+- 2026-12-10: M4a run, end-of-run review (reviewer at xhigh on `main...run/m4a`): approve, all findings low. Fixed in
+  a fix PR: level and metric ids can't be names every object inherits (`constructor`, `__proto__`: a line's values are
+  keyed by them), and the icon lookup reads own keys only; saving a library protocol again no longer overwrites the
+  user's edits (P-13); `putEntry` refuses data that doesn't match its key; #159's rename had turned the retired
+  `/api/programs/public` in a test into a path that never existed, and "field" (a form field) into "target" in four
+  titles. The rest went to a follow-up issue (spec questions and clean-ups).

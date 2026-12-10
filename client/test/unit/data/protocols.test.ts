@@ -251,6 +251,19 @@ describe("saving a library protocol", () => {
 		expect(await db.protocols.count()).toBe(1);
 	});
 
+	it("P-13: saving it again keeps the user's edits and hidden targets, and queues nothing", async () => {
+		await saveLibraryProtocol(published);
+		const edited = protocolData("Shared, edited", [{ ...target(TARGET_X, "Arms"), hidden: true }]);
+		await saveProtocol(ID_C, edited);
+		await db.outbox.clear();
+		await saveLibraryProtocol(published);
+		expect(await getProtocol(ID_C)).toMatchObject({
+			name: "Shared, edited",
+			targets: [{ hidden: true }],
+		});
+		expect(await db.outbox.count()).toBe(0);
+	});
+
 	it("P-14: the new protocol's only source is the copy, with its id, name, author and republish permission", async () => {
 		await saveLibraryProtocol(published);
 		expect((await getProtocol(ID_C))?.sources).toEqual([
