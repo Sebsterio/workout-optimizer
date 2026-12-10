@@ -740,3 +740,9 @@ when the history of a past change matters.
   trimmed (they copy stored values); Dexie version 3 has only an upgrade and inherits version 2's stores. The T-7/T-9
   tail precedence moved here from #162 in #160's review. `getDetailsString` became `formatLine`, one line at a time,
   keeping today's format (T-8).
+- 2026-12-10: M4a run, step #162 (Entry modal, cells, Duplicate). The user's reply to the stop after #161 (P-31) wasn't
+  on #161 when the run resumed; #162 doesn't depend on it, so it went ahead and the question is re-checked before #163
+  (noted on #161). The 70 component and 6 e2e acceptance tests passed as written; only selectors outside them changed.
+  Spec over test: `entry-utils.test.ts` expected `formatLine` to return "" for a line with no current metric's value,
+  but T-8 shows a missing value as `?` (`?-?-?`), so that assertion now follows T-8. `getCompletion` (one completion
+  class per cell) went with the bridge: T-8 styles each line as a log or a plan.
