@@ -73,15 +73,17 @@ const EntryModal = ({
 
 	// Save writes only the current metrics' values (M-21). The first line keeps its stored values for them, plus every
 	// input whose final state differs from how it opened: a value the user never entered is never written. With no
-	// lines, one is written only if an input changed, and holds only the changed inputs.
+	// lines, one is written only if an input changed; like a new line (M-6), it holds every input, defaults included.
 	const buildDetails = (): Line[] => {
 		const changed: Line["values"] = {};
+		const all: Line["values"] = {};
 		for (const m of target.metrics) {
 			const value = values[m.id];
+			if (value !== undefined) all[m.id] = value;
 			if (value !== undefined && value !== opening[m.id]) changed[m.id] = value;
 		}
 		const [first, ...rest] = lines;
-		if (!first) return Object.keys(changed).length ? [{ values: changed, done: levelDone }] : [];
+		if (!first) return Object.keys(changed).length ? [{ values: all, done: levelDone }] : [];
 		const kept: Line["values"] = {};
 		for (const m of target.metrics) {
 			const stored = first.values[m.id];

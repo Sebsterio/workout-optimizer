@@ -75,7 +75,7 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".entry--recovery")).toHaveLength(2));
 	});
 
-	it("bridge until #162: logs an exercise through the entry menu: a line holds only the inputs the user changed", async () => {
+	it("bridge until #162: logs an exercise through the entry menu: a new line holds every input, defaults included", async () => {
 		await startLocal();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
@@ -100,7 +100,7 @@ describe("Tracker page", () => {
 			expect(await getEntry(today(), "standard-arms")).toEqual({
 				date: today(),
 				targetId: "standard-arms",
-				details: [{ values: { "arms-kg": 25 }, done: true }],
+				details: [{ values: { "arms-sets": 1, "arms-reps": 10, "arms-kg": 25 }, done: true }],
 				level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
 			})
 		);
