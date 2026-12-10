@@ -49,13 +49,25 @@ interface ModalValue extends ModalState {
 const CLOSED = { isOpen: false, mode: null, data: {}, picking: null, confirming: null };
 const ModalContext = createContext<ModalValue | null>(null);
 
+// Opening the Entry modal on the cell whose entry the toast could restore ends the toast: Undo would otherwise
+// overwrite what the user writes there next (M-17)
+const toastAfterOpening = (deleted: DeletedEntry | null, mode: ModalMode, cell: ModalData) =>
+	deleted &&
+	mode === "entry" &&
+	deleted.entry.date === cell.date &&
+	deleted.entry.targetId === cell.target?.id
+		? null
+		: deleted;
+
 // The Entry modal on a destination, prefilled with the source's saved entry (D-2)
-const copyOnto = (cell: ModalData, source: ModalData | null) => ({
+const copyOnto = (s: ModalState, cell: ModalData): ModalState => ({
+	...s,
 	isOpen: true,
-	mode: "entry" as const,
-	data: { ...cell, template: source?.entry },
+	mode: "entry",
+	data: { ...cell, template: s.picking?.entry },
 	picking: null,
 	confirming: null,
+	deleted: toastAfterOpening(s.deleted, "entry", cell),
 });
 
 export function ModalProvider({ children }: { children: ReactNode }) {
@@ -63,7 +75,14 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 
 	const openModal = useCallback(
 		({ mode, data }: { mode: ModalMode; data: ModalData }) =>
-			setState((s) => ({ ...s, ...CLOSED, isOpen: true, mode, data })),
+			setState((s) => ({
+				...s,
+				...CLOSED,
+				isOpen: true,
+				mode,
+				data,
+				deleted: toastAfterOpening(s.deleted, mode, data),
+			})),
 		[]
 	);
 	const closeModal = useCallback(() => setState((s) => ({ ...s, ...CLOSED })), []);
@@ -83,12 +102,12 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			setState((s) => {
 				if (!s.picking) return s;
 				if (cell.entry) return { ...s, confirming: cell };
-				return { ...s, ...copyOnto(cell, s.picking) };
+				return copyOnto(s, cell);
 			}),
 		[]
 	);
 	const confirmReplace = useCallback(
-		() => setState((s) => (s.confirming ? { ...s, ...copyOnto(s.confirming, s.picking) } : s)),
+		() => setState((s) => (s.confirming ? copyOnto(s, s.confirming) : s)),
 		[]
 	);
 	const cancelReplace = useCallback(() => setState((s) => ({ ...s, confirming: null })), []);

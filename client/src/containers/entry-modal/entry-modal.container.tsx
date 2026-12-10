@@ -28,9 +28,11 @@ const EntryModalContainer = ({
 		if (entry) showDeleted({ entry, summary: deletedSummary(target, entry) });
 	};
 
+	// An entry emptied on screen has nothing to copy: saving it deletes it (M-22), and the modal closes like Save
 	const duplicateEntry = (data: EntryData) => {
 		write(data);
-		startDuplicate({ date, dateOffset, target, entry: isEmptyEntry(data) ? undefined : data });
+		if (isEmptyEntry(data)) closeModal();
+		else startDuplicate({ date, dateOffset, target, entry: data });
 	};
 
 	return (

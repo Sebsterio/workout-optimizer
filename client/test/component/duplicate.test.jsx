@@ -1,5 +1,5 @@
-// Duplicate (spec: tracker.md, D-1 to D-5), written before the code: expected to fail until #162 builds the pick mode, the
-// confirmation and the new modal (and #161 the record shapes the tests seed).
+// Duplicate (spec: tracker.md, D-1 to D-5): the pick mode, the confirmation and the copy. Written before the code (#160);
+// #162 built it.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

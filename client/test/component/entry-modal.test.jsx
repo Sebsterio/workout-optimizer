@@ -1,5 +1,5 @@
-// The Entry modal (spec: tracker.md, M-1 to M-22), written before the code. Every test is expected to fail until #162
-// builds the modal (and #161 the record shapes the tests seed); the accessible names are those of the brief of #160.
+// The Entry modal (spec: tracker.md, M-1 to M-22). Written before the code (#160), to the accessible names of #160's
+// brief; #162 built the modal.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -832,5 +832,63 @@ describe("Entry modal: buttons", () => {
 		await user.click(button(dialog, "Delete"));
 		await closed();
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
+	});
+});
+
+describe("Entry modal: review follow-ups (#162)", () => {
+	it("M-21: Save drops removed metrics' values on every line, not only the first", async () => {
+		const first = line({ "m-sets": 3, "m-old": 7 });
+		const second = line({ "m-reps": 8, "m-old": 9 }, false);
+		const { container, user } = await setupTracker([withLine(NOW, { details: [first, second] })]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await save(user, dialog);
+
+		await waitFor(async () =>
+			expect((await stored(NOW, SQUATS.id)).details).toEqual([
+				line({ "m-sets": 3 }),
+				line({ "m-reps": 8 }, false),
+			])
+		);
+	});
+
+	it("M-17: opening the deleted entry's cell ends the toast, so Undo can't overwrite a new entry", async () => {
+		const { container, user } = await setupTracker([withLine(NOW)]);
+		let dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.click(button(dialog, "Delete"));
+		await closed();
+		expect(await screen.findByRole("status")).toBeVisible();
+
+		// Another cell leaves the toast
+		dialog = await openCell(user, container, PAST, ROW.squats);
+		expect(screen.getByRole("status")).toBeVisible();
+		await cancel(user, dialog);
+
+		// The deleted cell ends it
+		await openCell(user, container, NOW, ROW.squats);
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("M-22: Duplicate on an entry emptied on screen deletes it and starts no pick", async () => {
+		const { container, user } = await setupTracker([withLine(NOW)]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove" }));
+		await user.click(button(dialog, "Duplicate"));
+		await closed();
+
+		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
+	});
+
+	it("M-16: a custom level's state shows with Custom collapsed", async () => {
+		const custom = entryLevel({ intensity: 7, recovery: 5, done: false });
+		const { container, user } = await setupTracker([
+			withLine(PAST, { details: [], level: custom }),
+		]);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		expect(within(dialog).getByText("Custom level, planned")).toBeVisible();
+
+		await user.click(button(dialog, "Custom"));
+		expect(within(dialog).queryByRole("spinbutton", { name: "Intensity" })).toBeNull();
+		expect(within(dialog).getByText("Custom level, planned")).toBeVisible();
 	});
 });

@@ -116,10 +116,11 @@ export const LevelsSection = ({
 						value={custom.recovery ?? ""}
 						handler={(text) => setCustom({ ...custom, recovery: toNumber(text, MAX_RECOVERY) })}
 					/>
-					{/* A custom level, or one the target no longer has, shows its state here (M-16) */}
-					{state && !known && <p className="entry-level__state">Custom level, {state}</p>}
 				</div>
 			)}
+
+			{/* No button marks a custom level, or one the target no longer has: its state shows here (M-11, M-16) */}
+			{state && !known && <p className="entry-level__state">Custom level, {state}</p>}
 		</div>
 	);
 };

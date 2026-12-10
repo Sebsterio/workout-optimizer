@@ -1,5 +1,5 @@
-// The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8), written before the code: expected to fail until #162
-// builds the cell display (and #161 the record shapes and hidden targets the tests seed).
+// The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8). Written before the code (#160); #162 built the cell
+// display.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -176,5 +176,36 @@ describe("Tracker cells: text", () => {
 		expect(empty.textContent).toBe("");
 		// ... and a cell with a line does show text
 		expect(lines(cellWrapper(container, NOW, ROW.squats))).toHaveLength(1);
+	});
+});
+
+describe("Tracker cells: details and level are independent", () => {
+	it("T-6, T-8: a line's style comes from the line, the cell's from the level", async () => {
+		const { container } = await setupTracker([
+			[
+				NOW,
+				SQUATS.id,
+				{
+					details: [line({ "m-sets": 3, "m-reps": 10, "m-kg": 20 })],
+					level: entryLevel({ done: false }),
+				},
+			],
+			[
+				NOW,
+				STRETCH.id,
+				{
+					details: [line({ "m-mins": 5, "m-warm": true }, false)],
+					level: entryLevel({ done: true }),
+				},
+			],
+		]);
+
+		const logUnderPlan = cellWrapper(container, NOW, ROW.squats);
+		expect(attrOf(logUnderPlan, "data-level")).toBe("planned");
+		expect(lines(logUnderPlan).map((l) => l.getAttribute("data-line"))).toEqual(["log"]);
+
+		const planUnderDone = cellWrapper(container, NOW, ROW.stretch);
+		expect(attrOf(planUnderDone, "data-level")).toBe("done");
+		expect(lines(planUnderDone).map((l) => l.getAttribute("data-line"))).toEqual(["plan"]);
 	});
 });
