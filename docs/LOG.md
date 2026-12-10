@@ -726,3 +726,10 @@ when the history of a past change matters.
   entry's values stay keyed by `LocalId`. The legacy `/edit-program` redirect keeps its old URL, and the Dexie
   version-1 declaration keeps the old table names, which version 2 deletes. `log.ts`, `log-utils.ts` and `logChange`
   keep their names: the issue doesn't list them.
+- 2026-12-10: M4a run, step #160 (acceptance tests). The user's answers at the stop after #159: #164 updates the
+  spec's "today" notes, #161 renames `log.ts`, `log-utils.ts` and `logChange`, and the guard-edit fix for
+  `run.mjs status` is the user's (diff on #170). The tests fix a contract for #161–#163 (data-layer signatures,
+  accessible names, `data-level`/`data-tail`/`data-line`), listed in PR #172. CI's test-guard failed the first push:
+  Prettier wraps an `it.fails(` whose title doesn't fit in 100 columns, so `"#<n>: …"` lands on the next line and the
+  guard's one-line check calls it unlinked. Fixed by shortening the 61 titles. Lesson: keep expected-fail titles short
+  enough to stay on the `it.fails(` line.
