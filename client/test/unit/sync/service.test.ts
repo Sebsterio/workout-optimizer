@@ -12,8 +12,8 @@
 //   - useSyncStatus() returns { status, pending, rejected } (pending = the outbox size; rejected = records the server
 //     refused, set aside).
 import { db } from "@/data/db.ts";
-import { enqueueAll } from "@/data/local-data.ts";
 import { saveEntry } from "@/data/entries.ts";
+import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
 import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
@@ -22,7 +22,7 @@ import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";
-import { ID_A, ID_B, TARGET_X, days, logData, protocolData } from "../support/builders.ts";
+import { ID_A, ID_B, TARGET_X, days, entryData, protocolData } from "../support/builders.ts";
 import { fakeSyncServer } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { USER, syncHarness } from "../support/sync-harness.ts";
@@ -223,7 +223,7 @@ describe("failures", () => {
 	});
 
 	it("batches the server acknowledged stay cleared when a later batch fails; the rest stays queued", async () => {
-		for (const date of days(101)) await saveEntry(date, TARGET_X, logData(date, TARGET_X));
+		for (const date of days(101)) await saveEntry(date, TARGET_X, entryData(date, TARGET_X));
 		let calls = 0;
 		msw.use(
 			http.post("*/api/sync", (info) => (++calls === 1 ? fake.handle(info) : HttpResponse.error()))
@@ -300,8 +300,8 @@ describe("signing in with local data (merge)", () => {
 		await ensureStarter();
 		await saveProtocol(ID_A, protocolData("Mine"));
 		await setCurrentProtocol(ID_A);
-		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
-		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
+		await saveEntry("2026-12-03", TARGET_X, entryData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, entryData("2026-12-04", TARGET_X));
 		await db.outbox.clear(); // pretend the earlier changes were already dealt with
 		await setCursor(12);
 

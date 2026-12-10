@@ -13,8 +13,8 @@
 //                         getCursor(database = db): Promise<number> (0 when never stored); setCursor(n, database = db)
 //                         countPending(database = db): Promise<number> (the outbox size)
 import { db } from "@/data/db.ts";
-import { clearLocalData, enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
 import { saveEntry } from "@/data/entries.ts";
+import { clearLocalData, enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
 import { countPending, getCursor, getMode, getNode, setCursor, setMode } from "@/data/meta.ts";
 import {
 	deleteProtocol,
@@ -25,7 +25,7 @@ import {
 import { starterProtocol } from "@/data/starter-protocol.ts";
 import { describe, expect, it } from "vitest";
 
-import { ID_A, ID_B, TARGET_X, logData, protocolData } from "../support/builders.ts";
+import { ID_A, ID_B, TARGET_X, entryData, protocolData } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
@@ -34,7 +34,7 @@ const populate = async () => {
 	await ensureStarter();
 	await saveProtocol(ID_A, protocolData("Mine"));
 	await setCurrentProtocol(ID_A);
-	await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
+	await saveEntry("2026-12-04", TARGET_X, entryData("2026-12-04", TARGET_X));
 	await setMode("account");
 	await setCursor(9);
 };
@@ -83,7 +83,7 @@ describe("clearLocalData", () => {
 describe("enqueueAll", () => {
 	it("queues every protocol, entry and settings record with the record's own stamp", async () => {
 		await populate();
-		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-03", TARGET_X, entryData("2026-12-03", TARGET_X));
 		await db.outbox.clear(); // as if everything had been sent earlier
 		await enqueueAll();
 		const entries = await db.outbox.orderBy("key").toArray();

@@ -24,7 +24,8 @@ import {
 	ID_C,
 	TARGET_X,
 	TARGET_Y,
-	logData,
+	entryData,
+	entryLevel,
 	protocolData,
 } from "../support/builders.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
@@ -92,7 +93,7 @@ describe("a write stamps the record and its outbox entry", () => {
 	});
 
 	it("an entry is stamped and queued the same way", async () => {
-		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, entryData("2026-12-04", TARGET_X));
 		const record = (await db.entries.toArray())[0]!;
 		expect(Hlc.safeParse(record.hlc).success).toBe(true);
 		expect(await db.outbox.toArray()).toEqual([
@@ -127,7 +128,7 @@ describe("stamps only increase", () => {
 		const stamps: string[] = [];
 		for (let i = 0; i < 20; i++) {
 			const date = `2026-12-${String(i + 1).padStart(2, "0")}`;
-			await saveEntry(date, TARGET_X, logData(date, TARGET_X));
+			await saveEntry(date, TARGET_X, entryData(date, TARGET_X));
 			stamps.push((await getClock())!);
 		}
 		for (let i = 1; i < stamps.length; i++) expect(stamps[i]! > stamps[i - 1]!).toBe(true);
@@ -160,8 +161,8 @@ describe("stamps only increase", () => {
 		const writes: Promise<void>[] = [];
 		for (let i = 0; i < 10; i++) {
 			const date = `2026-11-${String(i + 1).padStart(2, "0")}`;
-			writes.push(saveEntry(date, TARGET_X, logData(date, TARGET_X), db));
-			writes.push(saveEntry(date, TARGET_Y, logData(date, TARGET_Y), tab));
+			writes.push(saveEntry(date, TARGET_X, entryData(date, TARGET_X), db));
+			writes.push(saveEntry(date, TARGET_Y, entryData(date, TARGET_Y), tab));
 		}
 		await Promise.all(writes);
 		const stamps = (await db.entries.toArray()).map((r) => r.hlc);
@@ -234,7 +235,7 @@ describe("deleting keeps a tombstone", () => {
 	});
 
 	it("an entry: null data, the date and targetId kept for the indexes", async () => {
-		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, entryData("2026-12-04", TARGET_X));
 		const live = (await db.entries.toArray())[0]!;
 		await saveEntry("2026-12-04", TARGET_X, null);
 		const rows = await db.entries.toArray();
@@ -307,8 +308,8 @@ describe("two tabs editing the same record", () => {
 		const tab = openTab();
 		const date = "2026-01-01";
 		await Promise.all([
-			saveEntry(date, TARGET_X, logData(date, TARGET_X, { intensity: 1 }), db),
-			saveEntry(date, TARGET_X, logData(date, TARGET_X, { intensity: 2 }), tab),
+			saveEntry(date, TARGET_X, entryData(date, TARGET_X, { level: entryLevel(1) }), db),
+			saveEntry(date, TARGET_X, entryData(date, TARGET_X, { level: entryLevel(2) }), tab),
 		]);
 		const record = (await db.entries.get(`${date}:${TARGET_X}`))!;
 		expect((await db.outbox.get(`entry:${date}:${TARGET_X}`))?.hlc).toBe(record.hlc);

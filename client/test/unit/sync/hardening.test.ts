@@ -26,7 +26,7 @@ import {
 	ID_A,
 	ID_B,
 	TARGET_X,
-	logData,
+	entryData,
 	protocolData,
 	remoteStamp,
 	shiftStamp,
@@ -47,7 +47,7 @@ const protocolChange = (id: string, name: string, hlc: Hlc) =>
 /** An entry the schemas refuse (1001-character notes), put straight into the database and the outbox. */
 async function insertBadEntry() {
 	const hlc = remoteStamp(0, 0);
-	const data = logData(DATE, TARGET_X, { notes: "x".repeat(1001) });
+	const data = entryData(DATE, TARGET_X, { notes: "x".repeat(1001) });
 	await db.entries.put({
 		id: `${DATE}:${TARGET_X}`,
 		hlc,
@@ -160,7 +160,7 @@ describe("one refused record doesn't stop the sync", () => {
 		expect((await db.outbox.get(`entry:${DATE}:${TARGET_X}`))?.rejected).toBe(true);
 
 		// A fixed client: the record is valid now, and the server accepts it
-		await db.entries.update(`${DATE}:${TARGET_X}`, { data: logData(DATE, TARGET_X) });
+		await db.entries.update(`${DATE}:${TARGET_X}`, { data: entryData(DATE, TARGET_X) });
 		msw.use(http.post("*/api/sync", fake.handle));
 		harness.start();
 		await syncNow();
@@ -174,7 +174,7 @@ describe("one refused record doesn't stop the sync", () => {
 		harness.start();
 		await syncNow();
 		const { saveEntry } = await import("@/data/entries.ts");
-		await saveEntry(DATE, TARGET_X, logData(DATE, TARGET_X));
+		await saveEntry(DATE, TARGET_X, entryData(DATE, TARGET_X));
 		expect((await db.outbox.get(`entry:${DATE}:${TARGET_X}`))?.rejected).toBeUndefined();
 		await syncNow();
 		expect(fake.records.has(`entry:${DATE}:${TARGET_X}`)).toBe(true);
@@ -303,7 +303,7 @@ describe("defaults never overwrite the account's own records", () => {
 	it("a device with an unchanged starter and an entry signs in: the account's edited starter and current protocol survive", async () => {
 		await ensureStarter(); // first start, floor-stamped
 		const { saveEntry } = await import("@/data/entries.ts");
-		await saveEntry(DATE, "standard-arms", logData(DATE, "standard-arms"));
+		await saveEntry(DATE, "standard-arms", entryData(DATE, "standard-arms"));
 		const edited = { ...protocolData("Edited starter"), description: "mine" };
 		fake.seed({
 			type: "protocol",

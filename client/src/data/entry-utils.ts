@@ -1,59 +1,52 @@
-// Pure helpers the tracker needs, on the record model: an entry has one value per metric, keyed by the metric's id.
+// Pure helpers the tracker needs, on the entry model (ADR 0032): the recovery tail reads the entry's level snapshot
+// (M-21), never the protocol's levels.
 import type { EntryData } from "@workout-optimizer/shared";
 
 import { fromLocalDate, toLocalDate } from "@/utils/date";
 
 import type { Target } from "./protocol-targets.ts";
 
-/** How many days back the recovery display looks: the longest recovery of the target's levels or of its entries. */
+/** How many days back the recovery display looks: the longest recovery of the target's levels or of its entries' levels. */
 export const recoveryTailDays = (target: Pick<Target, "levels">, entries: EntryData[]): number =>
-	Math.max(0, ...target.levels.map((l) => l.recovery), ...entries.map((e) => e.recovery));
+	Math.max(
+		0,
+		...target.levels.map((l) => l.recovery),
+		...entries.map((e) => e.level?.recovery ?? 0)
+	);
 
 export interface RecoveryLevel {
 	/** Days of recovery left today. */
 	today: number;
-	/** The recovery the entry that causes it asked for. */
+	/** The recovery the level that casts it asked for. */
 	initial: number;
+	/** The casting level is done (true) or planned (false) (M-11). */
+	done: boolean;
 }
 
 /**
- * The recovery left on `date` after one target's entries. An entry `i` days back (1..lookbackDays) with recovery r leaves
- * r - i + 1 days. The largest wins; the most recent entry wins a tie. Null when no day leaves any recovery.
+ * The tail one target's entries cast on `date` (T-7, T-9). An entry `i` days back (1..lookbackDays) with a level of
+ * recovery r leaves r - i + 1 days. A done tail beats a planned one; within the same state the most days left wins, and
+ * the most recent entry wins a tie. An entry with no level casts nothing. Null when the entry on `date` has a level of
+ * its own, or when no day leaves any recovery.
  */
 export function getRecoveryLevel(
 	date: string,
 	entries: EntryData[],
 	lookbackDays: number
 ): RecoveryLevel | null {
-	const recoveryByDate = new Map(entries.map((e) => [e.date, e.recovery]));
-	let level: RecoveryLevel | null = null;
+	const levelByDate = new Map(entries.map((e) => [e.date, e.level]));
+	if (levelByDate.get(date)) return null;
+	let best: RecoveryLevel | null = null;
 	for (let daysBack = 1; daysBack <= lookbackDays; daysBack++) {
 		const day = fromLocalDate(date);
 		day.setDate(day.getDate() - daysBack);
-		const recovery = recoveryByDate.get(toLocalDate(day));
-		if (recovery === undefined) continue;
-		const today = recovery - daysBack + 1;
-		if (today > (level?.today ?? 0)) level = { today, initial: recovery };
+		const level = levelByDate.get(toLocalDate(day));
+		if (!level) continue;
+		const today = level.recovery - daysBack + 1;
+		if (today <= 0) continue;
+		const wins =
+			!best || (level.done && !best.done) || (level.done === best.done && today > best.today);
+		if (wins) best = { today, initial: level.recovery, done: level.done };
 	}
-	return level;
+	return best;
 }
-
-/** By the target's checkbox metrics: all ticked is "done" (also with no checkbox), some "partial", none "planned". */
-export function getCompletion(
-	entry: EntryData | null | undefined,
-	target: Pick<Target, "metrics">
-): "done" | "partial" | "planned" | null {
-	if (!entry) return null;
-	const checkboxes = target.metrics.filter((p) => p.type === "checkbox");
-	const ticked = checkboxes.filter((p) => entry.params[p.id] === true);
-	if (ticked.length === checkboxes.length) return "done";
-	return ticked.length > 0 ? "partial" : "planned";
-}
-
-/** The entry's values in the target's metric order, without the "done" metric: "3-10-20", checkboxes as Y or N. */
-export const getDetailsString = (entry: EntryData, target: Pick<Target, "metrics">): string =>
-	target.metrics
-		.filter((p) => p.id in entry.params && p.label !== "done")
-		.map((p) => entry.params[p.id])
-		.map((value) => (value === true ? "Y" : value === false ? "N" : String(value)))
-		.join("-");

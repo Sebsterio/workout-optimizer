@@ -14,7 +14,7 @@ import { duplicateProtocol, saveProtocol } from "@/data/protocols.ts";
 import { ProtocolData } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
-import { ID_A, TARGET_X, logData, protocolData, target } from "../support/builders.ts";
+import { ID_A, TARGET_X, entryData, line, protocolData, target } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
@@ -29,7 +29,7 @@ describe("writes are validated", () => {
 	it("an entry with notes over 1000 characters is refused", async () => {
 		const date = "2026-01-01";
 		await expect(
-			saveEntry(date, TARGET_X, logData(date, TARGET_X, { notes: "x".repeat(1001) }))
+			saveEntry(date, TARGET_X, entryData(date, TARGET_X, { notes: "x".repeat(1001) }))
 		).rejects.toThrow(/can't be saved/);
 		expect(await db.entries.count()).toBe(0);
 		expect(await db.outbox.count()).toBe(0);
@@ -38,7 +38,11 @@ describe("writes are validated", () => {
 	it("an entry with a non-finite value is refused", async () => {
 		const date = "2026-01-01";
 		await expect(
-			saveEntry(date, TARGET_X, logData(date, TARGET_X, { params: { "p-sets": Infinity } }))
+			saveEntry(
+				date,
+				TARGET_X,
+				entryData(date, TARGET_X, { details: [line(true, { "p-sets": Infinity })] })
+			)
 		).rejects.toThrow(/can't be saved/);
 		expect(await db.entries.count()).toBe(0);
 	});

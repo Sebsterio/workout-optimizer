@@ -20,7 +20,7 @@ import {
 	ID_C,
 	TARGET_X,
 	TARGET_Y,
-	logData,
+	entryData,
 	protocolData,
 	remoteStamp,
 	shiftStamp,
@@ -262,7 +262,7 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			id: `2026-12-04:${TARGET_X}`,
 			hlc: remoteStamp(),
 			deleted: false,
-			data: logData("2026-12-04", TARGET_X),
+			data: entryData("2026-12-04", TARGET_X),
 		} as const;
 		const gone = {
 			type: "entry",
