@@ -33,9 +33,8 @@ export const LevelsSection = ({
 
 	const toggleCustomLevels = () => setCustomLevels(!customLevels);
 
-	// The snapshot's level id marks its button (M-21); a custom level (no id) marks the buttons of its intensity
-	const isCurrent = (id: string, int: number) =>
-		level?.levelId ? id === level.levelId : !!level && int === intensity;
+	// Only the snapshot's level id marks a button (M-21); a custom level (no id) marks none
+	const isCurrent = (id: string) => level?.levelId === id;
 
 	return (
 		<Row center>
@@ -63,7 +62,7 @@ export const LevelsSection = ({
 						label={lvl.label}
 						intensity={lvl.intensity}
 						recovery={lvl.recovery}
-						isActive={isCurrent(lvl.id, lvl.intensity)}
+						isActive={isCurrent(lvl.id)}
 						handleSubmit={(e) =>
 							handleSubmit(e, {
 								levelId: lvl.id,
