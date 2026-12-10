@@ -1,6 +1,6 @@
 // Pure helpers the tracker needs, on the entry model (ADR 0032): the recovery tail reads the entry's level snapshot
 // (M-21), never the protocol's levels.
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData, Line } from "@workout-optimizer/shared";
 
 import { fromLocalDate, toLocalDate } from "@/utils/date";
 
@@ -49,4 +49,30 @@ export function getRecoveryLevel(
 		if (wins) best = { today, initial: level.recovery, done: level.done };
 	}
 	return best;
+}
+
+/**
+ * One line's text in the cell (T-8): the values of the target's current metrics in the metric order, joined with "-",
+ * checkboxes as Y or N ("3-10-Y"). A value of a removed metric isn't shown (M-21). A missing value is skipped.
+ */
+export const formatLine = (line: Line, target: Pick<Target, "metrics">): string =>
+	target.metrics
+		.filter((m) => m.id in line.values)
+		.map((m) => line.values[m.id])
+		.map((value) => (value === true ? "Y" : value === false ? "N" : String(value)))
+		.join("-");
+
+/**
+ * The cell's completion class. With a level: by the level's state, "done" or "planned". With none: by the lines, all
+ * done is "done", some "partial", none "planned". Null when the entry has neither.
+ */
+export function getCompletion(
+	entry: EntryData | null | undefined
+): "done" | "partial" | "planned" | null {
+	if (!entry) return null;
+	if (entry.level) return entry.level.done ? "done" : "planned";
+	if (!entry.details.length) return null;
+	const done = entry.details.filter((l) => l.done).length;
+	if (done === entry.details.length) return "done";
+	return done > 0 ? "partial" : "planned";
 }

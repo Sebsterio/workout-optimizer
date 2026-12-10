@@ -32,11 +32,11 @@ const Day = ({ targets, day, byCell, byTarget }: DayProps) => {
 						date={date}
 						target={target}
 						entry={entry}
-						recoveryLevel={
-							entry
-								? null
-								: getRecoveryLevel(date, targetEntries, recoveryTailDays(target, targetEntries))
-						}
+						recoveryLevel={getRecoveryLevel(
+							date,
+							targetEntries,
+							recoveryTailDays(target, targetEntries)
+						)}
 					/>
 				);
 			})}

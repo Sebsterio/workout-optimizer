@@ -1,5 +1,5 @@
 import type { ModalData, ModalMode } from "@/contexts/modal";
-import { getCompletion, getDetailsString } from "@/data/entry-utils";
+import { formatLine, getCompletion } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { CSSProperties } from "react";
 
@@ -26,7 +26,7 @@ const Entry = ({
 	isPickingDate,
 	datePicked,
 }: EntryProps) => {
-	const intensity = entry?.intensity;
+	const intensity = entry?.level?.intensity;
 
 	const handleClick = () => {
 		if (isPickingDate) datePicked({ date, dateOffset, target, entry });
@@ -46,19 +46,23 @@ const Entry = ({
 	// Intensity element (overlay, stretched)
 	const intensityClass = `entry__exercise entry__exercise--intensity-${getIntensity(intensity)}`;
 
-	// Details element (the entry's values, centered)
-	const details = entry ? getDetailsString(entry, target) : "";
-	const detailsClass = `entry__details entry__details--${getCompletion(entry, target)}`;
+	// Details element (the entry's lines, centered)
+	const lines = entry ? entry.details.map((line) => formatLine(line, target)).filter(Boolean) : [];
+	const detailsClass = `entry__details entry__details--${getCompletion(entry)}`;
 
 	return (
 		<div className={entryClass} style={entryStyles} onClick={handleClick}>
 			{/* Intensity marker */}
 			{intensity !== undefined && intensity >= 0 && <div className={intensityClass} />}
 
-			{/* Details string */}
-			{details && (
+			{/* Details, one string per line */}
+			{lines.length > 0 && (
 				<div className={detailsClass}>
-					<div className="entry__details-line">{details}</div>
+					{lines.map((text, i) => (
+						<div key={i} className="entry__details-line">
+							{text}
+						</div>
+					))}
 				</div>
 			)}
 		</div>

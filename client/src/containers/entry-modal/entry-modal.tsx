@@ -1,5 +1,5 @@
 import type { Target } from "@/data/protocol-targets";
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
 import { useState } from "react";
 import type { MouseEvent } from "react";
 
@@ -8,8 +8,6 @@ import { fromLocalDate } from "@/utils/date";
 
 import { DetailsSection, LevelsSection } from "./components";
 
-// The value a metric starts with: the entry's (or the template's) own, else the target's default. A "done" box starts
-// ticked on a day that has begun (logging it) and unticked in the future (planning it).
 // The sync accepts notes up to this long (shared/src/sync.ts)
 const MAX_NOTES = 1000;
 
@@ -24,14 +22,9 @@ export interface EntryCell {
 
 type Values = Record<string, number | boolean>;
 
-const startingValue = (
-	metric: Target["metrics"][number],
-	source: EntryData | undefined,
-	isFuture: boolean
-): number | boolean => {
-	if (metric.label === "done") return isFuture ? false : (source?.params[metric.id] ?? true);
-	return source?.params[metric.id] ?? metric.default ?? (metric.type === "checkbox" ? false : 0);
-};
+// The metric inputs edit the entry's first line: they open on its values, else on the metrics' defaults.
+const startingValues = (target: Target, first: Line | undefined): Values =>
+	Object.fromEntries(target.metrics.map((m) => [m.id, first?.values[m.id] ?? m.default]));
 
 interface EntryModalProps {
 	cellData: EntryCell;
@@ -52,25 +45,41 @@ const EntryModal = ({
 	const entryExists = !!entry;
 	const source = template ?? entry;
 	const isFuture = dateOffset > 0;
+	// A copy onto a future day plans everything it holds; an entry opened as it is keeps its states
+	const planCopy = !!template && isFuture;
+	const lines = (source?.details ?? []).map((l) => (planCopy ? { ...l, done: false } : l));
 
 	const [notes, setNotes] = useState(source?.notes ?? "");
-	const [values, setValues] = useState<Values>(() =>
-		Object.fromEntries(target.metrics.map((p) => [p.id, startingValue(p, source, isFuture)]))
+	const [values, setValues] = useState<Values>(() => startingValues(target, lines[0]));
+	// null is "no level". A level left untouched keeps its stored snapshot, its state included (M-21)
+	const [level, setLevel] = useState<EntryLevel | null>(() =>
+		source?.level && planCopy ? { ...source.level, done: false } : (source?.level ?? null)
 	);
-	const [intensity, setIntensity] = useState(source?.intensity ?? 0);
-	const [recovery, setRecovery] = useState(source?.recovery ?? 0);
 
-	// Level buttons pass their own intensity and recovery and save at once; "Save" keeps the custom values
-	const handleSubmit = (e: MouseEvent, newIntensity?: number, newRecovery?: number) => {
+	// A level set from the modal is done on today or a past day, planned in the future
+	const levelDone = !isFuture;
+	// Custom levels have no id. Intensity 0 with no recovery is "no level", as the modal always showed it
+	const setCustom = (intensity: number, recovery: number) =>
+		setLevel(intensity === 0 && recovery === 0 ? null : { intensity, recovery, done: levelDone });
+
+	// The first line takes the inputs' values, the other lines stay. With no lines, one is written only if an input
+	// differs from its default.
+	const buildDetails = (): Line[] => {
+		if (lines.length) return [{ ...lines[0], values }, ...lines.slice(1)];
+		const changed = target.metrics.some((m) => values[m.id] !== m.default);
+		return changed ? [{ values, done: levelDone }] : [];
+	};
+
+	// A level button passes its own snapshot and saves at once; "Save" keeps the level as it is
+	const handleSubmit = (e: MouseEvent, tapped?: EntryLevel) => {
 		e.preventDefault();
 		const data: EntryData = {
 			date,
 			targetId: target.id,
-			intensity: newIntensity !== undefined && newIntensity >= 0 ? newIntensity : intensity,
-			recovery: newRecovery !== undefined && newRecovery >= 0 ? newRecovery : recovery,
-			params: values,
+			details: buildDetails(),
+			level: tapped ?? level,
 		};
-		if (notes.length) data.notes = notes;
+		if (notes.trim()) data.notes = notes;
 		saveEntry(data);
 		closeModal();
 	};
@@ -117,15 +126,13 @@ const EntryModal = ({
 				{!!target.metrics.length && (
 					<>
 						<Separator text="Exercise details" />
-						<DetailsSection {...{ target, values, isFuture, setValues }} />
+						<DetailsSection {...{ target, values, setValues }} />
 					</>
 				)}
 
 				<Separator text="Intensity and recovery" />
 
-				<LevelsSection
-					{...{ target, intensity, recovery, setIntensity, setRecovery, handleSubmit }}
-				/>
+				<LevelsSection {...{ target, level, levelDone, setCustom, handleSubmit }} />
 			</Stack>
 		</Menu>
 	);
