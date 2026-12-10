@@ -753,3 +753,10 @@ when the history of a past change matters.
   characters through one `cleanText` (ADR 0032), which the Entry modal's notes now use too. Three older tests asserted
   what P-17, P-21 and P-6 contradict (a new target first, deletes without asking); they now follow the spec. The guard
   hook flagged this job's scratch file under `~/.claude/jobs/` as a guardrail file (reported on #170).
+- 2026-12-10: M4a run, step #164 (clean-up). Test titles: 74 titles in 14 suites now start with the spec ID they
+  check. Suites of sign-in, accounts and sync keep their titles: the spec puts those out of scope (spec README), so
+  there's no ID to cite. Tests of behaviour the spec doesn't state (route gating, not-found views, fallbacks, ties)
+  stay untagged and are listed for the user in #164's PR. Nothing was renamed or shortened (the user's rule on #170).
+  The obsolete completion tests #164 names went in #162. The old names survive only in Dexie's version-1 store
+  definition and the upgrade test that seeds it, which an upgrade needs. ADRs 0020 to 0022 already pointed at
+  ADR 0032 (#158); the spec's Concepts table now has one "In the code" column (option (b) on #159).

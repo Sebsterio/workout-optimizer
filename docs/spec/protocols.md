@@ -27,7 +27,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Starter protocol
 - **P-8** On first start, and after local data is cleared, the app saves the starter protocol (id `standard`) and makes
-  it current. *(today; its name, "Standard program" today, becomes "Standard protocol": derived)* Its contents are:
+  it current. *(today; its name, "Standard protocol": derived)* Its contents are:
   - 8 targets: cardio, arms, chest, core, back, glutes, quads and calves;
   - each with 3 levels, Light, Medium and Hard (intensity 1 to 3). Recovery is 0, 0 and 1 days for cardio and 0, 1
     and 2 for the rest;

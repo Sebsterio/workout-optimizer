@@ -16,28 +16,28 @@ trainers to manage their clients' protocols remotely and review their results.
 | G-8 | Trainers manage and supervise their clients' protocols and review their results. | later |
 
 ## Concepts
-The spec, the UI and the code use the terms below. The last two columns give the code's names today and after the
-alignment milestone's rename.
+The spec, the UI and the code use the terms below. The last column gives the code's names (M4a aligned them with the
+spec; before it, the code said program, field, param and log entry).
 
-| Term | Meaning | Code today | Code after the rename |
-|---|---|---|---|
-| Protocol | A named collection of targets. A user can keep several; one is current, and the tracker shows its targets. | `Program`, `ProgramData` | `Protocol`, `ProtocolData` |
-| Starter protocol | The built-in protocol (id `standard`) that the app saves on first start ([P-8](protocols.md)). | `starter-program.ts` | `starter-protocol.ts` |
-| Target | One item of a protocol, shown as one tracker row. It can stand for a body part (arms), a muscle group (chest, core), a type of activity (cardio, yoga) or a specific exercise (squats). It has a name, an optional description, an icon, metrics and levels. | `Field`, `fieldId` | `Target`, `targetId` |
-| Hidden target | A target kept in its protocol but not shown in the tracker, and restorable ([P-22](protocols.md)). | none | `hidden` |
-| Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | none | none (not in the protocol) |
-| Sources | The protocols a protocol was imported from, with their authors; not editable ([P-14](protocols.md)). | none | `sources` |
-| Metric | A measurable detail of a target, such as sets, reps, weight, duration or distance: a number or a checkbox, with a default value. | `Param`, `params` (2024: `details`) | `Metric`, `metrics` |
-| Level | One of a target's intensity options: a label, an intensity, and the days of recovery it requires. | `levels` (`intensity`, `rest`) | `levels` (`intensity`, `recovery`) |
-| Tracker | The main page: a grid of the current protocol's targets (rows) along the timeline. | `tracker` | `tracker` |
-| Timeline | The tracker's horizontal axis: one column per day. | none | `timeline` |
-| Entry | What one tracker cell holds: one target on one day. It has details, a level and notes, each optional. | `LogEntry`, `logEntry` | `Entry`, `entry` |
-| Details | An entry's lines. | `params` (one flat record since M4) | `details` |
-| Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | none since M4 | `Line` (`values`, `done`) |
-| Planned / done level | An entry's level is either planned (intended) or done (performed). | none | `level.done` |
-| Recovery tail | The shading after a level, across the days of recovery it requires. | `restLookback`, "Recovery" (UI) | `recoveryTail` |
-| Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProgram` | `library`, `PublicProtocol` |
-| Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "local"`, `isIncognito`, "Use offline" | `mode: "guest"`, `isGuest` |
+| Term | Meaning | In the code |
+|---|---|---|
+| Protocol | A named collection of targets. A user can keep several; one is current, and the tracker shows its targets. | `ProtocolData`, `SavedProtocol` |
+| Starter protocol | The built-in protocol (id `standard`) that the app saves on first start ([P-8](protocols.md)). | `starter-protocol.ts` |
+| Target | One item of a protocol, shown as one tracker row. It can stand for a body part (arms), a muscle group (chest, core), a type of activity (cardio, yoga) or a specific exercise (squats). It has a name, an optional description, an icon, metrics and levels. | `Target`, `targetId` |
+| Hidden target | A target kept in its protocol but not shown in the tracker, and restorable ([P-22](protocols.md)). | `hidden` |
+| Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | none (not in the protocol) |
+| Sources | The protocols a protocol was imported from, with their authors; not editable ([P-14](protocols.md)). | `sources` |
+| Metric | A measurable detail of a target, such as sets, reps, weight, duration or distance: a number or a checkbox, with a default value. | `Metric`, `metrics` |
+| Level | One of a target's intensity options: a label, an intensity, and the days of recovery it requires. | `levels` (`intensity`, `recovery`) |
+| Tracker | The main page: a grid of the current protocol's targets (rows) along the timeline. | `tracker` |
+| Timeline | The tracker's horizontal axis: one column per day. | none |
+| Entry | What one tracker cell holds: one target on one day. It has details, a level and notes, each optional. | `EntryData`, `entries` |
+| Details | An entry's lines. | `details` |
+| Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | `Line` (`values`, `done`) |
+| Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
+| Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTail` |
+| Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
+| Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
 An entry records two things that don't depend on each other:

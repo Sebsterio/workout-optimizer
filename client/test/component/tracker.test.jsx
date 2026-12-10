@@ -20,7 +20,7 @@ const dayOffset = (offset) => {
 };
 
 describe("Tracker page", () => {
-	it("lists the current protocol's targets in the side column", async () => {
+	it("T-4: lists the current protocol's targets in the side column", async () => {
 		await startLocal();
 		await renderAt(Tracker, { url: "/" });
 
@@ -38,7 +38,7 @@ describe("Tracker page", () => {
 		expect(container.querySelectorAll(".entry--activity")).toHaveLength(0);
 	});
 
-	it("opens the target editor in the modal when a target is clicked", async () => {
+	it("T-5: opens the target editor in the modal when a target is clicked", async () => {
 		await startLocal();
 		await renderAt(Tracker, { url: "/" });
 
@@ -47,7 +47,7 @@ describe("Tracker page", () => {
 		expect(screen.getByLabelText("name")).toHaveValue("arms");
 	});
 
-	it("shows a logged entry in its day's cell and its values as a string", async () => {
+	it("T-8: shows a logged entry in its day's cell and its values as a string", async () => {
 		await startLocal();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
@@ -61,7 +61,7 @@ describe("Tracker page", () => {
 		expect(container.querySelector('[data-line="log"]')).toHaveTextContent("3-10-20");
 	});
 
-	it("shows the recovery an entry leaves on the following days", async () => {
+	it("T-7: shows the recovery an entry leaves on the following days", async () => {
 		await startLocal();
 		await saveEntry(dayOffset(-1), "standard-arms", {
 			date: dayOffset(-1),
@@ -162,7 +162,7 @@ describe("Tracker page", () => {
 		await waitFor(async () => expect(await getEntry(today(), "standard-arms")).toBeUndefined());
 	});
 
-	it("deletes an entry from its menu", async () => {
+	it("M-17: deletes an entry from its menu", async () => {
 		await startLocal();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
@@ -179,7 +179,7 @@ describe("Tracker page", () => {
 		expect(await getEntry(today(), "standard-arms")).toBeUndefined();
 	});
 
-	it("duplicates an entry to another day: pick the day, then save", async () => {
+	it("D-1, D-2: duplicates an entry to another day: pick the day, then save", async () => {
 		await startLocal();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),

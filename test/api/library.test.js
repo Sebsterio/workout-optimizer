@@ -13,13 +13,13 @@ const published = () => mongoose.connection.db.collection("publicProtocols");
 const publish = (user, body) => authed("post", LIBRARY, user.token).send(body);
 
 describe("GET /api/library", () => {
-	it("200 [] when nothing is published, without a session", async () => {
+	it("P-11: 200 [] when nothing is published, without a session", async () => {
 		const res = await api().get(LIBRARY);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual([]);
 	});
 
-	it("ignores the session: a forged cookie or a valid one gets the same answer", async () => {
+	it("P-11: ignores the session: a forged cookie or a valid one gets the same answer", async () => {
 		const user = await registerUser();
 		await publish(user, publishBody());
 		const anonymous = await api().get(LIBRARY);
@@ -32,7 +32,7 @@ describe("GET /api/library", () => {
 		expect(anonymous.body).toHaveLength(1);
 	});
 
-	it("the 20 newest, newest first, with no authorId or _id in the answer", async () => {
+	it("P-9: the 20 newest, newest first, with no authorId or _id in the answer", async () => {
 		const authorId = new mongoose.Types.ObjectId();
 		const base = Date.now();
 		// 25 published protocols with distinct, known dates (inserted directly so the order doesn't depend on timing).
@@ -93,7 +93,7 @@ describe("POST /api/library", () => {
 		expect(await published().countDocuments()).toBe(0);
 	});
 
-	it("201 { id }: a new UUID that is none of the ids in the protocol sent; target ids are kept", async () => {
+	it("P-31: 201 { id }: a new UUID that is none of the ids in the protocol sent; target ids are kept", async () => {
 		const user = await registerUser();
 		const targetId = randomUUID();
 		const protocol = protocolData({ name: "Push", description: "Upper body", targets: [targetData(targetId), targetData("standard-arms")] });
@@ -116,7 +116,7 @@ describe("POST /api/library", () => {
 		expect(publishedAt).toBeLessThanOrEqual(after);
 	});
 
-	it("stores the session user as author (name, and the id as an ObjectId), whatever the body says", async () => {
+	it("P-31: stores the session user as author (name, and the id as an ObjectId), whatever the body says", async () => {
 		const user = await registerUser({ name: "Ann Author" });
 		const res = await publish(user, { ...publishBody(), author: "Mallory", authorId: "x" });
 		// Unknown keys are rejected rather than ignored (the body is strict), so nothing sent can pick the author.
@@ -134,7 +134,7 @@ describe("POST /api/library", () => {
 		expect((await api().get(LIBRARY)).body[0].author).toBe("Ann Author");
 	});
 
-	it("each publish makes a new copy with a new id, even for the same protocol", async () => {
+	it("P-31: each publish makes a new copy with a new id, even for the same protocol", async () => {
 		const user = await registerUser();
 		const body = publishBody();
 		const first = await publish(user, body);

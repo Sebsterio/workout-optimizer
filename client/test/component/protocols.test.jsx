@@ -24,7 +24,7 @@ const libraryProtocol = (id, name, author) => ({
 const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 
 describe("Protocols page, private list", () => {
-	it("lists the saved protocols with their actions; the only (standard) protocol can't be deleted", async () => {
+	it("P-1, P-3, P-7: lists the saved protocols with their actions; the only (standard) protocol can't be deleted", async () => {
 		await startLocal();
 		await renderApp("/protocols/private");
 
@@ -38,7 +38,7 @@ describe("Protocols page, private list", () => {
 		await waitFor(() => expect(screen.getByRole("button", { name: "Activate" })).toBeDisabled());
 	});
 
-	it("redirects /protocols to the private list", async () => {
+	it("P-1: redirects /protocols to the private list", async () => {
 		await startLocal();
 		await renderApp("/protocols");
 		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
@@ -60,7 +60,7 @@ describe("Protocols page, private list", () => {
 		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
 	});
 
-	it("duplicates a protocol (new id, ' (copy)' name) and activates another", async () => {
+	it("P-2, P-4, P-5: duplicates a protocol (new id, ' (copy)' name) and activates another", async () => {
 		await startLocal();
 		await renderApp("/protocols/private");
 		await userEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
@@ -78,7 +78,7 @@ describe("Protocols page, private list", () => {
 		]);
 	});
 
-	it("deletes a protocol that isn't the last one", async () => {
+	it("P-6: deletes a protocol that isn't the last one", async () => {
 		await startLocal();
 		await withProtocol("p1", { name: "Mine", targets: [] });
 		await renderApp("/protocols/private");
@@ -122,7 +122,7 @@ describe("Protocols page, private list", () => {
 });
 
 describe("Protocols page, public list", () => {
-	it("downloads the public protocols and lists them with their authors", async () => {
+	it("P-9: downloads the public protocols and lists them with their authors", async () => {
 		let requests = 0;
 		server.use(
 			http.get("*/api/library", () => {
@@ -141,7 +141,7 @@ describe("Protocols page, public list", () => {
 	});
 
 	// Before M4 step 7 an empty library answered 404 "No protocols found" and the page showed it as an error.
-	it("shows an empty list without an error when there are no public protocols", async () => {
+	it("P-11: shows an empty list without an error when there are no public protocols", async () => {
 		let requests = 0;
 		server.use(
 			http.get("*/api/library", () => {
@@ -160,7 +160,7 @@ describe("Protocols page, public list", () => {
 		expect(requests).toBe(1);
 	});
 
-	it("shows the server's error as an alert when the library can't be loaded", async () => {
+	it("P-11: shows the server's error as an alert when the library can't be loaded", async () => {
 		server.use(
 			http.get("*/api/library", () =>
 				HttpResponse.json(
@@ -174,7 +174,7 @@ describe("Protocols page, public list", () => {
 		expect(await screen.findByText("Library is down")).toBeVisible();
 	});
 
-	it("opens the protocol preview in the modal when View is clicked, and Save keeps the protocol under its library id", async () => {
+	it("P-10, P-12, P-13: opens the protocol preview in the modal when View is clicked, and Save keeps the protocol under its library id", async () => {
 		server.use(
 			http.get("*/api/library", () =>
 				HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")])

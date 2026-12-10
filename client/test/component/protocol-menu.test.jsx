@@ -22,7 +22,7 @@ const renderEditor = async ({ signedIn = true } = {}) => {
 };
 
 describe("Protocol editor", () => {
-	it("shows the protocol's name, description and targets", async () => {
+	it("P-15, P-16: shows the protocol's name, description and targets", async () => {
 		await renderEditor();
 		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol");
 		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push");
@@ -30,7 +30,7 @@ describe("Protocol editor", () => {
 		expect(screen.getByText("back")).toBeVisible();
 	});
 
-	it("keeps Save and Cancel disabled until something is edited, and Cancel restores the values", async () => {
+	it("P-15: keeps Save and Cancel disabled until something is edited, and Cancel restores the values", async () => {
 		await renderEditor();
 		const save = screen.getByRole("button", { name: "Save" });
 		const cancel = screen.getByRole("button", { name: "Cancel" });
@@ -45,7 +45,7 @@ describe("Protocol editor", () => {
 		expect(save).toBeDisabled();
 	});
 
-	it("saves the edit in the local database (and nowhere else: the sync service sends it)", async () => {
+	it("P-15: saves the edit in the local database (and nowhere else: the sync service sends it)", async () => {
 		await renderEditor();
 		await userEvent.type(screen.getByLabelText("Protocol Name:"), " v2");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -57,7 +57,7 @@ describe("Protocol editor", () => {
 		]);
 	});
 
-	it("refuses an empty protocol name with an alert, saving nothing", async () => {
+	it("P-15: refuses an empty protocol name with an alert, saving nothing", async () => {
 		await renderEditor();
 		await userEvent.clear(screen.getByLabelText("Protocol Name:"));
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -65,7 +65,7 @@ describe("Protocol editor", () => {
 		expect((await getProtocol("p1")).name).toBe("My protocol");
 	});
 
-	it("duplicates a target (a new target with its own id, before the original) and deletes one", async () => {
+	it("P-18, P-21: duplicates a target (a new target with its own id, before the original) and deletes one", async () => {
 		await renderEditor();
 		const arm = screen.getByText("arms").closest(".snippet");
 		await userEvent.click(within(arm).getByRole("button", { name: "Duplicate" }));
@@ -84,7 +84,7 @@ describe("Protocol editor", () => {
 		await waitFor(async () => expect((await getProtocol("p1")).targets).toHaveLength(2));
 	});
 
-	it("moves a target down", async () => {
+	it("P-16: moves a target down", async () => {
 		await renderEditor();
 		const arm = screen.getByText("arms").closest(".snippet");
 		await userEvent.click(within(arm).getByRole("button", { name: "Down" }));
@@ -104,12 +104,12 @@ describe("Protocol editor", () => {
 });
 
 describe("Protocol editor, publishing (#121)", () => {
-	it("hides Publish when nobody is signed in", async () => {
+	it("P-31: hides Publish when nobody is signed in", async () => {
 		await renderEditor({ signedIn: false });
 		expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
 	});
 
-	it("publishes the protocol's data to the library when signed in, and shows it as published", async () => {
+	it("P-31: publishes the protocol's data to the library when signed in, and shows it as published", async () => {
 		let received;
 		server.use(
 			http.post("*/api/library", async ({ request }) => {
@@ -147,7 +147,7 @@ describe("Protocol editor, publishing (#121)", () => {
 describe("Protocol editor, a protocol saved from the library", () => {
 	// Before step 10 editing a public protocol saved a customized copy under a new id and the URL followed it. A saved
 	// library protocol is now the user's own: edited in place.
-	it("is edited in place: the id, the URL and the name stay", async () => {
+	it("P-13: is edited in place: the id, the URL and the name stay", async () => {
 		await startLocal();
 		await withProtocol("5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4", { ...protocol, name: "Strength" });
 		await renderApp("/protocols/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/edit");

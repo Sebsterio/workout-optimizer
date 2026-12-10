@@ -58,7 +58,7 @@ describe("saved protocols", () => {
 		expect(await db.protocols.get(ID_A)).toMatchObject({ deleted: true });
 	});
 
-	it("list the current protocol first, then the rest by name", async () => {
+	it("P-2: list the current protocol first, then the rest by name", async () => {
 		await ensureStarter();
 		await saveProtocol(ID_B, protocolData("Beta"));
 		await saveProtocol(ID_A, protocolData("Alpha"));
@@ -128,7 +128,7 @@ describe("removing a protocol", () => {
 		expect((await getCurrentProtocol())?.id).toBe("standard");
 	});
 
-	it("the current protocol: switches to the first remaining one by name", async () => {
+	it("P-7: the current protocol: switches to the first remaining one by name", async () => {
 		await ensureStarter();
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		await saveProtocol(ID_B, protocolData("Beta"));
@@ -141,7 +141,7 @@ describe("removing a protocol", () => {
 		);
 	});
 
-	it("the starter protocol while it is current: switches to another saved protocol", async () => {
+	it("P-7: the starter protocol while it is current: switches to another saved protocol", async () => {
 		await ensureStarter();
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		await deleteProtocol("standard");
@@ -149,7 +149,7 @@ describe("removing a protocol", () => {
 		expect(await names()).toEqual(["Alpha"]);
 	});
 
-	it("the last protocol: the starter protocol is written again and becomes current", async () => {
+	it("P-7: the last protocol: the starter protocol is written again and becomes current", async () => {
 		await ensureStarter();
 		const before = (await db.protocols.get("standard"))!;
 		await deleteProtocol("standard");
@@ -161,7 +161,7 @@ describe("removing a protocol", () => {
 		expect(await names()).toEqual(["Standard protocol"]);
 	});
 
-	it("the last protocol, when it isn't the starter: the starter comes back next to the tombstone", async () => {
+	it("P-7: the last protocol, when it isn't the starter: the starter comes back next to the tombstone", async () => {
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		await setCurrentProtocol(ID_A);
 		await deleteProtocol(ID_A);
@@ -172,7 +172,7 @@ describe("removing a protocol", () => {
 });
 
 describe("duplicating a protocol", () => {
-	it("makes a new protocol with a new id, the name plus ' (copy)' and the same target ids", async () => {
+	it("P-5: makes a new protocol with a new id, the name plus ' (copy)' and the same target ids", async () => {
 		const targets = [target(TARGET_X, "Arms"), target(TARGET_Y, "Legs")];
 		await saveProtocol(ID_A, protocolData("Alpha", targets));
 		const copyId = await duplicateProtocol(ID_A);

@@ -20,13 +20,13 @@ import { freshDatabasePerTest } from "../support/fresh-db.ts";
 freshDatabasePerTest();
 
 describe("writes are validated", () => {
-	it("a protocol with an empty name is refused and nothing is written", async () => {
+	it("P-15: a protocol with an empty name is refused and nothing is written", async () => {
 		await expect(saveProtocol(ID_A, protocolData(""))).rejects.toThrow(/can't be saved/);
 		expect(await db.protocols.count()).toBe(0);
 		expect(await db.outbox.count()).toBe(0);
 	});
 
-	it("an entry with notes over 1000 characters is refused", async () => {
+	it("M-3: an entry with notes over 1000 characters is refused", async () => {
 		const date = "2026-01-01";
 		await expect(
 			saveEntry(date, TARGET_X, entryData(date, TARGET_X, { notes: "x".repeat(1001) }))
@@ -54,7 +54,7 @@ describe("writes are validated", () => {
 });
 
 describe("generated names and counts fit the schema", () => {
-	it("duplicating a protocol with a 100-character name gives a name of at most 100", async () => {
+	it("P-5, P-15: duplicating a protocol with a 100-character name gives a name of at most 100", async () => {
 		await saveProtocol(ID_A, protocolData("n".repeat(100)));
 		const copyId = await duplicateProtocol(ID_A);
 		const name = (await db.protocols.get(copyId))!.data!.name;
@@ -62,14 +62,14 @@ describe("generated names and counts fit the schema", () => {
 		expect(name.endsWith(" (copy)")).toBe(true);
 	});
 
-	it("duplicating a target with a 50-character name gives a name of at most 50", () => {
+	it("P-18, P-25: duplicating a target with a 50-character name gives a name of at most 50", () => {
 		const targets = [target(TARGET_X, "f".repeat(50))];
 		const [copy] = duplicateTarget(targets, TARGET_X);
 		expect(copy!.name.length).toBeLessThanOrEqual(50);
 		expect(ProtocolData.safeParse(protocolData("P", [copy!])).success).toBe(true);
 	});
 
-	it("duplicating or adding at 30 targets changes nothing", () => {
+	it("P-19: duplicating or adding at 30 targets changes nothing", () => {
 		const targets = Array.from({ length: MAX_TARGETS }, (_, i) =>
 			target(crypto.randomUUID(), `f${i}`)
 		);

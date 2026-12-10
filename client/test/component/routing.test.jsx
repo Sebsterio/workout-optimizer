@@ -38,7 +38,7 @@ describe("Route table", () => {
 		expect(await screen.findByLabelText("Protocol Name:")).toHaveValue("My protocol");
 	});
 
-	it("redirects /protocols to the private list", async () => {
+	it("P-1: redirects /protocols to the private list", async () => {
 		await withMyProtocol();
 		await renderApp("/protocols");
 		expect(getPath()).toBe("/protocols/private");
@@ -54,7 +54,7 @@ describe("Route table", () => {
 	// RR stores the index of the current entry in globalThis.history.state; MemoryRouter doesn't, so tests set it
 	afterEach(() => globalThis.history.replaceState(null, ""));
 
-	it("Done returns to the protocols list when the editor was opened directly", async () => {
+	it("P-15: Done returns to the protocols list when the editor was opened directly", async () => {
 		globalThis.history.replaceState({ idx: 0 }, "");
 		await withMyProtocol();
 		await renderApp("/protocols/p1/edit");
@@ -62,7 +62,7 @@ describe("Route table", () => {
 		expect(getPath()).toBe("/protocols/private");
 	});
 
-	it("Done goes back to the previous page when there is one", async () => {
+	it("P-15: Done goes back to the previous page when there is one", async () => {
 		globalThis.history.replaceState({ idx: 2 }, "");
 		await withMyProtocol();
 		// The previous page differs from the fallback (/protocols/private), so this tells going back from the fallback.
