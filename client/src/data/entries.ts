@@ -31,6 +31,11 @@ export const saveEntry = (
 	database: AppDatabase = db
 ) =>
 	write(database, async () => {
+		// Checked before the empty case too, which writes a tombstone and wouldn't reach putEntry's own check
+		if (data && (data.date !== date || data.targetId !== targetId))
+			throw new Error(
+				`An entry for ${data.date}:${data.targetId} can't be saved as ${date}:${targetId}.`
+			);
 		const entry = data && withoutBlankNotes(data);
 		if (entry && isEmpty(entry)) {
 			const existing = await database.entries.get(`${date}:${targetId}`);

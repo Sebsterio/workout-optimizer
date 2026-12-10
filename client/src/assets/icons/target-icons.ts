@@ -32,5 +32,9 @@ export const DEFAULT_ICON_KEY = "cardio";
 export const iconKeys = Object.keys(TARGET_ICONS);
 
 export function getTargetIcon(key: string | undefined): TargetIcon {
-	return (key && TARGET_ICONS[key]) || TARGET_ICONS[DEFAULT_ICON_KEY]!;
+	// Own keys only: a key like "constructor" (valid by the schema) would otherwise find an inherited function
+	return (
+		(key && Object.hasOwn(TARGET_ICONS, key) && TARGET_ICONS[key]) ||
+		TARGET_ICONS[DEFAULT_ICON_KEY]!
+	);
 }

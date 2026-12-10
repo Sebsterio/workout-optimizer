@@ -29,8 +29,29 @@ export const HLC_MAX_DRIFT_MS = 60_000;
 export const ProtocolId = z.union([Uuid, z.literal("standard")]);
 /** Target ids: client UUIDs; the starter protocol's targets have fixed ids (`standard-arms`, …). */
 export const TargetId = z.union([Uuid, z.string().regex(/^standard-[a-z]{1,20}$/)]);
-/** Level and metric ids are local to their target. */
-const LocalId = z.string().regex(/^[A-Za-z0-9_-]{1,36}$/);
+/**
+ * Level and metric ids are local to their target. A line's values are keyed by metric id, so an id can't be a name
+ * every object inherits (`constructor`, `__proto__`, `toString`): reading a missing value would find the inherited one.
+ */
+// A fixed list, not `id in Object.prototype`, so the client and the server always agree on it
+const INHERITED_NAMES: ReadonlySet<string> = new Set([
+	"__proto__",
+	"__defineGetter__",
+	"__defineSetter__",
+	"__lookupGetter__",
+	"__lookupSetter__",
+	"constructor",
+	"hasOwnProperty",
+	"isPrototypeOf",
+	"propertyIsEnumerable",
+	"toLocaleString",
+	"toString",
+	"valueOf",
+]);
+const LocalId = z
+	.string()
+	.regex(/^[A-Za-z0-9_-]{1,36}$/)
+	.refine((id) => !INHERITED_NAMES.has(id), "Reserved id");
 export const LevelId = LocalId;
 export type LevelId = z.infer<typeof LevelId>;
 export const MetricId = LocalId;

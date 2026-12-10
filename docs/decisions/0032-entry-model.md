@@ -128,7 +128,9 @@ PublicProtocol = ProtocolData, with no `hidden` on its targets, plus { id, autho
                              // author: 1 to 100 characters, like Source.author (today it has no cap)
 ```
 
-`LevelId` and `MetricId` are today's `LocalId` (`[A-Za-z0-9_-]{1,36}`), local to their target.
+`LevelId` and `MetricId` are today's `LocalId` (`[A-Za-z0-9_-]{1,36}`), local to their target. They can't be names
+every object inherits (`constructor`, `__proto__`, `toString` and the rest of `Object.prototype`'s, as a fixed list):
+a line's values are keyed by metric id *(derived; added by the whole-branch review of M4a)*.
 
 - **Metric defaults** are required and match the metric's type (P-27). No metric is reserved: Done belongs to the
   line.
@@ -161,7 +163,8 @@ device and on the server.
 | A target has a level or a metric (P-29) | schema | the same |
 | Strings are well formed (no lone surrogates) and hold no control characters (U+0000 to U+001F), except line feed and tab in descriptions and notes *(derived)* | schema; for account names, Better Auth's sign-up hook (#161) | JSON escapes each as 6 bytes, so a valid protocol could pass the 256 kB body limit (below). An author's name becomes a source's, so it follows the same rule |
 | Target ids are unique in a protocol, level and metric ids in a target *(derived)* | schema | entries and lines refer to them by id (M-21) |
-| An entry's id matches its date and target | server | as today |
+| Level and metric ids aren't names every object inherits *(derived)* | schema | a line's values are keyed by metric id |
+| An entry's id matches its date and target | server; the data layer refuses a mismatch | as today |
 | Hidden targets aren't published (P-31) | server, at publish | |
 | No publishing when a source disallows it (P-32) | the publish request's schema; the UI disables Publish (M6) | |
 | The day rules: Add log and Add plan by day (M-6), no Done in the future (M-8), the level's state by day (M-12, M-15), the switch on today only (M-13), a copy to the future plans everything (D-4) | UI only | "today" is the device's local date (below) |
