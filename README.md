@@ -59,8 +59,8 @@ With the API running, in a second terminal:
 node scripts/smoke.mjs
 ```
 
-It signs up a throwaway user and signs in, pushes a program and a log entry through `POST /api/sync` and pulls them
-back, publishes the program to the library and lists it, signs out (the session must stop working), then signs in
+It signs up a throwaway user and signs in, pushes a protocol and an entry through `POST /api/sync` and pulls them
+back, publishes the protocol to the library and lists it, signs out (the session must stop working), then signs in
 again and deletes the account with its data. It exits 0 on success and 1 on failure. Set `$env:BASE_URL` to test a
 server that isn't on `http://localhost:5000`, and `$env:APP_URL` if the server's `APP_URL` isn't
 `http://localhost:3000`.

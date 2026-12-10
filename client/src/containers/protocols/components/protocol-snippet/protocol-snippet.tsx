@@ -1,0 +1,77 @@
+import type { SavedProtocol } from "@/data/protocols";
+import type { PublicProtocol } from "@workout-optimizer/shared";
+
+import { Col, Snippet, Text } from "@/components";
+import { Button } from "@/components";
+
+/** What the list passes to a snippet. */
+export interface ProtocolSnippetParentProps {
+	protocol: SavedProtocol | PublicProtocol;
+	isFetched?: boolean;
+	protocolsLength?: number;
+	open: () => void;
+}
+
+interface ProtocolSnippetProps extends ProtocolSnippetParentProps {
+	isSaved: boolean;
+	isActivated: boolean;
+	activate: () => void;
+	remove: () => void;
+	duplicate: () => void;
+}
+
+export const ProtocolSnippet = ({
+	// parent
+	protocol,
+	isFetched,
+	protocolsLength,
+	open,
+	// from the container
+	isSaved,
+	isActivated,
+	activate,
+	remove,
+	duplicate,
+}: ProtocolSnippetProps) => {
+	const { id, name } = protocol;
+	const author = "author" in protocol ? protocol.author : undefined;
+
+	const isLastSavedProtocol = id !== "standard" && protocolsLength === 1;
+	const noSavedProtocols = id === "standard" && protocolsLength === 1;
+
+	// Is in fetched array
+	if (isFetched)
+		return (
+			<Snippet highlight={isActivated} greyedOut={isSaved || isActivated}>
+				<Col>
+					<Text>{name}</Text>
+					<Text secondary>{author}</Text>
+				</Col>
+
+				<Button text="View" handler={open} />
+			</Snippet>
+		);
+
+	// Is in saved array
+	return (
+		<Snippet highlight={isActivated}>
+			<Text>{name}</Text>
+
+			<Col>
+				<Button
+					text={isLastSavedProtocol ? "Reset" : "Delete"}
+					handler={remove}
+					disabled={noSavedProtocols}
+				/>
+				<Button text="Duplicate" handler={duplicate} />
+			</Col>
+
+			<Col>
+				<Button text="Edit" handler={open} />
+				<Button text="Activate" handler={activate} disabled={isActivated} />
+			</Col>
+		</Snippet>
+	);
+};
+
+export default ProtocolSnippet;

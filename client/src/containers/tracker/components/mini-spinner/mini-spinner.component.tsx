@@ -8,18 +8,13 @@ import "./mini-spinner.scss";
 interface MiniSpinnerProps {
 	isLogSyncing: boolean;
 	isLogSynced: boolean;
-	isIncognito: boolean;
+	isGuest: boolean;
 	rejected?: number;
 }
 
-const MiniSpinner = ({
-	isLogSyncing,
-	isLogSynced,
-	isIncognito,
-	rejected = 0,
-}: MiniSpinnerProps) => {
+const MiniSpinner = ({ isLogSyncing, isLogSynced, isGuest, rejected = 0 }: MiniSpinnerProps) => {
 	// img attributes
-	const [src, alt, modifier]: [string, string, string?] = isIncognito
+	const [src, alt, modifier]: [string, string, string?] = isGuest
 		? [syncDisabledIcon, "Sync disabled"]
 		: rejected > 0
 			? [notSyncedIcon, `${rejected} ${rejected === 1 ? "change" : "changes"} couldn't be sent`]

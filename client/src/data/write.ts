@@ -7,8 +7,8 @@
 // overlapping read-write transactions one after the other, also across tabs, so each one reads the clock the previous
 // one left. A clock held in memory per tab would hand out the same stamp twice.
 import {
-	LogEntryData,
-	ProgramData,
+	EntryData,
+	ProtocolData,
 	SettingsData,
 	formatHlc,
 	nextHlc,
@@ -30,7 +30,7 @@ async function stamp(database: AppDatabase): Promise<Hlc> {
 }
 
 /**
- * The stamp of a default (the starter program, the default settings): the lowest there is, for this node, and the
+ * The stamp of a default (the starter protocol, the default settings): the lowest there is, for this node, and the
  * clock isn't advanced. Any real edit on any device is newer, so a default can't overwrite an account's own record
  * when it is pushed; it still reaches the server of a brand-new account. A record that already exists (a real stamp,
  * maybe a tombstone) keeps getting real stamps, so it isn't turned back into a default.
@@ -62,19 +62,19 @@ function valid<T>(
 	);
 }
 
-/** Writes or (with `data` null) deletes a program record. Only inside `write`. */
-export async function putProgram(
+/** Writes or (with `data` null) deletes a protocol record. Only inside `write`. */
+export async function putProtocol(
 	database: AppDatabase,
 	id: string,
-	data: ProgramData | null,
+	data: ProtocolData | null,
 	options: { isDefault?: boolean } = {}
 ) {
-	const checked = data ? valid<ProgramData>(ProgramData, data) : null;
-	const hlc = await stampFor(database, !!options.isDefault, !!(await database.programs.get(id)));
-	await database.programs.put(
+	const checked = data ? valid<ProtocolData>(ProtocolData, data) : null;
+	const hlc = await stampFor(database, !!options.isDefault, !!(await database.protocols.get(id)));
+	await database.protocols.put(
 		checked ? { id, hlc, deleted: false, data: checked } : { id, hlc, deleted: true }
 	);
-	await database.outbox.put({ key: outboxKey("program", id), type: "program", id, hlc });
+	await database.outbox.put({ key: outboxKey("protocol", id), type: "protocol", id, hlc });
 }
 
 /** Writes the settings record. Only inside `write`. */
@@ -98,22 +98,22 @@ export async function putSettings(
 	});
 }
 
-/** Writes or (with `data` null) deletes a log entry record. Only inside `write`. */
-export async function putLogEntry(
+/** Writes or (with `data` null) deletes an entry record. Only inside `write`. */
+export async function putEntry(
 	database: AppDatabase,
 	date: string,
-	fieldId: string,
-	data: LogEntryData | null
+	targetId: string,
+	data: EntryData | null
 ) {
-	const id = `${date}:${fieldId}`;
-	const checked = data ? valid<LogEntryData>(LogEntryData, data) : null;
+	const id = `${date}:${targetId}`;
+	const checked = data ? valid<EntryData>(EntryData, data) : null;
 	const hlc = await stamp(database);
-	await database.logEntries.put(
+	await database.entries.put(
 		checked
-			? { id, hlc, deleted: false, data: checked, date, fieldId }
-			: { id, hlc, deleted: true, date, fieldId }
+			? { id, hlc, deleted: false, data: checked, date, targetId }
+			: { id, hlc, deleted: true, date, targetId }
 	);
-	await database.outbox.put({ key: outboxKey("logEntry", id), type: "logEntry", id, hlc });
+	await database.outbox.put({ key: outboxKey("entry", id), type: "entry", id, hlc });
 }
 
 /** Asks the browser for persistent storage once per database (the first local write); a refusal is fine. */

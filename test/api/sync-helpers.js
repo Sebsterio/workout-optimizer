@@ -1,5 +1,5 @@
 // Helpers for the sync tests (M4 step 9, ADR 0020): "devices" (a hybrid logical clock with its own node, a local record
-// map and a cursor, like step 10's client) and factories for valid program, log entry and settings changes.
+// map and a cursor, like step 10's client) and factories for valid protocol, entry and settings changes.
 //
 // This file imports no server model, so a test file that only needs the HTTP API (auth-delete.test.js) can use it.
 import { randomBytes, randomUUID } from "node:crypto";
@@ -16,28 +16,28 @@ export const randomNode = () => randomBytes(8).toString("hex");
 // ------------------------------------------------------------------------------------------------------------------
 // Data factories: every result passes shared/src/sync.ts's schemas
 
-/** A program field with 2 levels and 2 params. */
-export const fieldData = (id = randomUUID(), overrides = {}) => ({
+/** A protocol target with 2 levels and 2 metrics. */
+export const targetData = (id = randomUUID(), overrides = {}) => ({
 	id,
 	name: "Arms",
 	description: "Curls and presses",
 	icon: "arms",
 	levels: [
-		{ id: "l1", label: "Light", intensity: 3, rest: 1 },
-		{ id: "l2", label: "Heavy", intensity: 8, rest: 3 },
+		{ id: "l1", label: "Light", intensity: 3, recovery: 1 },
+		{ id: "l2", label: "Heavy", intensity: 8, recovery: 3 },
 	],
-	params: [
+	metrics: [
 		{ id: "reps", label: "Reps", type: "number", default: 10 },
 		{ id: "warm", label: "Warm-up", type: "checkbox" },
 	],
 	...overrides,
 });
 
-export const programData = (overrides = {}) => ({ name: "Push", description: "Upper body", fields: [fieldData()], ...overrides });
+export const protocolData = (overrides = {}) => ({ name: "Push", description: "Upper body", targets: [targetData()], ...overrides });
 
-export const logEntryId = (date, fieldId) => `${date}:${fieldId}`;
+export const entryId = (date, targetId) => `${date}:${targetId}`;
 
-export const logEntryData = (date, fieldId, overrides = {}) => ({ date, fieldId, intensity: 5, rest: 2, params: {}, ...overrides });
+export const entryData = (date, targetId, overrides = {}) => ({ date, targetId, intensity: 5, recovery: 2, params: {}, ...overrides });
 
 /** The `n`th day after 2024-01-01 (UTC), as YYYY-MM-DD. */
 export const day = (n) => new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice(0, 10);
@@ -45,22 +45,22 @@ export const day = (n) => new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice
 // ------------------------------------------------------------------------------------------------------------------
 // Change factories (the stamp is an argument: `device.stamp()`, or `shared.formatHlc(...)` for a hand-made one)
 
-export const programChange = (id, hlc, data = programData()) => ({ type: "program", id, hlc, deleted: false, data });
+export const protocolChange = (id, hlc, data = protocolData()) => ({ type: "protocol", id, hlc, deleted: false, data });
 
-export const logChange = (date, fieldId, hlc, overrides = {}) => ({
-	type: "logEntry",
-	id: logEntryId(date, fieldId),
+export const logChange = (date, targetId, hlc, overrides = {}) => ({
+	type: "entry",
+	id: entryId(date, targetId),
 	hlc,
 	deleted: false,
-	data: logEntryData(date, fieldId, overrides),
+	data: entryData(date, targetId, overrides),
 });
 
-export const settingsChange = (hlc, currentProgramId = "standard") => ({
+export const settingsChange = (hlc, currentProtocolId = "standard") => ({
 	type: "settings",
 	id: "settings",
 	hlc,
 	deleted: false,
-	data: { currentProgramId },
+	data: { currentProtocolId },
 });
 
 export const tombstone = (type, id, hlc) => ({ type, id, hlc, deleted: true });

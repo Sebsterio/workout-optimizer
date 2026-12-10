@@ -1,4 +1,4 @@
-// M4 step 10 (#96): log entry ids use the user's LOCAL calendar date (not toDateString(), not UTC).
+// M4 step 10 (#96): entry ids use the user's LOCAL calendar date (not toDateString(), not UTC).
 //
 // Contract these tests fix: @/utils/date (named exports next to the existing default export getDateInfo)
 //   toLocalDate(d: Date): string      "YYYY-MM-DD" from the local year, month and day

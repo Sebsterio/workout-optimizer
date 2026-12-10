@@ -15,24 +15,24 @@
 // The service talks to the API through `call(sync, { body: { cursor, changes } })` (client/src/api/call.ts).
 // Every test here uses an in-memory fake of POST /api/sync (support/fake-sync-server.ts).
 import { db } from "@/data/db.ts";
-import { saveLogEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/log.ts";
 import { countPending } from "@/data/meta.ts";
-import { deleteProgram, saveProgram, setCurrentProgram } from "@/data/programs.ts";
+import { deleteProtocol, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import { SYNC_LIMITS } from "@workout-optimizer/shared";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import {
-	FIELD_X,
 	ID_A,
 	ID_B,
 	ID_C,
+	TARGET_X,
 	days,
-	field,
 	logData,
-	programData,
+	protocolData,
 	shiftStamp,
+	target,
 } from "../support/builders.ts";
 import { fakeSyncServer } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
@@ -43,17 +43,17 @@ const { fake, msw } = fakeSyncServer();
 const harness = syncHarness();
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
-const bigProgram = (name: string, character: string) =>
-	programData(
+const bigProtocol = (name: string, character: string) =>
+	protocolData(
 		name,
 		Array.from({ length: 30 }, (_, i) =>
-			field(crypto.randomUUID(), `Field ${i}`, { description: character.repeat(1000) })
+			target(crypto.randomUUID(), `Target ${i}`, { description: character.repeat(1000) })
 		)
 	);
 
 describe("pushing the outbox", () => {
 	it("sends 101 changes in 2 requests: 100, then 1, each with cursor 0 before anything is pulled", async () => {
-		for (const date of days(101)) await saveLogEntry(date, FIELD_X, logData(date, FIELD_X));
+		for (const date of days(101)) await saveEntry(date, TARGET_X, logData(date, TARGET_X));
 		harness.start();
 		await syncNow();
 		expect(fake.pushes().map((r) => r.changes.length)).toEqual([SYNC_LIMITS.pushMaxChanges, 1]);
@@ -63,36 +63,36 @@ describe("pushing the outbox", () => {
 	});
 
 	it("builds each change from the current record: { type, id, hlc, deleted, data? }, a tombstone without data", async () => {
-		await saveProgram(ID_A, programData("Mine"));
-		await setCurrentProgram(ID_A);
-		await saveLogEntry("2026-12-04", FIELD_X, logData("2026-12-04", FIELD_X));
-		await saveLogEntry("2026-12-03", FIELD_X, logData("2026-12-03", FIELD_X));
-		await saveLogEntry("2026-12-03", FIELD_X, null);
+		await saveProtocol(ID_A, protocolData("Mine"));
+		await setCurrentProtocol(ID_A);
+		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
+		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-03", TARGET_X, null);
 		harness.start();
 		await syncNow();
 		const changes = fake.pushes().flatMap((r) => r.changes);
-		const program = (await db.programs.get(ID_A))!;
-		const entry = (await db.logEntries.get(`2026-12-04:${FIELD_X}`))!;
-		const tombstone = (await db.logEntries.get(`2026-12-03:${FIELD_X}`))!;
+		const protocol = (await db.protocols.get(ID_A))!;
+		const entry = (await db.entries.get(`2026-12-04:${TARGET_X}`))!;
+		const tombstone = (await db.entries.get(`2026-12-03:${TARGET_X}`))!;
 		const settings = (await db.settings.get("settings"))!;
 		expect(changes).toHaveLength(4);
 		expect(changes).toContainEqual({
-			type: "program",
+			type: "protocol",
 			id: ID_A,
-			hlc: program.hlc,
+			hlc: protocol.hlc,
 			deleted: false,
-			data: programData("Mine"),
+			data: protocolData("Mine"),
 		});
 		expect(changes).toContainEqual({
-			type: "logEntry",
-			id: `2026-12-04:${FIELD_X}`,
+			type: "entry",
+			id: `2026-12-04:${TARGET_X}`,
 			hlc: entry.hlc,
 			deleted: false,
-			data: logData("2026-12-04", FIELD_X),
+			data: logData("2026-12-04", TARGET_X),
 		});
 		expect(changes).toContainEqual({
-			type: "logEntry",
-			id: `2026-12-03:${FIELD_X}`,
+			type: "entry",
+			id: `2026-12-03:${TARGET_X}`,
 			hlc: tombstone.hlc,
 			deleted: true,
 		});
@@ -101,17 +101,17 @@ describe("pushing the outbox", () => {
 			id: "settings",
 			hlc: settings.hlc,
 			deleted: false,
-			data: { currentProgramId: ID_A },
+			data: { currentProtocolId: ID_A },
 		});
 	});
 
-	it("starts a new request before the serialized body passes pushMaxBytes (3 programs of about 38 kB: 2, then 1)", async () => {
-		const programs = [0, 1, 2].map((i) => bigProgram(`Big ${i}`, "a"));
-		for (const p of programs) expect(bytes(p)).toBeGreaterThan(30_000);
-		for (const p of programs) expect(bytes(p)).toBeLessThan(45_000);
-		await saveProgram(ID_A, programs[0]!);
-		await saveProgram(ID_B, programs[1]!);
-		await saveProgram(ID_C, programs[2]!);
+	it("starts a new request before the serialized body passes pushMaxBytes (3 protocols of about 38 kB: 2, then 1)", async () => {
+		const protocols = [0, 1, 2].map((i) => bigProtocol(`Big ${i}`, "a"));
+		for (const p of protocols) expect(bytes(p)).toBeGreaterThan(30_000);
+		for (const p of protocols) expect(bytes(p)).toBeLessThan(45_000);
+		await saveProtocol(ID_A, protocols[0]!);
+		await saveProtocol(ID_B, protocols[1]!);
+		await saveProtocol(ID_C, protocols[2]!);
 		harness.start();
 		await syncNow();
 		expect(fake.pushes().map((r) => r.changes.length)).toEqual([2, 1]);
@@ -123,15 +123,15 @@ describe("pushing the outbox", () => {
 	});
 
 	it("sends a change bigger than pushMaxBytes alone, in its own request, and still sends the rest", async () => {
-		const huge = bigProgram("Huge", "€"); // 3 bytes per character
+		const huge = bigProtocol("Huge", "€"); // 3 bytes per character
 		expect(bytes(huge)).toBeGreaterThan(SYNC_LIMITS.pushMaxBytes);
-		await saveProgram(ID_A, huge);
-		await saveLogEntry("2026-12-03", FIELD_X, logData("2026-12-03", FIELD_X));
-		await saveLogEntry("2026-12-04", FIELD_X, logData("2026-12-04", FIELD_X));
+		await saveProtocol(ID_A, huge);
+		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
 		harness.start();
 		await syncNow();
 		const pushes = fake.pushes();
-		const hugeRequest = pushes.find((r) => r.changes.some((c) => c.type === "program"))!;
+		const hugeRequest = pushes.find((r) => r.changes.some((c) => c.type === "protocol"))!;
 		expect(hugeRequest.changes).toHaveLength(1);
 		expect(pushes.flatMap((r) => r.changes)).toHaveLength(3);
 		expect(fake.records.size).toBe(3);
@@ -141,29 +141,29 @@ describe("pushing the outbox", () => {
 
 describe("clearing the outbox after the answer", () => {
 	it("removes entries the server accepted and entries it ignored (a duplicate or an older stamp)", async () => {
-		await saveProgram(ID_A, programData("A"));
-		await saveProgram(ID_B, programData("B"));
-		const local = (await db.programs.get(ID_B))!;
+		await saveProtocol(ID_A, protocolData("A"));
+		await saveProtocol(ID_B, protocolData("B"));
+		const local = (await db.protocols.get(ID_B))!;
 		fake.seed({
-			type: "program",
+			type: "protocol",
 			id: ID_B,
 			hlc: shiftStamp(local.hlc, 60_000),
 			deleted: false,
-			data: programData("Server B"),
+			data: protocolData("Server B"),
 		});
 		harness.start();
 		await syncNow();
 		expect(await db.outbox.count()).toBe(0);
-		expect(fake.records.get(`program:${ID_A}`)?.type).toBe("program"); // accepted
-		expect((fake.records.get(`program:${ID_B}`) as { data: { name: string } }).data.name).toBe(
+		expect(fake.records.get(`protocol:${ID_A}`)?.type).toBe("protocol"); // accepted
+		expect((fake.records.get(`protocol:${ID_B}`) as { data: { name: string } }).data.name).toBe(
 			"Server B"
 		); // ignored
 	});
 
 	it("keeps an entry the answer doesn't name", async () => {
-		await saveProgram(ID_A, programData("A"));
-		await saveProgram(ID_B, programData("B"));
-		// A server that only ever accepts program A.
+		await saveProtocol(ID_A, protocolData("A"));
+		await saveProtocol(ID_B, protocolData("B"));
+		// A server that only ever accepts protocol A.
 		msw.use(
 			http.post("*/api/sync", async ({ request }) => {
 				const body = (await request.json()) as {
@@ -184,39 +184,39 @@ describe("clearing the outbox after the answer", () => {
 		);
 		harness.start();
 		await syncNow();
-		expect((await db.outbox.toArray()).map((e) => e.key)).toEqual([`program:${ID_B}`]);
+		expect((await db.outbox.toArray()).map((e) => e.key)).toEqual([`protocol:${ID_B}`]);
 	});
 
 	it("keeps an entry whose record was edited while its push was in flight, and sends the edit next", async () => {
-		await saveProgram(ID_A, programData("v1"));
-		const pushedStamp = (await db.programs.get(ID_A))!.hlc;
+		await saveProtocol(ID_A, protocolData("v1"));
+		const pushedStamp = (await db.protocols.get(ID_A))!.hlc;
 		let edited = false;
 		fake.beforeRespond = async (request) => {
 			if (edited || request.changes.length === 0) return;
 			edited = true;
-			await saveProgram(ID_A, programData("v2")); // the push is in flight: this must not wait for it
+			await saveProtocol(ID_A, protocolData("v2")); // the push is in flight: this must not wait for it
 		};
 		harness.start();
 		await syncNow();
-		const editStamp = (await db.programs.get(ID_A))!.hlc;
+		const editStamp = (await db.protocols.get(ID_A))!.hlc;
 		expect(editStamp > pushedStamp).toBe(true);
 		expect(fake.pushes()[0]!.changes[0]).toMatchObject({ hlc: pushedStamp, data: { name: "v1" } });
 		// The edit may go out in a later run of its own (the debounce); make sure one has run, then it must be on the server.
 		await syncNow();
-		expect(fake.records.get(`program:${ID_A}`)?.hlc).toBe(editStamp);
-		expect((fake.records.get(`program:${ID_A}`) as { data: { name: string } }).data.name).toBe(
+		expect(fake.records.get(`protocol:${ID_A}`)?.hlc).toBe(editStamp);
+		expect((fake.records.get(`protocol:${ID_A}`) as { data: { name: string } }).data.name).toBe(
 			"v2"
 		);
 		expect(await db.outbox.count()).toBe(0);
 	});
 
 	it("a deletion is pushed as a tombstone and its entry cleared", async () => {
-		await saveProgram(ID_A, programData("A"));
-		await deleteProgram(ID_A);
+		await saveProtocol(ID_A, protocolData("A"));
+		await deleteProtocol(ID_A);
 		harness.start();
 		await syncNow();
-		expect(fake.records.get(`program:${ID_A}`)).toMatchObject({ deleted: true });
-		expect(await db.outbox.get(`program:${ID_A}`)).toBeUndefined();
+		expect(fake.records.get(`protocol:${ID_A}`)).toMatchObject({ deleted: true });
+		expect(await db.outbox.get(`protocol:${ID_A}`)).toBeUndefined();
 	});
 
 	it("pushes nothing when the outbox is empty (it only pulls)", async () => {

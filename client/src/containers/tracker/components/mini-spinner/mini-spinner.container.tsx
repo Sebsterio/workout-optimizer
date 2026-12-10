@@ -10,7 +10,7 @@ const MiniSpinnerContainer = () => {
 		<MiniSpinner
 			isLogSyncing={status === "syncing"}
 			isLogSynced={status === "idle" && pending === 0}
-			isIncognito={mode === "local"}
+			isGuest={mode === "guest"}
 			rejected={rejected}
 		/>
 	);

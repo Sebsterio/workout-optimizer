@@ -11,7 +11,7 @@ const getDateInfo = (sourceDate: string | number | Date, offset: number) => {
 
 export default getDateInfo;
 
-/** The user's local calendar date as `YYYY-MM-DD` (a log entry's date; not UTC, not `toDateString()`). */
+/** The user's local calendar date as `YYYY-MM-DD` (an entry's date; not UTC, not `toDateString()`). */
 export const toLocalDate = (date: Date): string =>
 	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 

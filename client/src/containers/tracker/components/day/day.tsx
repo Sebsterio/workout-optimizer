@@ -1,39 +1,41 @@
-import { getRestLevel, restLookbackDays } from "@/data/log-utils";
-import type { Field } from "@/data/program-fields";
-import type { LogEntryData } from "@workout-optimizer/shared";
+import { getRecoveryLevel, recoveryTailDays } from "@/data/log-utils";
+import type { Target } from "@/data/protocol-targets";
+import type { EntryData } from "@workout-optimizer/shared";
 
 import getDateInfo from "@/utils/date";
 
 import { Column, Entry } from "../index";
 
-// `byCell` holds the log entries on screen by id (`<date>:<fieldId>`), `byField` the same by field.
+// `byCell` holds the entries on screen by id (`<date>:<targetId>`), `byTarget` the same by target.
 interface DayProps {
-	fields: Field[];
+	targets: Target[];
 	/** Days from today. */
 	day: number;
-	byCell: Map<string, LogEntryData>;
-	byField: Map<string, LogEntryData[]>;
+	byCell: Map<string, EntryData>;
+	byTarget: Map<string, EntryData[]>;
 }
 
-const Day = ({ fields, day, byCell, byField }: DayProps) => {
+const Day = ({ targets, day, byCell, byTarget }: DayProps) => {
 	const { weekDay, monthDay, date } = getDateInfo(new Date(), day);
 
 	return (
 		<Column
 			isToday={day === 0}
 			head={[weekDay, monthDay]}
-			body={fields.map((field) => {
-				const fieldEntries = byField.get(field.id) ?? [];
-				const entry = byCell.get(`${date}:${field.id}`);
+			body={targets.map((target) => {
+				const targetEntries = byTarget.get(target.id) ?? [];
+				const entry = byCell.get(`${date}:${target.id}`);
 				return (
 					<Entry
-						key={field.id}
+						key={target.id}
 						dateOffset={day}
 						date={date}
-						field={field}
+						target={target}
 						entry={entry}
-						restLevel={
-							entry ? null : getRestLevel(date, fieldEntries, restLookbackDays(field, fieldEntries))
+						recoveryLevel={
+							entry
+								? null
+								: getRecoveryLevel(date, targetEntries, recoveryTailDays(target, targetEntries))
 						}
 					/>
 				);

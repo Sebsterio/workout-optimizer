@@ -3,7 +3,7 @@
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
 import { getMeta, getMode, setMeta } from "@/data/meta.ts";
-import { saveProgram } from "@/data/programs.ts";
+import { saveProtocol } from "@/data/protocols.ts";
 import { startSync, syncNow } from "@/sync/sync-service.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,11 +16,11 @@ import Account from "@/containers/account";
 import { FakeSyncServer } from "../unit/support/fake-sync-server.ts";
 
 import { renderAt } from "./render.jsx";
-import { field, startAccount, user } from "./seed.js";
+import { startAccount, target, user } from "./seed.js";
 import { server } from "./server.js";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
-// A sign-in or sign-up runs on after its visible effect (the sync, the starter program); a test must not end before the
+// A sign-in or sign-up runs on after its visible effect (the sync, the starter protocol); a test must not end before the
 // form closes, or the flow hits the next test's closed database and shows an alert after the environment is gone.
 const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ });
 
@@ -58,10 +58,10 @@ const signedInAccountPage = async () => {
 const logOut = () => userEvent.click(screen.getByRole("button", { name: "Log out" }));
 
 const userData = async () => {
-	await saveProgram(P1, {
+	await saveProtocol(P1, {
 		name: "Mine",
 		description: "",
-		fields: [field("standard-arms", "arms")],
+		targets: [target("standard-arms", "arms")],
 	});
 };
 
@@ -78,8 +78,8 @@ describe("Log out", () => {
 		await waitFor(async () => expect(await getMode()).toBeUndefined());
 		expect(fake.pushes().length).toBeGreaterThan(0);
 		expect(seen.filter((r) => r !== "POST /api/sync")).toContain("POST /api/auth/sign-out");
-		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
-		expect(await db.logEntries.count()).toBe(0);
+		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
+		expect(await db.entries.count()).toBe(0);
 		// Back on the choices
 		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
 	});
@@ -97,7 +97,7 @@ describe("Log out", () => {
 		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
 		expect(confirm.mock.calls[0][0]).toMatch(/^\d+ changes haven't been sent and will be lost/);
 		expect(seen).not.toContain("POST /api/auth/sign-out");
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
@@ -113,7 +113,7 @@ describe("Log out", () => {
 
 		await logOut();
 
-		await waitFor(async () => expect(await db.programs.get(P1)).toBeUndefined());
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
 	});
 
 	// #36: the session cookie is httpOnly, so a failed sign-out must leave the user signed in with an error
@@ -128,7 +128,7 @@ describe("Log out", () => {
 		expect(await screen.findByText(SIGN_OUT_FAILED)).toBeVisible();
 		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 		expect(await getMode()).toBe("account");
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 	});
 
 	it("a 500 on sign-out: the same as offline, nothing is cleared (#36)", async () => {
@@ -147,7 +147,7 @@ describe("Log out", () => {
 		await logOut();
 
 		expect(await screen.findByText(SIGN_OUT_FAILED)).toBeVisible();
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 	});
 
 	it("a 401 on sign-out (the session already ended): the local data is cleared", async () => {
@@ -165,7 +165,7 @@ describe("Log out", () => {
 
 		await logOut();
 
-		await waitFor(async () => expect(await db.programs.get(P1)).toBeUndefined());
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
 		expect(screen.queryByText(SIGN_OUT_FAILED)).toBeNull();
 	});
 });
@@ -178,8 +178,8 @@ describe("Log out, rejected changes", () => {
 		// Settle the first sync (it clears the refused marks at the start), then mark one row as refused
 		await waitFor(async () => expect(await db.outbox.count()).toBe(0));
 		await db.outbox.put({
-			key: `program:${P1}`,
-			type: "program",
+			key: `protocol:${P1}`,
+			type: "protocol",
 			id: P1,
 			hlc: "0".repeat(15) + ":00001:" + "a".repeat(16),
 			rejected: true,
@@ -190,7 +190,7 @@ describe("Log out, rejected changes", () => {
 
 		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
 		expect(confirm.mock.calls[0][0]).toMatch(/^1 change hasn't been sent and will be lost/);
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 	});
 });
 
@@ -217,13 +217,13 @@ describe("Delete account", () => {
 
 		await openDeleteForm();
 
-		await waitFor(async () => expect(await db.programs.get(P1)).toBeUndefined());
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
 		expect(body).toEqual({ password: "pw" });
 		expect(seen.filter((r) => r !== "GET /api/auth/get-session")).toEqual([
 			"POST /api/auth/delete-user",
 		]);
 		expect(await getMode()).toBeUndefined();
-		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
+		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
 	});
 
 	it("with a wrong password: shows the error as an alert and deletes nothing", async () => {
@@ -245,7 +245,7 @@ describe("Delete account", () => {
 		expect(seen.filter((r) => r !== "GET /api/auth/get-session")).toEqual([
 			"POST /api/auth/delete-user",
 		]);
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMode()).toBe("account");
 	});
 });
@@ -270,10 +270,10 @@ describe("Sign up", () => {
 			debounceMs: 60_000,
 			intervalMs: 60_000,
 		});
-		await saveProgram(P1, {
+		await saveProtocol(P1, {
 			name: "Mine",
 			description: "",
-			fields: [field("standard-arms", "arms")],
+			targets: [target("standard-arms", "arms")],
 		});
 
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -282,7 +282,7 @@ describe("Sign up", () => {
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "Register" }));
 
-		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		await waitFor(() => expect(fake.records.has(`protocol:${P1}`)).toBe(true));
 		await formClosed();
 		expect(await getMode()).toBe("account");
 	});
@@ -292,7 +292,7 @@ describe("Sign up", () => {
 describe("An expired session, and signing in as another user", () => {
 	const EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 
-	// A device that joined account u1 and has a program; `pending` leaves its change unsent
+	// A device that joined account u1 and has a protocol; `pending` leaves its change unsent
 	const joinedDevice = async ({ pending }) => {
 		await startAccount();
 		await setMeta("accountId", "u1");
@@ -327,8 +327,8 @@ describe("An expired session, and signing in as another user", () => {
 
 		expect(await screen.findByText(EXPIRED)).toBeVisible();
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
-		expect(await db.programs.get(P1)).toBeDefined();
-		expect(await db.outbox.get(`program:${P1}`)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
+		expect(await db.outbox.get(`protocol:${P1}`)).toBeDefined();
 		expect(await getMode()).toBe("account");
 	});
 
@@ -362,9 +362,9 @@ describe("An expired session, and signing in as another user", () => {
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
-		await waitFor(() => expect(fake.records.has(`program:${P1}`)).toBe(true));
+		await waitFor(() => expect(fake.records.has(`protocol:${P1}`)).toBe(true));
 		await formClosed();
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 	});
 
@@ -376,8 +376,8 @@ describe("An expired session, and signing in as another user", () => {
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		await formClosed();
 		expect(confirm).not.toHaveBeenCalled();
-		expect(await db.programs.get(P1)).toBeUndefined();
-		expect((await db.programs.toArray()).map((p) => p.id)).toEqual(["standard"]);
+		expect(await db.protocols.get(P1)).toBeUndefined();
+		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
 	});
 
 	it("another user with unsent changes: asks with the count; Cancel signs the new session out and keeps the data", async () => {
@@ -391,7 +391,7 @@ describe("An expired session, and signing in as another user", () => {
 		);
 		await waitFor(() => expect(signOutRequests).toHaveLength(1));
 		await formClosed();
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 		expect(screen.queryByRole("heading", { name: /Welcome/ })).toBeNull();
 	});
@@ -403,7 +403,7 @@ describe("An expired session, and signing in as another user", () => {
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		await formClosed();
-		expect(await db.programs.get(P1)).toBeUndefined();
+		expect(await db.protocols.get(P1)).toBeUndefined();
 	});
 });
 
@@ -424,7 +424,7 @@ describe("data never crosses accounts", () => {
 	const deviceOfU1 = async () => {
 		await startAccount();
 		await setMeta("accountId", "u1");
-		await userData(); // an unsent program of u1
+		await userData(); // an unsent protocol of u1
 	};
 	const syncServer = () => {
 		const fake = new FakeSyncServer();
@@ -448,7 +448,7 @@ describe("data never crosses accounts", () => {
 
 		await waitFor(() => expect(signOut).toHaveLength(1));
 		expect(confirm).toHaveBeenCalledTimes(1);
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(fake.requests).toEqual([]);
@@ -468,7 +468,7 @@ describe("data never crosses accounts", () => {
 		await waitFor(() => expect(globalThis.confirm).toHaveBeenCalledTimes(2));
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(fake.requests).toEqual([]);
-		expect(await db.programs.get(P1)).toBeDefined();
+		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 	});
 
@@ -494,7 +494,7 @@ describe("data never crosses accounts", () => {
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		await formClosed();
-		expect(fake.records.has(`program:${P1}`)).toBe(false);
+		expect(fake.records.has(`protocol:${P1}`)).toBe(false);
 		expect(
 			fake
 				.pushes()

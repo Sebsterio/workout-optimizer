@@ -1,0 +1,94 @@
+import { expect } from "@playwright/test";
+
+export class ProtocolEditor {
+	// The editor's URL is /protocols/<id>/edit
+	static urlPattern = /\/protocols\/[^/]+\/edit$/;
+	// The URL from before ids were in it; it redirects to the protocols page
+	static legacyPath = "/edit-program";
+
+	static pathFor(protocolId) {
+		return `/protocols/${protocolId}/edit`;
+	}
+
+	constructor(page) {
+		this.page = page;
+		this.urlPattern = ProtocolEditor.urlPattern;
+		this.heading = page.getByRole("heading", { name: "Edit Protocol" });
+		this.nameInput = page.getByLabel("Protocol Name:", { exact: true });
+		this.descriptionInput = page.getByLabel("Description:", { exact: true });
+		this.saveButton = page.getByRole("button", { name: "Save", exact: true });
+		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
+		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
+		this.publishButton = page.getByRole("button", { name: /^(Publish|Publishing|Published)$/ });
+	}
+
+	// A full page load of the editor for `protocolId`
+	async goto(protocolId) {
+		await this.page.goto(ProtocolEditor.pathFor(protocolId));
+	}
+
+	async gotoLegacy() {
+		await this.page.goto(ProtocolEditor.legacyPath);
+	}
+
+	async expectOpen() {
+		await expect(this.heading).toBeVisible();
+	}
+
+	async expectNotRendered() {
+		await expect(this.heading).toHaveCount(0);
+	}
+
+	async rename(name) {
+		await this.nameInput.fill(name);
+	}
+
+	async describe(text) {
+		await this.descriptionInput.fill(text);
+	}
+
+	async save() {
+		await this.saveButton.click();
+	}
+
+	async publish() {
+		await this.publishButton.click();
+	}
+
+	async expectPublished() {
+		await expect(this.publishButton).toHaveText("Published");
+		await expect(this.publishButton).toBeDisabled();
+	}
+
+	async done() {
+		await this.doneButton.click();
+	}
+
+	// ----- targets -----
+
+	targetRow(name) {
+		return this.page
+			.locator(".snippet")
+			.filter({ has: this.page.getByText(name, { exact: true }) });
+	}
+
+	async editTarget(name) {
+		await this.targetRow(name).getByRole("button", { name: "Edit" }).click();
+		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toBeVisible();
+	}
+
+	// Inside the "Edit Target" modal (Description tab)
+	targetDescription() {
+		return this.page.locator(".modal").getByLabel("description", { exact: true });
+	}
+
+	async cancelTarget() {
+		await this.page.locator(".modal").getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toHaveCount(0);
+	}
+
+	async saveTarget() {
+		await this.page.locator(".modal").getByRole("button", { name: "Save", exact: true }).click();
+		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toHaveCount(0);
+	}
+}

@@ -78,8 +78,8 @@ test("the session is an httpOnly cookie with no token in storage; sign-out and a
 	await account.expectChoices();
 	await page.reload();
 	await account.expectChoices();
-	// The device's data was cleared with the account: the starter program only
-	expect(await account.localCounts()).toMatchObject({ programs: 1, logEntries: 0 });
+	// The device's data was cleared with the account: the starter protocol only
+	expect(await account.localCounts()).toMatchObject({ protocols: 1, entries: 0 });
 
 	// ... and the deleted user can't sign in again
 	const beforeLogin = api.mark();

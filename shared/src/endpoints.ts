@@ -7,7 +7,7 @@
 import { z } from "zod";
 
 import { endpoint, Uuid } from "./contract.ts";
-import { ProgramData, PublicProgram } from "./sync.ts";
+import { ProtocolData, PublicProtocol } from "./sync.ts";
 
 export const health = endpoint({
 	method: "GET",
@@ -25,14 +25,14 @@ export const listLibrary = endpoint({
 	path: "/api/library",
 	auth: "none",
 	request: {},
-	response: { status: 200, body: z.array(PublicProgram) },
+	response: { status: 200, body: z.array(PublicProtocol) },
 });
 
-/** The published copy gets a new id (field ids are kept); the author is the session user's name. */
+/** The published copy gets a new id (target ids are kept); the author is the session user's name. */
 export const publishToLibrary = endpoint({
 	method: "POST",
 	path: "/api/library",
 	auth: "required",
-	request: { body: ProgramData },
+	request: { body: ProtocolData },
 	response: { status: 201, body: z.strictObject({ id: Uuid }) },
 });

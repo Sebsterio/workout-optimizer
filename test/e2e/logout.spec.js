@@ -4,18 +4,18 @@ import { App } from "./pages/app.js";
 import { ApiLog } from "./pages/network.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("log out clears the session and local data; going offline afterwards starts empty", async ({ page }) => {
+test("log out clears the session and local data; continuing as a guest afterwards starts empty", async ({ page }) => {
 	const api = new ApiLog(page);
 	const app = new App(page);
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
 
 	await account.signUp("Leaver");
-	await tracker.addEntry({ field: "chest", level: "Light" });
+	await tracker.addEntry({ target: "chest", level: "Light" });
 	await tracker.expectEntry("chest");
 	await tracker.expectSync("synced");
-	// The device holds the starter program and the entry
-	expect(await account.localCounts()).toMatchObject({ programs: 1, logEntries: 1 });
+	// The device holds the starter protocol and the entry
+	expect(await account.localCounts()).toMatchObject({ protocols: 1, entries: 1 });
 
 	await app.goTo("Account");
 	const requestsBefore = api.requests.length;
@@ -29,8 +29,8 @@ test("log out clears the session and local data; going offline afterwards starts
 	const paths = api.requests.slice(requestsBefore).map((r) => `${r.method} ${r.path}`);
 	expect(paths.at(-1)).toBe("POST /api/auth/sign-out");
 	expect(paths.filter((p) => p !== "POST /api/sync")).toEqual(["POST /api/auth/sign-out"]);
-	// The database was cleared: only the starter program is back, no entry, no mode chosen yet
-	expect(await account.localCounts()).toMatchObject({ programs: 1, logEntries: 0, settings: 1 });
+	// The database was cleared: only the starter protocol is back, no entry, no mode chosen yet
+	expect(await account.localCounts()).toMatchObject({ protocols: 1, entries: 0, settings: 1 });
 	expect((await account.localData()).tables.meta.map((m) => m.key)).not.toContain("mode");
 
 	// Reload: still logged out
@@ -38,9 +38,9 @@ test("log out clears the session and local data; going offline afterwards starts
 	await account.expectChoices();
 	await app.expectHeaderGone();
 
-	// Offline mode starts from a clean slate
-	// The URL is still /account, so offline mode opens on the Account page; go to the tracker from there
-	await account.useOffline();
+	// Guest mode starts from a clean slate
+	// The URL is still /account, so guest mode opens on the Account page; go to the tracker from there
+	await account.continueAsGuest();
 	await app.expectHeaderVisible();
 	await app.goTo("Tracker");
 	await tracker.expectVisible();

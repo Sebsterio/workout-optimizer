@@ -1,7 +1,7 @@
 // The sync service (ADR 0020, 0022): runs outside React, talks to POST /api/sync and writes through Dexie.
 //
 // One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
-// debounce after a local write, and an interval. It never runs in local mode, and only for the account whose data the
+// debounce after a local write, and an interval. It never runs in guest mode, and only for the account whose data the
 // device holds (`meta.accountId` must equal the session's user id: signed in is not enough, a different user's session
 // must never push or pull into another account's data). It never runs twice at once: a request made during a sync
 // queues exactly one more run.
@@ -162,7 +162,7 @@ async function runOnce() {
 	await ready;
 	const current = config;
 	const userId = current?.userId();
-	if (!current || !userId || (await getMode()) === "local") return;
+	if (!current || !userId || (await getMode()) === "guest") return;
 	// Only the account whose data this device holds
 	if ((await getMeta("accountId")) !== userId) return;
 	setStatus("syncing");
@@ -373,9 +373,9 @@ async function applyPulledChange(change: PulledChange) {
 	const { id, hlc, deleted } = change;
 	// A tombstone keeps no data.
 	const row = { id, hlc, deleted, ...(change.deleted ? {} : { data: change.data }) };
-	if (change.type === "logEntry") {
+	if (change.type === "entry") {
 		const separator = id.indexOf(":");
-		await table.put({ ...row, date: id.slice(0, separator), fieldId: id.slice(separator + 1) });
+		await table.put({ ...row, date: id.slice(0, separator), targetId: id.slice(separator + 1) });
 	} else {
 		await table.put(row);
 	}

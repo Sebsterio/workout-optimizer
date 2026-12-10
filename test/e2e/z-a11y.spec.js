@@ -1,12 +1,12 @@
 // Accessibility scans (axe-core, WCAG 2.2 AA) of each core page: the pages the e2e core flows visit.
-// Named z-… so it runs last: it publishes a program, and publish-browse.spec.js expects an empty public list (the specs
+// Named z-… so it runs last: it publishes a protocol, and publish-browse.spec.js expects an empty public list (the specs
 // share one database and run in file-name order).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
-import { ProgramEditor } from "./pages/program-editor.js";
-import { ProgramsPage } from "./pages/programs.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
+import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 // Known violations, by rule id. A page's test asserts its exact sorted list, so a new violation or a fixed one fails it.
@@ -60,68 +60,68 @@ test("Account page, signed-in view", async ({ page }) => {
 	expect(await violatedRules(page, "account-signed-in")).toEqual([]);
 });
 
-test("Edit Field modal", async ({ page }) => {
+test("Edit Target modal", async ({ page }) => {
 	const account = new AccountPage(page);
-	const programs = new ProgramsPage(page);
-	const editor = new ProgramEditor(page);
+	const protocols = new ProtocolsPage(page);
+	const editor = new ProtocolEditor(page);
 	await account.goto();
-	await account.useOffline();
-	await new App(page).goTo("Programs");
-	await programs.expectOpen();
-	await programs.duplicate("Standard program");
-	await programs.edit("Standard program (copy)");
+	await account.continueAsGuest();
+	await new App(page).goTo("Protocols");
+	await protocols.expectOpen();
+	await protocols.duplicate("Standard protocol");
+	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
-	await editor.editField("arms");
-	expect(await violatedRules(page, "edit-field")).toEqual([COLOR_CONTRAST]);
+	await editor.editTarget("arms");
+	expect(await violatedRules(page, "edit-target")).toEqual([COLOR_CONTRAST]);
 });
 
 test("Tracker page", async ({ page }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
 	await account.goto();
-	await account.useOffline();
+	await account.continueAsGuest();
 	await tracker.expectVisible();
 	expect(await violatedRules(page, "tracker")).toEqual([]);
 });
 
-test("Programs page, private list", async ({ page }) => {
+test("Protocols page, private list", async ({ page }) => {
 	const account = new AccountPage(page);
-	const programs = new ProgramsPage(page);
+	const protocols = new ProtocolsPage(page);
 	await account.goto();
-	await account.useOffline();
-	await new App(page).goTo("Programs");
-	await programs.expectOpen();
-	await programs.expectListed("Standard program");
-	expect(await violatedRules(page, "programs-private")).toEqual([]);
+	await account.continueAsGuest();
+	await new App(page).goTo("Protocols");
+	await protocols.expectOpen();
+	await protocols.expectListed("Standard protocol");
+	expect(await violatedRules(page, "protocols-private")).toEqual([]);
 });
 
-test("Program editor, public list and preview modal", async ({ page }) => {
+test("Protocol editor, public list and preview modal", async ({ page }) => {
 	const app = new App(page);
 	const account = new AccountPage(page);
-	const programs = new ProgramsPage(page);
-	const editor = new ProgramEditor(page);
-	const programName = `A11y ${Date.now()}`;
+	const protocols = new ProtocolsPage(page);
+	const editor = new ProtocolEditor(page);
+	const protocolName = `A11y ${Date.now()}`;
 
 	await account.signUp("A11y");
-	await app.goTo("Programs");
-	await programs.expectOpen();
-	await programs.duplicate("Standard program");
-	await programs.edit("Standard program (copy)");
+	await app.goTo("Protocols");
+	await protocols.expectOpen();
+	await protocols.duplicate("Standard protocol");
+	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
-	expect(await violatedRules(page, "program-editor")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "protocol-editor")).toEqual([COLOR_CONTRAST]);
 
 	// Publish it so that the public list has a row
-	await editor.rename(programName);
+	await editor.rename(protocolName);
 	await editor.save();
 	await editor.publish();
 	await editor.expectPublished();
 	await editor.done();
-	await programs.expectOpen();
-	await programs.openPublic();
-	await programs.expectPublicRow(programName, "A11y");
-	expect(await violatedRules(page, "programs-public")).toEqual([COLOR_CONTRAST]);
+	await protocols.expectOpen();
+	await protocols.openPublic();
+	await protocols.expectPublicRow(protocolName, "A11y");
+	expect(await violatedRules(page, "protocols-public")).toEqual([COLOR_CONTRAST]);
 
-	await programs.view(programName);
-	await programs.preview().saveButton.waitFor();
-	expect(await violatedRules(page, "program-preview")).toEqual([COLOR_CONTRAST]);
+	await protocols.view(protocolName);
+	await protocols.preview().saveButton.waitFor();
+	expect(await violatedRules(page, "protocol-preview")).toEqual([COLOR_CONTRAST]);
 });
