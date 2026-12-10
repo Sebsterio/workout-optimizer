@@ -62,9 +62,22 @@ describe("getRecoveryLevel", () => {
 		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-01", 14)], 2)).toBeNull();
 	});
 
-	it("ignores the entry of the day itself and later days", () => {
+	it("T-9: ignores the level of later days, and an entry of the day itself that has no level", () => {
+		const sameDayNoLevel = entryData("2026-12-04", TARGET_X, { level: null });
+		expect(getRecoveryLevel("2026-12-04", [sameDayNoLevel, entry("2026-12-05", 5)], 5)).toBeNull();
+		// Only the earlier tail casts
 		expect(
-			getRecoveryLevel("2026-12-04", [entry("2026-12-04", 5), entry("2026-12-05", 5)], 5)
+			getRecoveryLevel(
+				"2026-12-04",
+				[sameDayNoLevel, entry("2026-12-05", 5), entry("2026-12-03", 2)],
+				5
+			)
+		).toEqual({ today: 2, initial: 2, done: true });
+	});
+
+	it("T-9: a cell with its own level shows no tail", () => {
+		expect(
+			getRecoveryLevel("2026-12-04", [entry("2026-12-04", 5), entry("2026-12-03", 5)], 5)
 		).toBeNull();
 	});
 
@@ -193,20 +206,20 @@ describe("formatLine", () => {
 describe("getCompletion", () => {
 	const lines = (...done: boolean[]) => done.map((d) => line(d));
 
-	it("T-6: with a level, the level's state decides, not the lines'", () => {
-		const done = entryData("2026-12-04", TARGET_X, {
-			details: lines(false),
-			level: entryLevel(2, 1, true),
-		});
-		const planned = entryData("2026-12-04", TARGET_X, {
+	it("T-8: the text's class comes from the lines only, never from the level", () => {
+		const linesDoneLevelPlanned = entryData("2026-12-04", TARGET_X, {
 			details: lines(true),
 			level: entryLevel(2, 1, false),
 		});
-		expect(getCompletion(done)).toBe("done");
-		expect(getCompletion(planned)).toBe("planned");
+		const linesPlannedLevelDone = entryData("2026-12-04", TARGET_X, {
+			details: lines(false),
+			level: entryLevel(2, 1, true),
+		});
+		expect(getCompletion(linesDoneLevelPlanned)).toBe("done");
+		expect(getCompletion(linesPlannedLevelDone)).toBe("planned");
 	});
 
-	it("T-8: with no level, all lines done is done, some is partial, none is planned", () => {
+	it("T-8: all lines done is done, some is partial, none is planned", () => {
 		const of = (...done: boolean[]) =>
 			entryData("2026-12-04", TARGET_X, { details: lines(...done), level: null });
 		expect(getCompletion(of(true, true))).toBe("done");

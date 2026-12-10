@@ -63,14 +63,13 @@ export const formatLine = (line: Line, target: Pick<Target, "metrics">): string 
 		.join("-");
 
 /**
- * The cell's completion class. With a level: by the level's state, "done" or "planned". With none: by the lines, all
- * done is "done", some "partial", none "planned". Null when the entry has neither.
+ * The class of the cell's details text, from the lines only: all done is "done", some "partial", none "planned". Details
+ * and level are independent (general.md, "Two independent systems"), so the level never decides it. Null with no lines.
  */
 export function getCompletion(
 	entry: EntryData | null | undefined
 ): "done" | "partial" | "planned" | null {
 	if (!entry) return null;
-	if (entry.level) return entry.level.done ? "done" : "planned";
 	if (!entry.details.length) return null;
 	const done = entry.details.filter((l) => l.done).length;
 	if (done === entry.details.length) return "done";
