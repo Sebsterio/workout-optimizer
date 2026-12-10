@@ -7,12 +7,12 @@ export const STARTER_PROTOCOL_ID = "standard";
 
 type Target = ProtocolData["targets"][number];
 
-const levels = (name: string, rests: [number, number, number]): Target["levels"] =>
+const levels = (name: string, recoveries: [number, number, number]): Target["levels"] =>
 	(["Light", "Medium", "Hard"] as const).map((label, i) => ({
 		id: `${name}-level-${i + 1}`,
 		label,
 		intensity: i + 1,
-		recovery: rests[i] ?? 0,
+		recovery: recoveries[i] ?? 0,
 	}));
 
 const strengthTarget = (name: string, description?: string): Target => ({

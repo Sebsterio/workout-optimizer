@@ -8,7 +8,7 @@ import AccountPage from "@/containers/account";
 import { Guarded } from "./route-error-boundary";
 
 // Start guard (layout route): a spinner while the session and the saved mode load, the child routes once the user has
-// a session or has chosen a mode (account or local), otherwise the start page (the account page) at whatever URL was
+// a session or has chosen a mode (account or guest), otherwise the start page (the account page) at whatever URL was
 // opened.
 const RequireStart = () => {
 	const { user, isLoading } = useAuth();

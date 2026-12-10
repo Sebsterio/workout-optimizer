@@ -41,7 +41,7 @@ describe("the starter protocol constant", () => {
 		]);
 	});
 
-	it("keeps today's levels: Light, Medium and Hard with intensities 1 to 3; cardio rests 0-0-1 days, the others 0-1-2", () => {
+	it("keeps today's levels: Light, Medium and Hard with intensities 1 to 3; cardio recovers in 0-0-1 days, the others in 0-1-2", () => {
 		for (const f of starterProtocol.targets) {
 			expect(f.levels.map((l) => [l.label, l.intensity])).toEqual([
 				["Light", 1],

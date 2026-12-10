@@ -8,7 +8,7 @@
 //                                                                        settings record (tombstones too), each with the
 //                                                                        record's own stamp (no new stamps), and the cursor
 //                                                                        reset to 0, in one transaction
-//                         removeLegacyStorage(storage = localStorage): void   removes `persist:root` and `persist:protocols`
+//                         removeLegacyStorage(storage = localStorage): void   removes `persist:root` and `persist:programs` (the 2020 app's keys)
 //   @/data/meta.ts        getMode(database = db): Promise<"guest" | "account" | undefined>; setMode(mode, database = db)
 //                         getCursor(database = db): Promise<number> (0 when never stored); setCursor(n, database = db)
 //                         countPending(database = db): Promise<number> (the outbox size)
@@ -160,11 +160,11 @@ describe("mode, cursor and pending count in meta", () => {
 describe("removeLegacyStorage", () => {
 	it("removes the old redux-persist keys and leaves other keys alone (ADR 0013: no migration)", () => {
 		localStorage.setItem("persist:root", "{}");
-		localStorage.setItem("persist:protocols", "{}");
+		localStorage.setItem("persist:programs", "{}");
 		localStorage.setItem("theme", "dark");
 		removeLegacyStorage();
 		expect(localStorage.getItem("persist:root")).toBeNull();
-		expect(localStorage.getItem("persist:protocols")).toBeNull();
+		expect(localStorage.getItem("persist:programs")).toBeNull();
 		expect(localStorage.getItem("theme")).toBe("dark");
 		localStorage.clear();
 	});

@@ -43,7 +43,7 @@ describe("the Dexie version 2 upgrade", () => {
 			deleted: false,
 		});
 		await v1.table("settings").put({ id: "settings", hlc: CLOCK, deleted: false, data: {} });
-		await v1.table("outbox").put({ key: "protocol:p1", type: "protocol", id: "p1", hlc: CLOCK });
+		await v1.table("outbox").put({ key: "program:p1", type: "program", id: "p1", hlc: CLOCK });
 		await v1.table("meta").bulkPut([
 			{ key: "node", value: NODE },
 			{ key: "clock", value: CLOCK },
@@ -68,6 +68,10 @@ describe("the Dexie version 2 upgrade", () => {
 			]);
 			expect(upgraded.tables.map((t) => t.name)).not.toContain("programs");
 			expect(upgraded.tables.map((t) => t.name)).not.toContain("logEntries");
+			// The object stores themselves, not only Dexie's declaration.
+			const stores = [...upgraded.backendDB().objectStoreNames];
+			expect(stores).not.toContain("programs");
+			expect(stores).not.toContain("logEntries");
 
 			expect(await upgraded.protocols.toArray()).toEqual([]);
 			expect(await upgraded.entries.toArray()).toEqual([]);

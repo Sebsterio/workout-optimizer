@@ -37,5 +37,5 @@ export const enqueueAll = (database: AppDatabase = db): Promise<void> =>
 /** Removes the keys the old redux-persist store left in localStorage (ADR 0013: no data migration). */
 export function removeLegacyStorage(storage: Pick<Storage, "removeItem"> = localStorage): void {
 	storage.removeItem("persist:root");
-	storage.removeItem("persist:protocols");
+	storage.removeItem("persist:programs");
 }

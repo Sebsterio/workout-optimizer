@@ -10,7 +10,7 @@
 //     listEntries(fromDate, toDate, database = db): Promise<EntryData[]>        both dates inclusive, live entries
 //         only, ordered by date and then targetId
 //     getRecoveryTail(target: { id, levels }, database = db): Promise<number>
-//         = max(the target's level rests, the largest `recovery` among the target's live entries); 0 for none.
+//         = max(the target's levels' recovery, the largest `recovery` among the target's live entries); 0 for none.
 //   Hooks (useLiveQuery wrappers): useEntries(fromDate, toDate), useEntry(date, targetId), useRecoveryTail(target).
 import { db } from "@/data/db.ts";
 import { getEntry, getRecoveryTail, listEntries, saveEntry } from "@/data/log.ts";
@@ -127,7 +127,7 @@ describe("listEntries", () => {
 });
 
 describe("getRecoveryTail: how many days back the recovery display looks", () => {
-	const arms = target(TARGET_X, "Arms"); // level rests 0 and 2
+	const arms = target(TARGET_X, "Arms"); // levels' recovery 0 and 2
 
 	it("is the largest level recovery of the target when it has no entries", async () => {
 		expect(await getRecoveryTail(arms)).toBe(2);
@@ -143,7 +143,7 @@ describe("getRecoveryTail: how many days back the recovery display looks", () =>
 		expect(await getRecoveryTail(arms)).toBe(9);
 	});
 
-	it("stays at the level rests when every entry rests less", async () => {
+	it("stays at the levels' recovery when every entry's recovery is less", async () => {
 		await saveEntry("2026-12-01", TARGET_X, logData("2026-12-01", TARGET_X, { recovery: 1 }));
 		expect(await getRecoveryTail(arms)).toBe(2);
 	});

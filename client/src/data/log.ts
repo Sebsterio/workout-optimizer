@@ -54,7 +54,7 @@ export const useEntries = (fromDate: string, toDate: string) =>
 export const useEntry = (date: string, targetId: string) =>
 	useLiveQuery(() => getEntry(date, targetId), [date, targetId]);
 export const useRecoveryTail = (target: Pick<Target, "id" | "levels">) =>
-	// Keyed by the id and the level rests, not the object: callers often pass a new object on every render.
+	// Keyed by the id and the levels' recovery, not the object: callers often pass a new object on every render.
 	useLiveQuery(
 		() => getRecoveryTail(target),
 		[target.id, target.levels.map((l) => l.recovery).join()]

@@ -1,6 +1,6 @@
 // The endpoint contract (ADR 0023): health and the public library. POST /api/sync is declared in sync.ts. Auth is
-// Better Auth's own endpoints under /api/auth/* (ADR 0024), outside this contract. The old log, protocol, protocols and
-// protocols-list endpoints were retired in M4 step 11.
+// Better Auth's own endpoints under /api/auth/* (ADR 0024), outside this contract. The old log, program, programs and
+// programs-list endpoints were retired in M4 step 11.
 //
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
 

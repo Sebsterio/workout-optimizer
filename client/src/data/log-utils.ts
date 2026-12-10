@@ -25,12 +25,12 @@ export function getRecoveryLevel(
 	entries: EntryData[],
 	lookbackDays: number
 ): RecoveryLevel | null {
-	const restByDate = new Map(entries.map((e) => [e.date, e.recovery]));
+	const recoveryByDate = new Map(entries.map((e) => [e.date, e.recovery]));
 	let level: RecoveryLevel | null = null;
 	for (let daysBack = 1; daysBack <= lookbackDays; daysBack++) {
 		const day = fromLocalDate(date);
 		day.setDate(day.getDate() - daysBack);
-		const recovery = restByDate.get(toLocalDate(day));
+		const recovery = recoveryByDate.get(toLocalDate(day));
 		if (recovery === undefined) continue;
 		const today = recovery - daysBack + 1;
 		if (today > (level?.today ?? 0)) level = { today, initial: recovery };

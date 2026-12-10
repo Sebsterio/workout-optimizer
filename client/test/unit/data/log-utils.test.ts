@@ -6,7 +6,7 @@
 //       `entries` are one target's entries (any dates). Looks at the days 1..lookbackDays before `date` (not `date`
 //       itself); an entry `i` days back with `recovery` r leaves r - i + 1 days of recovery today. The largest wins and the most
 //       recent entry wins a tie; `initial` is that entry's recovery. Null when no day leaves any recovery.
-//   recoveryTailDays(target, entries: EntryData[]): number     max(level rests, largest recovery among entries); 0 for none
+//   recoveryTailDays(target, entries: EntryData[]): number     max(the levels' recovery, largest recovery among entries); 0 for none
 //   getCompletion(entry: EntryData | null | undefined, target): "done" | "partial" | "planned" | null
 //       null without an entry; otherwise by the target's checkbox metrics: all true "done" (also when the target has none),
 //       some true "partial", none true "planned".
@@ -85,7 +85,7 @@ describe("getRecoveryLevel", () => {
 });
 
 describe("recoveryTailDays", () => {
-	const arms = target(TARGET_X, "Arms"); // level rests 0 and 2
+	const arms = target(TARGET_X, "Arms"); // levels' recovery 0 and 2
 
 	it("is the largest level recovery", () => {
 		expect(recoveryTailDays(arms, [])).toBe(2);
