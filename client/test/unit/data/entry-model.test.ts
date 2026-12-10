@@ -107,33 +107,27 @@ describe("M-22: an empty entry is never stored", () => {
 		expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
 	});
 
-	it.fails(
-		"#161: M-22: an entry with only a level, only notes or only lines is stored",
-		async () => {
-			const onlyLevel = emptyEntry(DAY, TARGET_X, { level: snapshot({ done: false }) });
-			const onlyNotes = emptyEntry(DAY, TARGET_Y, { notes: "felt good" });
-			const onlyLines = entryOf(DAY, TARGET_Z);
-			await saveEntry(DAY, TARGET_X, onlyLevel, db);
-			await saveEntry(DAY, TARGET_Y, onlyNotes, db);
-			await saveEntry(DAY, TARGET_Z, onlyLines, db);
-			expect(await getEntry(DAY, TARGET_X, db)).toEqual(onlyLevel);
-			expect(await getEntry(DAY, TARGET_Y, db)).toEqual(onlyNotes);
-			expect(await getEntry(DAY, TARGET_Z, db)).toEqual(onlyLines);
-		}
-	);
+	it.fails("#161: M-22: an entry with only a level, notes or lines is stored", async () => {
+		const onlyLevel = emptyEntry(DAY, TARGET_X, { level: snapshot({ done: false }) });
+		const onlyNotes = emptyEntry(DAY, TARGET_Y, { notes: "felt good" });
+		const onlyLines = entryOf(DAY, TARGET_Z);
+		await saveEntry(DAY, TARGET_X, onlyLevel, db);
+		await saveEntry(DAY, TARGET_Y, onlyNotes, db);
+		await saveEntry(DAY, TARGET_Z, onlyLines, db);
+		expect(await getEntry(DAY, TARGET_X, db)).toEqual(onlyLevel);
+		expect(await getEntry(DAY, TARGET_Y, db)).toEqual(onlyNotes);
+		expect(await getEntry(DAY, TARGET_Z, db)).toEqual(onlyLines);
+	});
 
-	it.fails(
-		"#161: M-22: lines holding only values of removed metrics still count, so the entry is stored",
-		async () => {
-			// The cell would show no text, but the entry exists: it reads "Edit entry" and can be deleted (M-1, M-17)
-			const removedOnly = emptyEntry(DAY, TARGET_X, {
-				details: [line({ "m-removed": 5 }, false), line({}, true)],
-			});
-			await saveEntry(DAY, TARGET_X, removedOnly, db);
-			expect(await getEntry(DAY, TARGET_X, db)).toEqual(removedOnly);
-			expect(await rowOf(DAY, TARGET_X)).toMatchObject({ deleted: false });
-		}
-	);
+	it.fails("#161: M-22: lines of removed metrics' values still count; entry stored", async () => {
+		// The cell would show no text, but the entry exists: it reads "Edit entry" and can be deleted (M-1, M-17)
+		const removedOnly = emptyEntry(DAY, TARGET_X, {
+			details: [line({ "m-removed": 5 }, false), line({}, true)],
+		});
+		await saveEntry(DAY, TARGET_X, removedOnly, db);
+		expect(await getEntry(DAY, TARGET_X, db)).toEqual(removedOnly);
+		expect(await rowOf(DAY, TARGET_X)).toMatchObject({ deleted: false });
+	});
 
 	it.fails("#161: M-22: clearing the level of a level-only entry deletes the entry", async () => {
 		await saveEntry(DAY, TARGET_X, emptyEntry(DAY, TARGET_X, { level: snapshot() }), db);
@@ -157,29 +151,24 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 		return stored;
 	}
 
-	it.fails(
-		"#161: M-21: editing the level's intensity and recovery changes no entry and no tail",
-		async () => {
-			const before = await saveWithSnapshot();
+	it.fails("#161: M-21: editing a level's intensity and recovery changes no entry", async () => {
+		const before = await saveWithSnapshot();
 
-			await saveProtocol(
-				ID_A,
-				protocolOf("Alpha", [
-					targetOf(TARGET_X, { levels: [level({ intensity: 9, recovery: 5 })] }),
-				]),
-				db
-			);
+		await saveProtocol(
+			ID_A,
+			protocolOf("Alpha", [targetOf(TARGET_X, { levels: [level({ intensity: 9, recovery: 5 })] })]),
+			db
+		);
 
-			expect(await rowOf(DAY, TARGET_X)).toEqual(before);
-			const entry = await getEntry(DAY, TARGET_X, db);
-			expect(entry?.level).toEqual(snapshot());
-			expect(getRecoveryLevel(NEXT_DAY, [entry as EntryData], 14)).toEqual({
-				today: 2,
-				initial: 2,
-				done: true,
-			});
-		}
-	);
+		expect(await rowOf(DAY, TARGET_X)).toEqual(before);
+		const entry = await getEntry(DAY, TARGET_X, db);
+		expect(entry?.level).toEqual(snapshot());
+		expect(getRecoveryLevel(NEXT_DAY, [entry as EntryData], 14)).toEqual({
+			today: 2,
+			initial: 2,
+			done: true,
+		});
+	});
 
 	it.fails("#161: M-21: deleting the level changes no entry and no tail", async () => {
 		const before = await saveWithSnapshot();
@@ -203,20 +192,17 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 		expect(getRecoveryLevel(NEXT_DAY, [custom], 14)).toEqual({ today: 4, initial: 4, done: false });
 	});
 
-	it.fails(
-		"#161: M-21: a line keeps the values of a metric removed from the protocol",
-		async () => {
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db);
-			const withOld = entryOf(DAY, TARGET_X, { details: [line({ "m-sets": 3, "m-old": 8 })] });
-			await saveEntry(DAY, TARGET_X, withOld, db);
-			const before = await rowOf(DAY, TARGET_X);
+	it.fails("#161: M-21: a line keeps the values of a removed metric", async () => {
+		await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db);
+		const withOld = entryOf(DAY, TARGET_X, { details: [line({ "m-sets": 3, "m-old": 8 })] });
+		await saveEntry(DAY, TARGET_X, withOld, db);
+		const before = await rowOf(DAY, TARGET_X);
 
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X, { metrics: [] })]), db);
+		await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X, { metrics: [] })]), db);
 
-			expect(await rowOf(DAY, TARGET_X)).toEqual(before);
-			expect(await getEntry(DAY, TARGET_X, db)).toEqual(withOld);
-		}
-	);
+		expect(await rowOf(DAY, TARGET_X)).toEqual(before);
+		expect(await getEntry(DAY, TARGET_X, db)).toEqual(withOld);
+	});
 });
 
 // -- T-7, T-9: the tail's precedence ------------------------------------------------------------------------------
@@ -239,15 +225,12 @@ describe("T-7 and T-9: the recovery tail", () => {
 		});
 	const tail = (entries: EntryData[]) => getRecoveryLevel(TODAY, entries, 14);
 
-	it.fails(
-		"#162: T-7: a level's recovery of N days leaves N - i + 1 days i days back, and its state",
-		() => {
-			expect(tail([cast(1, 3, true)])).toEqual({ today: 3, initial: 3, done: true });
-			expect(tail([cast(2, 3, false)])).toEqual({ today: 2, initial: 3, done: false });
-			expect(tail([cast(3, 3, true)])).toEqual({ today: 1, initial: 3, done: true });
-			expect(tail([cast(4, 3, true)])).toBeNull();
-		}
-	);
+	it.fails("#162: T-7: a level's recovery of N days leaves N - i + 1 days i back", () => {
+		expect(tail([cast(1, 3, true)])).toEqual({ today: 3, initial: 3, done: true });
+		expect(tail([cast(2, 3, false)])).toEqual({ today: 2, initial: 3, done: false });
+		expect(tail([cast(3, 3, true)])).toEqual({ today: 1, initial: 3, done: true });
+		expect(tail([cast(4, 3, true)])).toBeNull();
+	});
 
 	it.fails("#162: T-9: a done tail beats a planned one, even with less recovery left", () => {
 		const planned = cast(1, 10, false); // 10 days left, planned
@@ -340,52 +323,40 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 	];
 
 	describe("P-6: Delete protocol", () => {
-		it.fails(
-			"#161: P-6: 'Delete protocol and data' deletes the entries of its targets that no other protocol holds",
-			async () => {
-				await seed();
-				await deleteProtocol(ID_A, db, { deleteData: true });
+		it.fails("#161: P-6: Delete and data deletes entries no other protocol holds", async () => {
+			await seed();
+			await deleteProtocol(ID_A, db, { deleteData: true });
 
-				expect(await getProtocol(ID_A, db)).toBeUndefined();
-				expect(await live(TARGET_Y)).toEqual([false, false]);
-				expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
-				expect(await isTombstone(NEXT_DAY, TARGET_Y)).toBe(true);
-			}
-		);
+			expect(await getProtocol(ID_A, db)).toBeUndefined();
+			expect(await live(TARGET_Y)).toEqual([false, false]);
+			expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
+			expect(await isTombstone(NEXT_DAY, TARGET_Y)).toBe(true);
+		});
 
-		it.fails(
-			"#161: P-6: 'Delete protocol and data' keeps the entries of a target another saved protocol holds",
-			async () => {
-				await seed();
-				await deleteProtocol(ID_A, db, { deleteData: true });
+		it.fails("#161: P-6: Delete and data keeps entries another protocol holds", async () => {
+			await seed();
+			await deleteProtocol(ID_A, db, { deleteData: true });
 
-				expect(await live(TARGET_X)).toEqual([true, true]);
-			}
-		);
+			expect(await live(TARGET_X)).toEqual([true, true]);
+		});
 
-		it.fails(
-			"#161: P-6: 'Delete protocol and data' leaves the entries of targets of no protocol alone",
-			async () => {
-				await seed();
-				await deleteProtocol(ID_A, db, { deleteData: true });
+		it.fails("#161: P-6: Delete and data leaves entries of unheld targets alone", async () => {
+			await seed();
+			await deleteProtocol(ID_A, db, { deleteData: true });
 
-				expect(await live(TARGET_Z)).toEqual([true, true]);
-				// ...and the deletion did happen (the control)
-				expect(await live(TARGET_Y)).toEqual([false, false]);
-			}
-		);
+			expect(await live(TARGET_Z)).toEqual([true, true]);
+			// ...and the deletion did happen (the control)
+			expect(await live(TARGET_Y)).toEqual([false, false]);
+		});
 
-		it.fails(
-			"#161: P-6: a target held only by a deleted protocol doesn't count as held",
-			async () => {
-				await seed();
-				await deleteProtocol(ID_B, db);
-				await deleteProtocol(ID_A, db, { deleteData: true });
+		it.fails("#161: P-6: a target held only by a deleted protocol isn't held", async () => {
+			await seed();
+			await deleteProtocol(ID_B, db);
+			await deleteProtocol(ID_A, db, { deleteData: true });
 
-				expect(await live(TARGET_X)).toEqual([false, false]);
-				expect(await live(TARGET_Y)).toEqual([false, false]);
-			}
-		);
+			expect(await live(TARGET_X)).toEqual([false, false]);
+			expect(await live(TARGET_Y)).toEqual([false, false]);
+		});
 
 		it.fails("#161: P-6: 'Delete protocol, keep data' keeps every entry", async () => {
 			await seed();
@@ -409,67 +380,55 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 	});
 
 	describe("P-21: deleting a target", () => {
-		it.fails(
-			"#161: P-21: Delete removes the target and tombstones its entries when no other protocol holds it",
-			async () => {
-				await seed();
-				await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db, {
-					deleteEntriesOf: [TARGET_Y],
-				});
+		it.fails("#161: P-21: Delete tombstones entries no other protocol holds", async () => {
+			await seed();
+			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db, {
+				deleteEntriesOf: [TARGET_Y],
+			});
 
-				expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
-				expect(await live(TARGET_Y)).toEqual([false, false]);
-				expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
-				expect(await live(TARGET_X)).toEqual([true, true]);
-				expect(await live(TARGET_Z)).toEqual([true, true]);
-			}
-		);
+			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
+			expect(await live(TARGET_Y)).toEqual([false, false]);
+			expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
+			expect(await live(TARGET_X)).toEqual([true, true]);
+			expect(await live(TARGET_Z)).toEqual([true, true]);
+		});
 
-		it.fails(
-			"#161: P-21: Delete keeps the entries when another saved protocol holds the target",
-			async () => {
-				await seed();
-				// Protocol A drops X, which B still holds; Y goes too (the control that the option works)
-				await saveProtocol(ID_A, protocolOf("Alpha", []), db, {
-					deleteEntriesOf: [TARGET_X, TARGET_Y],
-				});
+		it.fails("#161: P-21: Delete keeps entries another protocol holds", async () => {
+			await seed();
+			// Protocol A drops X, which B still holds; Y goes too (the control that the option works)
+			await saveProtocol(ID_A, protocolOf("Alpha", []), db, {
+				deleteEntriesOf: [TARGET_X, TARGET_Y],
+			});
 
-				expect((await getProtocol(ID_A, db))?.targets).toEqual([]);
-				expect(await live(TARGET_X)).toEqual([true, true]);
-				expect(await live(TARGET_Y)).toEqual([false, false]);
-			}
-		);
+			expect((await getProtocol(ID_A, db))?.targets).toEqual([]);
+			expect(await live(TARGET_X)).toEqual([true, true]);
+			expect(await live(TARGET_Y)).toEqual([false, false]);
+		});
 
-		it.fails(
-			"#161: P-21: Archive removes the target from the protocol and keeps its entries",
-			async () => {
-				await seed();
-				await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db);
+		it.fails("#161: P-21: Archive removes the target and keeps its entries", async () => {
+			await seed();
+			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db);
 
-				expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
-				expect(await live(TARGET_Y)).toEqual([true, true]);
-				expect(await rowOf(DAY, TARGET_Y)).toMatchObject({ deleted: false });
-			}
-		);
+			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
+			expect(await live(TARGET_Y)).toEqual([true, true]);
+			expect(await rowOf(DAY, TARGET_Y)).toMatchObject({ deleted: false });
+		});
 
-		it.fails(
-			"#161: P-21: Hide keeps the target in the protocol, hidden, and keeps its entries",
-			async () => {
-				await seed();
-				await saveProtocol(
-					ID_A,
-					protocolOf("Alpha", [
-						targetOf(TARGET_X),
-						targetOf(TARGET_Y, { name: "Legs", hidden: true }),
-					]),
-					db
-				);
+		it.fails("#161: P-21: Hide keeps the target, hidden, and keeps its entries", async () => {
+			await seed();
+			await saveProtocol(
+				ID_A,
+				protocolOf("Alpha", [
+					targetOf(TARGET_X),
+					targetOf(TARGET_Y, { name: "Legs", hidden: true }),
+				]),
+				db
+			);
 
-				const targets = (await getProtocol(ID_A, db))?.targets ?? [];
-				expect(targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
-				expect(targets[1]).toMatchObject({ id: TARGET_Y, hidden: true });
-				expect(await live(TARGET_Y)).toEqual([true, true]);
-			}
-		);
+			const targets = (await getProtocol(ID_A, db))?.targets ?? [];
+			expect(targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
+			expect(targets[1]).toMatchObject({ id: TARGET_Y, hidden: true });
+			expect(await live(TARGET_Y)).toEqual([true, true]);
+		});
 	});
 });

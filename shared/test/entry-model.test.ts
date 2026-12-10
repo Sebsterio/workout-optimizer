@@ -51,20 +51,17 @@ describe("M-4: the lines of an entry", () => {
 		expect(accepted(entry([line({}, false)]))).toBe(true);
 	});
 
-	it.fails(
-		"#161: M-4: the same limits hold in the pushed change (a 20-line entry is valid, 21 is not)",
-		() => {
-			const change = (count: number) => ({
-				type: "entry",
-				id: `2026-12-05:${TARGET}`,
-				hlc: "001796358870123:00000:0123456789abcdef",
-				deleted: false,
-				data: entry(Array.from({ length: count }, () => line())),
-			});
-			expect(Change.safeParse(change(20)).success).toBe(true);
-			expect(Change.safeParse(change(21)).success).toBe(false);
-		}
-	);
+	it.fails("#161: M-4: the pushed change holds the same limits (20 lines ok, 21 not)", () => {
+		const change = (count: number) => ({
+			type: "entry",
+			id: `2026-12-05:${TARGET}`,
+			hlc: "001796358870123:00000:0123456789abcdef",
+			deleted: false,
+			data: entry(Array.from({ length: count }, () => line())),
+		});
+		expect(Change.safeParse(change(20)).success).toBe(true);
+		expect(Change.safeParse(change(21)).success).toBe(false);
+	});
 });
 
 const level = { id: "l-1", label: "Hard", intensity: 3, recovery: 2 };
