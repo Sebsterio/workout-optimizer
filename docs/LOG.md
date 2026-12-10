@@ -746,3 +746,10 @@ when the history of a past change matters.
   Spec over test: `entry-utils.test.ts` expected `formatLine` to return "" for a line with no current metric's value,
   but T-8 shows a missing value as `?` (`?-?-?`), so that assertion now follows T-8. `getCompletion` (one completion
   class per cell) went with the bridge: T-8 styles each line as a log or a plan.
+- 2026-12-10: M4a run, step #163 (protocol editor). P-31 had no answer on #161; rather than add a server rule the spec
+  doesn't state, today's behaviour stays and the question goes to the final PR (noted on #161). Decisions within the
+  issue: a blank target from Add target lives only in the editor until Save (Cancel discards it); Up and Down step over
+  hidden targets, which keep their places; Reset (P-7) asks like Delete; the editors' text inputs drop control
+  characters through one `cleanText` (ADR 0032), which the Entry modal's notes now use too. Three older tests asserted
+  what P-17, P-21 and P-6 contradict (a new target first, deletes without asking); they now follow the spec. The guard
+  hook flagged this job's scratch file under `~/.claude/jobs/` as a guardrail file (reported on #170).

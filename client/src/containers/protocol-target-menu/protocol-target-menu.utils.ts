@@ -1,6 +1,8 @@
 import { newLocalId } from "@/data/ids";
 import type { Target } from "@/data/protocol-targets";
 
+import { cleanText } from "@/utils/text";
+
 export type Level = Target["levels"][number];
 export type Metric = Target["metrics"][number];
 /** The row an input belongs to: a data-index attribute (a string), or a number. */
@@ -17,6 +19,7 @@ export const LIMITS = {
 	metrics: 3,
 	intensity: 10,
 	recovery: 14,
+	metricValue: 999,
 };
 
 export const isUnique = <T extends object>(val: unknown, arr: T[], propName: keyof T) =>
@@ -32,6 +35,7 @@ export const getUniqueLabel = (arr: { label: string }[]) => {
 	return newLabel;
 };
 
+// Text drops control characters and lone surrogates, which the records' string rule refuses (ADR 0032)
 export const getValueFromInput = (type: string, checked: boolean, value: string): InputValue =>
 	type === "checkbox"
 		? checked
@@ -39,17 +43,11 @@ export const getValueFromInput = (type: string, checked: boolean, value: string)
 			? Number.isFinite(Number(value))
 				? Number(value)
 				: 0
-			: value;
+			: cleanText(value);
 
-export const isInputValid = (name: string, val: InputValue, arr: { label: string }[]) => {
-	if (name === "label") {
-		if (!isUnique(val, arr, "label")) {
-			alert("Labels must be unique");
-			return false;
-		}
-	}
-	return true;
-};
+// A number metric's default is a whole number from 0 to 999, like the values in lines (P-27, M-4)
+export const clampMetricDefault = (value: InputValue): InputValue =>
+	typeof value === "number" ? Math.min(LIMITS.metricValue, Math.max(0, Math.round(value))) : value;
 
 // Level values are whole numbers in a range
 export const clampLevelValue = (name: string, value: InputValue): InputValue => {
@@ -93,24 +91,39 @@ export const withType = (metric: Metric, type: Metric["type"]): Metric =>
 		? { id: metric.id, label: metric.label, type, default: false }
 		: { id: metric.id, label: metric.label, type, default: 1 };
 
-// The first thing wrong with a target that the sync would refuse, or null
-export function validateTarget({
-	name,
-	description,
-	levels,
-	metrics,
-}: {
-	name: string;
-	description: string;
-	levels: Level[];
-	metrics: Metric[];
-}) {
+// Whether a list of names, compared as the records store them (trimmed), repeats one
+const hasRepeat = (names: string[]) => new Set(names.map((n) => n.trim())).size < names.length;
+
+/**
+ * The first thing wrong with a target that the sync or the spec would refuse, or null. Checked at Save, not per
+ * keystroke, so a name can grow through a prefix that another target uses. `otherNames` are the protocol's other
+ * targets' names: a target's name is unique among them (P-25), and labels within its levels and its metrics (P-27, P-28).
+ */
+export function validateTarget(
+	{
+		name,
+		description,
+		levels,
+		metrics,
+	}: {
+		name: string;
+		description: string;
+		levels: Level[];
+		metrics: Metric[];
+	},
+	otherNames: string[] = []
+) {
 	const tooLong = (text: string) => text.trim().length < 1 || text.trim().length > LIMITS.label;
 	if (!name.trim() || name.trim().length > LIMITS.name)
 		return `The target name must be 1 to ${LIMITS.name} characters.`;
+	if (otherNames.some((other) => other.trim() === name.trim()))
+		return "Another target in this protocol has that name.";
 	if (description.length > LIMITS.description)
 		return `The description can be up to ${LIMITS.description} characters.`;
 	if ([...levels, ...metrics].some((item) => tooLong(item.label)))
 		return `Every level and metric needs a label of 1 to ${LIMITS.label} characters.`;
+	if (hasRepeat(levels.map((l) => l.label)) || hasRepeat(metrics.map((m) => m.label)))
+		return "Labels must be unique among the levels, and among the metrics.";
+	if (!levels.length && !metrics.length) return "A target needs at least one level or one metric.";
 	return null;
 }

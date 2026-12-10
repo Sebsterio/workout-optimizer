@@ -9,7 +9,6 @@ import {
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
-	isInputValid,
 	newLevel,
 } from "../protocol-target-menu.utils";
 import type { Level } from "../protocol-target-menu.utils";
@@ -40,8 +39,8 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 		const checked = target instanceof HTMLInputElement && target.checked;
 		const { index } = dataset;
 		const newValue = clampLevelValue(name, getValueFromInput(type, checked, value));
-		if (isInputValid(name, newValue, levels))
-			setLevels(getUpdatedArray(levels, index, name, newValue));
+		// Labels are checked for repeats at Save (validateTarget), so a label can grow through another's prefix
+		setLevels(getUpdatedArray(levels, index, name, newValue));
 	};
 
 	// ---------------------- Render -----------------------
