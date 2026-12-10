@@ -1,6 +1,8 @@
 import type { ProtocolData, PublicProtocol } from "@workout-optimizer/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 
+import { truncate } from "@/utils/text";
+
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import type { Target } from "./protocol-targets.ts";
@@ -41,15 +43,12 @@ export const ensureStarter = (database: AppDatabase = db) =>
 	write(database, () => ensureStarterIn(database));
 
 /**
- * Writes entries as tombstones for the given targets, except the ones a live saved protocol other than `exceptId` holds
- * (P-6, P-21). A hidden target counts as held: it stays in `targets` (ADR 0032). Only inside `write`.
+ * Writes entries as tombstones for the given targets, except the ones a live saved protocol holds (P-6, P-21), the
+ * protocol just saved included: a target its new data still holds is held. A hidden target counts as held: it stays in
+ * `targets` (ADR 0032). Only inside `write`, after the protocol's own record is written (a deleted one is a tombstone).
  */
-async function deleteEntriesOf(database: AppDatabase, targetIds: string[], exceptId: string) {
-	const held = new Set(
-		(await loadSaved(database))
-			.filter((p) => p.id !== exceptId)
-			.flatMap((p) => p.targets.map((t) => t.id))
-	);
+async function deleteEntriesOf(database: AppDatabase, targetIds: string[]) {
+	const held = new Set((await loadSaved(database)).flatMap((p) => p.targets.map((t) => t.id)));
 	for (const targetId of new Set(targetIds)) {
 		if (held.has(targetId)) continue;
 		const rows = await database.entries.where("targetId").equals(targetId).toArray();
@@ -69,8 +68,7 @@ export const saveProtocol = (
 ) =>
 	write(database, async () => {
 		await putProtocol(database, id, data);
-		if (options.deleteEntriesOf?.length)
-			await deleteEntriesOf(database, options.deleteEntriesOf, id);
+		if (options.deleteEntriesOf?.length) await deleteEntriesOf(database, options.deleteEntriesOf);
 	});
 
 export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
@@ -91,7 +89,7 @@ export const deleteProtocol = (
 		const targetIds = (await database.protocols.get(id))?.data?.targets.map((t) => t.id) ?? [];
 		await putProtocol(database, id, null);
 		// Before the starter can be written again: its targets must not count as held by a protocol that is new
-		if (options.deleteData) await deleteEntriesOf(database, targetIds, id);
+		if (options.deleteData) await deleteEntriesOf(database, targetIds);
 		const remaining = (await loadSaved(database)).sort(byName);
 		const [first] = remaining;
 		if (!first) return ensureStarterIn(database);
@@ -108,7 +106,7 @@ export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 		if (!source?.data) throw new Error(`Protocol ${id} not found`);
 		const copyId = crypto.randomUUID();
 		// The name must stay within the schema's 100 characters
-		const base = source.data.name.slice(0, 100 - COPY_SUFFIX.length);
+		const base = truncate(source.data.name, 100 - COPY_SUFFIX.length);
 		await putProtocol(database, copyId, { ...source.data, name: base + COPY_SUFFIX });
 		return copyId;
 	});

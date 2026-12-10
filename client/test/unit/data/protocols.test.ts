@@ -185,6 +185,13 @@ describe("duplicating a protocol", () => {
 		expect(copy.targets.map((f) => f.id)).toEqual([TARGET_X, TARGET_Y]);
 	});
 
+	it("P-5: a long name is cut to fit, and never at the middle of an emoji", async () => {
+		const name = `${"a".repeat(92)}\u{1F600}${"b".repeat(6)}`; // 100 characters, the emoji across the cut at 93
+		await saveProtocol(ID_A, protocolData(name));
+		const copy = (await getProtocol(await duplicateProtocol(ID_A)))!;
+		expect(copy.name).toBe(`${"a".repeat(92)} (copy)`);
+	});
+
 	it("P-5, P-14, P-22: copies the sources and the hidden flags with the targets", async () => {
 		const sources = [{ id: ID_C, name: "Shared", author: "Sam", allowRepublish: false }];
 		const targets = [target(TARGET_X, "Arms"), target(TARGET_Y, "Legs", { hidden: true })];
