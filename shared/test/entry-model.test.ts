@@ -183,6 +183,14 @@ describe("ADR 0032: level and metric ids", () => {
 			true
 		);
 	});
+
+	it("ADR 0032: an entry's line can't key a value, nor its level name a level, by such an id", () => {
+		expect(accepted(entry([{ values: { constructor: 1 }, done: true }]))).toBe(false);
+		expect(accepted(entry([{ values: { toString: true }, done: true }]))).toBe(false);
+		const levelNamed = (levelId: string) => ({ levelId, intensity: 2, recovery: 1, done: true });
+		expect(accepted(entry([], { level: levelNamed("valueOf") }))).toBe(false);
+		expect(accepted(entry([], { level: levelNamed("l-1") }))).toBe(true);
+	});
 });
 
 describe("ADR 0032: the string rule", () => {

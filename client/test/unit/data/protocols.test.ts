@@ -264,6 +264,14 @@ describe("saving a library protocol", () => {
 		expect(await db.outbox.count()).toBe(0);
 	});
 
+	it("P-13: saving it again after deleting it saves it anew", async () => {
+		await saveLibraryProtocol(published);
+		await deleteProtocol(ID_C);
+		expect(await getProtocol(ID_C)).toBeUndefined();
+		await saveLibraryProtocol(published);
+		expect(await getProtocol(ID_C)).toMatchObject({ id: ID_C, name: "Shared" });
+	});
+
 	it("P-14: the new protocol's only source is the copy, with its id, name, author and republish permission", async () => {
 		await saveLibraryProtocol(published);
 		expect((await getProtocol(ID_C))?.sources).toEqual([
