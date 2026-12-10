@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 export interface AskChoice {
@@ -29,6 +29,16 @@ export const AskDialog = ({ title, children, choices, onCancel }: AskDialogProps
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
 	}, [onCancel]);
+
+	// Focus goes back where it was (the button that opened the dialog) when the dialog closes. Read during the first
+	// render: autoFocus moves focus to Cancel before any effect runs
+	const [opener] = useState(() => document.activeElement);
+	useEffect(
+		() => () => {
+			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+		},
+		[opener]
+	);
 
 	return (
 		<div className="modal">

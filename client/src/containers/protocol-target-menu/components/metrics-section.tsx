@@ -9,7 +9,6 @@ import {
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
-	isInputValid,
 	newMetric,
 	withType,
 } from "../protocol-target-menu.utils";
@@ -46,8 +45,8 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 			return setMetrics(
 				metrics.map((p, i) => (i === Number(index) ? withType(p, newValue as Metric["type"]) : p))
 			);
-		if (isInputValid(name, newValue, metrics))
-			setMetrics(getUpdatedArray(metrics, index, name, newValue));
+		// Labels are checked for repeats at Save (validateTarget), so a label can grow through another's prefix
+		setMetrics(getUpdatedArray(metrics, index, name, newValue));
 	};
 
 	// ---------------------- Render -----------------------

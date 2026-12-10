@@ -10,7 +10,7 @@ import { Button, Heading, Menu, Row, Stack } from "@/components";
 import { cleanText } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
-import { isUnique, validateTarget } from "./protocol-target-menu.utils";
+import { validateTarget } from "./protocol-target-menu.utils";
 import type { Level, Metric } from "./protocol-target-menu.utils";
 
 /** Everything a tab can use; each tab's component takes the part it needs. */
@@ -89,10 +89,13 @@ const ProtocolTargetMenu = ({
 
 	const handleSubmit = (e: MouseEvent) => {
 		e.preventDefault();
-		const problem = validateTarget({ name, description, levels, metrics });
+		const otherNames = protocol.targets.filter((f) => f.id !== target.id).map((f) => f.name);
+		const problem = validateTarget({ name, description, levels, metrics }, otherNames);
 		if (problem) return showAlert(problem);
-		// The id stays, so the target's entries stay with it; the fields the menu doesn't edit (hidden) stay too
-		const newTarget: Target = { ...target, name, levels, metrics, icon };
+		// The id stays, so the target's entries stay with it. The fields the menu doesn't edit (hidden) come from the
+		// target as saved now, so a Hide made meanwhile (another tab, a sync) isn't undone
+		const live = protocol.targets.find((f) => f.id === target.id) ?? target;
+		const newTarget: Target = { ...live, name, levels, metrics, icon };
 		if (description) newTarget.description = description;
 		else delete newTarget.description;
 		if (isNew && protocol.targets.length >= MAX_TARGETS)
@@ -105,12 +108,8 @@ const ProtocolTargetMenu = ({
 		closeModal();
 	};
 
-	const handleEditName = (val: string) => {
-		const others = protocol.targets.filter((f) => f.id !== target.id);
-		const cleaned = cleanText(val);
-		if (isUnique(cleaned, others, "name")) setName(cleaned);
-		else alert("Names must be unique.");
-	};
+	// Uniqueness is checked at Save (P-25), so a name can grow through another target's name ("arms" to "arms 2")
+	const handleEditName = (val: string) => setName(cleanText(val));
 
 	const isTabActive = (aTab: Tab) => aTab === tab;
 

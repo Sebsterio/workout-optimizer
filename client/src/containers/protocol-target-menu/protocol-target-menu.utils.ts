@@ -49,16 +49,6 @@ export const getValueFromInput = (type: string, checked: boolean, value: string)
 export const clampMetricDefault = (value: InputValue): InputValue =>
 	typeof value === "number" ? Math.min(LIMITS.metricValue, Math.max(0, Math.round(value))) : value;
 
-export const isInputValid = (name: string, val: InputValue, arr: { label: string }[]) => {
-	if (name === "label") {
-		if (!isUnique(val, arr, "label")) {
-			alert("Labels must be unique");
-			return false;
-		}
-	}
-	return true;
-};
-
 // Level values are whole numbers in a range
 export const clampLevelValue = (name: string, value: InputValue): InputValue => {
 	const max =
@@ -101,25 +91,39 @@ export const withType = (metric: Metric, type: Metric["type"]): Metric =>
 		? { id: metric.id, label: metric.label, type, default: false }
 		: { id: metric.id, label: metric.label, type, default: 1 };
 
-// The first thing wrong with a target that the sync would refuse, or null
-export function validateTarget({
-	name,
-	description,
-	levels,
-	metrics,
-}: {
-	name: string;
-	description: string;
-	levels: Level[];
-	metrics: Metric[];
-}) {
+// Whether a list of names, compared as the records store them (trimmed), repeats one
+const hasRepeat = (names: string[]) => new Set(names.map((n) => n.trim())).size < names.length;
+
+/**
+ * The first thing wrong with a target that the sync or the spec would refuse, or null. Checked at Save, not per
+ * keystroke, so a name can grow through a prefix that another target uses. `otherNames` are the protocol's other
+ * targets' names: a target's name is unique among them (P-25), and labels within its levels and its metrics (P-27, P-28).
+ */
+export function validateTarget(
+	{
+		name,
+		description,
+		levels,
+		metrics,
+	}: {
+		name: string;
+		description: string;
+		levels: Level[];
+		metrics: Metric[];
+	},
+	otherNames: string[] = []
+) {
 	const tooLong = (text: string) => text.trim().length < 1 || text.trim().length > LIMITS.label;
 	if (!name.trim() || name.trim().length > LIMITS.name)
 		return `The target name must be 1 to ${LIMITS.name} characters.`;
+	if (otherNames.some((other) => other.trim() === name.trim()))
+		return "Another target in this protocol has that name.";
 	if (description.length > LIMITS.description)
 		return `The description can be up to ${LIMITS.description} characters.`;
 	if ([...levels, ...metrics].some((item) => tooLong(item.label)))
 		return `Every level and metric needs a label of 1 to ${LIMITS.label} characters.`;
+	if (hasRepeat(levels.map((l) => l.label)) || hasRepeat(metrics.map((m) => m.label)))
+		return "Labels must be unique among the levels, and among the metrics.";
 	if (!levels.length && !metrics.length) return "A target needs at least one level or one metric.";
 	return null;
 }

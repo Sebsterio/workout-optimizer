@@ -124,6 +124,20 @@ describe("Edit Target modal: the spec's metric rules (#163)", () => {
 		await waitFor(async () => expect((await savedTarget()).metrics[0].default).toBe(999));
 	});
 
+	it("P-25: a name can grow through another target's name; Save refuses a repeat", async () => {
+		await renderMenu();
+		const name = screen.getByLabelText("name");
+		await userEvent.clear(name);
+		await userEvent.type(name, "back 2"); // passes through "back", the other target's name
+		expect(name).toHaveValue("back 2");
+
+		await userEvent.clear(name);
+		await userEvent.type(name, "back "); // the records trim it: a repeat
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Another target in this protocol has that name.")).toBeVisible();
+		expect((await savedTarget()).name).toBe("arms");
+	});
+
 	it("P-27: the label 'done' isn't reserved", async () => {
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
