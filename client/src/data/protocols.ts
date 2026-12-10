@@ -3,12 +3,17 @@ import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
+import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
-import { putProtocol, putSettings, write } from "./write.ts";
+import { putEntry, putProtocol, putSettings, write } from "./write.ts";
 
 export type SavedProtocol = ProtocolData & { id: string };
+type Source = ProtocolData["sources"][number];
 
 const COPY_SUFFIX = " (copy)";
+
+/** A source list holds at most this many sources (shared/src/sync.ts, P-14). */
+const MAX_SOURCES = 20;
 
 const byName = (a: SavedProtocol, b: SavedProtocol) => a.name.localeCompare(b.name);
 
@@ -35,27 +40,68 @@ async function ensureStarterIn(database: AppDatabase) {
 export const ensureStarter = (database: AppDatabase = db) =>
 	write(database, () => ensureStarterIn(database));
 
-export const saveProtocol = (id: string, data: ProtocolData, database: AppDatabase = db) =>
-	write(database, () => putProtocol(database, id, data));
+/**
+ * Writes entries as tombstones for the given targets, except the ones a live saved protocol other than `exceptId` holds
+ * (P-6, P-21). A hidden target counts as held: it stays in `targets` (ADR 0032). Only inside `write`.
+ */
+async function deleteEntriesOf(database: AppDatabase, targetIds: string[], exceptId: string) {
+	const held = new Set(
+		(await loadSaved(database))
+			.filter((p) => p.id !== exceptId)
+			.flatMap((p) => p.targets.map((t) => t.id))
+	);
+	for (const targetId of new Set(targetIds)) {
+		if (held.has(targetId)) continue;
+		const rows = await database.entries.where("targetId").equals(targetId).toArray();
+		for (const row of rows) if (!row.deleted) await putEntry(database, row.date, targetId, null);
+	}
+}
+
+/**
+ * Saves a protocol. `deleteEntriesOf` (P-21 Delete) also tombstones the entries of those targets, except targets that
+ * another live saved protocol holds, hidden or not. One transaction: a save the schema refuses deletes nothing.
+ */
+export const saveProtocol = (
+	id: string,
+	data: ProtocolData,
+	database: AppDatabase = db,
+	options: { deleteEntriesOf?: string[] } = {}
+) =>
+	write(database, async () => {
+		await putProtocol(database, id, data);
+		if (options.deleteEntriesOf?.length)
+			await deleteEntriesOf(database, options.deleteEntriesOf, id);
+	});
 
 export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
 	write(database, () => putSettings(database, { currentProtocolId: id }));
 
 /**
  * Removes a protocol (a tombstone). If it was the current one, the first remaining protocol by name becomes current;
- * with none left, the starter protocol is written again. All in one transaction.
+ * with none left, the starter protocol is written again. With `deleteData` (P-6), the entries of its targets go too
+ * (tombstones), except targets that another live saved protocol holds, hidden or not. All in one transaction.
  */
-export const deleteProtocol = (id: string, database: AppDatabase = db) =>
+export const deleteProtocol = (
+	id: string,
+	database: AppDatabase = db,
+	options: { deleteData?: boolean } = {}
+) =>
 	write(database, async () => {
 		const wasCurrent = (await currentIdIn(database)) === id;
+		const targetIds = (await database.protocols.get(id))?.data?.targets.map((t) => t.id) ?? [];
 		await putProtocol(database, id, null);
+		// Before the starter can be written again: its targets must not count as held by a protocol that is new
+		if (options.deleteData) await deleteEntriesOf(database, targetIds, id);
 		const remaining = (await loadSaved(database)).sort(byName);
 		const [first] = remaining;
 		if (!first) return ensureStarterIn(database);
 		if (wasCurrent) await putSettings(database, { currentProtocolId: first.id });
 	});
 
-/** A copy with a new id and " (copy)" after the name. Target ids stay: same exercise, one history (ADR 0021). */
+/**
+ * A copy with a new id and " (copy)" after the name. Target ids stay: same exercise, one history (ADR 0021). The sources
+ * and the hidden flags are copied with it (P-5, P-22).
+ */
 export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 	write(database, async () => {
 		const source = await database.protocols.get(id);
@@ -68,6 +114,18 @@ export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 	});
 
 /**
+ * The copy's own sources, then the copy itself at the end (P-14). Past 20, the oldest source after the first goes, so the
+ * original and the 19 newest stay.
+ */
+function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
+	const { id, name, author, allowRepublish } = copy;
+	const sources = [...copy.sources, { id, name, author, allowRepublish }];
+	if (sources.length <= MAX_SOURCES) return sources;
+	const [original, ...rest] = sources;
+	return [original as Source, ...rest.slice(-(MAX_SOURCES - 1))];
+}
+
+/**
  * Saves a library protocol as the user's own, under the library copy's id, so "saved" means a record with that id
  * exists. From then on it's an ordinary protocol: edits change it in place.
  */
@@ -76,7 +134,13 @@ export const saveLibraryProtocol = (protocol: PublicProtocol, database: AppDatab
 		putProtocol(database, protocol.id, {
 			name: protocol.name,
 			description: protocol.description,
-			targets: protocol.targets,
+			// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
+			targets: protocol.targets.map((target) => {
+				const copy: Target = { ...target };
+				delete copy.hidden;
+				return copy;
+			}),
+			sources: sourcesOfImport(protocol),
 		})
 	);
 

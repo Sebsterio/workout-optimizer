@@ -21,10 +21,11 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	const { user } = useAuth();
 	const { showAlert } = useAlert();
 
-	// Publishing sends a copy of the protocol to the public library (it needs a session)
+	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
+	// hidden targets (P-31); until M6 adds the checkbox, the publisher allows republishing (ADR 0032).
 	const publication = useMutation({
 		mutationFn: ({ id: _id, ...data }: SavedProtocol) =>
-			call(endpoints.publishToLibrary, { body: data }),
+			call(endpoints.publishToLibrary, { body: { protocol: data, allowRepublish: true } }),
 		onError: (error) => showAlert(errorMessage(error)),
 	});
 
