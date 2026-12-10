@@ -187,12 +187,16 @@ export const EntryData = z
 		details: z.array(Line).max(20),
 		/** null is "no level" (M-14); intensity 0 is a valid level. */
 		level: EntryLevel.nullable(),
-		notes: cleanText().min(1).max(1000).optional(),
+		/** 1 to 1000 characters, not only whitespace (M-3, M-22): the data layer drops notes of only whitespace. */
+		notes: cleanText()
+			.min(1)
+			.max(1000)
+			.refine((notes) => notes.trim().length > 0, "Notes can't be only whitespace")
+			.optional(),
 	})
-	// M-22: a live entry isn't empty. Notes of only whitespace count as none.
+	// M-22: a live entry isn't empty (notes, when present, are never only whitespace).
 	.refine(
-		(entry) =>
-			entry.details.length > 0 || entry.level !== null || (entry.notes ?? "").trim().length > 0,
+		(entry) => entry.details.length > 0 || entry.level !== null || entry.notes !== undefined,
 		{
 			message: "An entry can't be empty",
 			path: ["details"],

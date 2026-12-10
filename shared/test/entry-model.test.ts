@@ -144,8 +144,13 @@ describe("M-3 and M-22: notes and empty entries", () => {
 		expect(accepted(entry([line({}, false)]))).toBe(true);
 	});
 
-	it("M-22: whitespace-only notes next to a line are accepted", () => {
-		expect(accepted(entry([line()], { notes: " " }))).toBe(true);
+	it("M-22: whitespace-only notes are refused, next to a line or a level too", () => {
+		expect(accepted(entry([line()], { notes: " " }))).toBe(false);
+		expect(accepted(entry([line()], { notes: "\n\t " }))).toBe(false);
+		expect(
+			accepted(entry([], { level: { intensity: 1, recovery: 1, done: true }, notes: " " }))
+		).toBe(false);
+		expect(accepted(entry([line()], { notes: " x " }))).toBe(true);
 	});
 
 	it("M-14: the level is null or a snapshot with whole intensity 0-10 and recovery 0-14", () => {
