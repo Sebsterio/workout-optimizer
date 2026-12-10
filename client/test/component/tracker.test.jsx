@@ -97,7 +97,7 @@ describe("Tracker page", () => {
 
 		await userEvent.clear(modal.getByLabelText("kg"));
 		await userEvent.type(modal.getByLabelText("kg"), "25");
-		await userEvent.click(modal.getByRole("button", { name: /^Medium Rest:/ }));
+		await userEvent.click(modal.getByRole("button", { name: /^Medium Recovery:/ }));
 
 		await waitFor(async () =>
 			expect(await getEntry(today(), "standard-arms")).toEqual({

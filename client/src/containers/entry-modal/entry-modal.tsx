@@ -121,7 +121,7 @@ const EntryModal = ({
 					</>
 				)}
 
-				<Separator text="Intensity and rest" />
+				<Separator text="Intensity and recovery" />
 
 				<LevelsSection
 					{...{ target, intensity, recovery, setIntensity, setRecovery, handleSubmit }}

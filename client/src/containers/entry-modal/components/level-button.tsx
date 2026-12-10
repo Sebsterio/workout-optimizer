@@ -29,7 +29,7 @@ export const LevelButton = ({
 	return (
 		<button className={classes} onClick={(e) => handleSubmit(e, intensity, recovery)}>
 			<div className="level-button__label">{label}</div>
-			<div className="level-button__note">Rest: {getRecoveryMsg(recovery)}</div>
+			<div className="level-button__note">Recovery: {getRecoveryMsg(recovery)}</div>
 		</button>
 	);
 };

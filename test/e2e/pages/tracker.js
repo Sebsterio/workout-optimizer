@@ -35,7 +35,7 @@ export class TrackerPage {
 		await (await this.todayCell(target)).click();
 		await expect(this.modalTitle).toHaveText("New Exercise");
 		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
-		await this.page.getByRole("button", { name: new RegExp(`^${level} Rest:`) }).click();
+		await this.page.getByRole("button", { name: new RegExp(`^${level} Recovery:`) }).click();
 		await expect(this.modalTitle).toHaveCount(0);
 	}
 
