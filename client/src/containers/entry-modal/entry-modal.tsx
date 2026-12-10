@@ -1,108 +1,94 @@
 import type { Target } from "@/data/protocol-targets";
-import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
+import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
-import type { MouseEvent } from "react";
 
-import { Button, Heading, Menu, Row, Separator, Stack, Text, TextInput } from "@/components";
+import { Button, Input, Menu, Row, Separator, Stack, Text } from "@/components";
 import { fromLocalDate } from "@/utils/date";
-import { truncate } from "@/utils/text";
 
 import { DetailsSection, LevelsSection } from "./components";
+import type { CustomInputs } from "./components";
+import { cleanNotes, dayOf, doneOn, lineOf, openingEntry, rowOf } from "./entry-modal.utils";
+import type { Row as LineRow } from "./entry-modal.utils";
 
-// The sync accepts notes up to this long (shared/src/sync.ts)
-const MAX_NOTES = 1000;
-
-/** What a tracker cell hands to the menu: the cell's target and date, what it holds now, and the entry to copy from. */
+/** What a tracker cell hands to the modal: the cell's target and date, what it holds now, and a copy to start from. */
 export interface EntryCell {
 	date: string;
+	/** Days from today: the day rules depend on it. */
 	dateOffset: number;
 	target: Target;
+	/** The cell's stored entry. */
 	entry?: EntryData;
+	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
 	template?: EntryData;
 }
 
-/** The inputs' states by metric id; undefined is an empty number box. */
-type Values = Record<string, number | boolean | undefined>;
-
-// The metric inputs edit the entry's first line. They open on its stored values; a metric the line has no value for
-// opens empty (a number) or unticked (a checkbox) (M-21). With no line, they open on the metrics' defaults.
-const openingValues = (target: Target, first: Line | undefined): Values =>
-	Object.fromEntries(
-		target.metrics.map((m) => [
-			m.id,
-			first ? (first.values[m.id] ?? (m.type === "checkbox" ? false : undefined)) : m.default,
-		])
-	);
-
 interface EntryModalProps {
 	cellData: EntryCell;
+	/** The heading's id, which names the dialog. */
+	titleId?: string;
 	saveEntry: (data: EntryData) => void;
+	/** Deletes the cell's stored entry (M-17). */
 	deleteEntry: () => void;
+	/** Saves the edits, then starts picking the destination with the saved entry (D-1, D-5). */
+	duplicateEntry: (data: EntryData) => void;
 	closeModal: () => void;
-	pickDate: () => void;
 }
 
+// The Entry modal (spec: tracker.md, M-1 to M-22). It edits a copy of the entry in its own state; Save, a level button
+// and Clear level write it, and Cancel drops it. "Today" is the device's local date (ADR 0032).
 const EntryModal = ({
-	cellData: { date, target, dateOffset, entry, template },
+	cellData: { date, dateOffset, target, entry, template },
+	titleId,
 	saveEntry,
 	deleteEntry,
+	duplicateEntry,
 	closeModal,
-	pickDate,
 }: EntryModalProps) => {
-	const { name, description } = target;
-	const entryExists = !!entry;
-	const source = template ?? entry;
-	const isFuture = dateOffset > 0;
-	// A copy onto a future day plans everything it holds; an entry opened as it is keeps its states
-	const planCopy = !!template && isFuture;
-	const lines = (source?.details ?? []).map((l) => (planCopy ? { ...l, done: false } : l));
+	const day = dayOf(dateOffset);
+	const [opening] = useState(() => openingEntry(entry, template, day));
 
-	const [notes, setNotes] = useState(source?.notes ?? "");
-	const [opening] = useState<Values>(() => openingValues(target, lines[0]));
-	const [values, setValues] = useState<Values>(opening);
-	// null is "no level". A level left untouched keeps its stored snapshot, its state included (M-21)
-	const [level, setLevel] = useState<EntryLevel | null>(() =>
-		source?.level && planCopy ? { ...source.level, done: false } : (source?.level ?? null)
-	);
+	const [rows, setRows] = useState<LineRow[]>(() => opening.details.map((l) => rowOf(target, l)));
+	const [notes, setNotes] = useState(opening.notes ?? "");
+	// The level as stored: Save keeps it, its state included, unless a level button, Custom or Clear level sets it
+	const level = opening.level;
+	// The switch starts at Logging each time the modal opens (M-13)
+	const [logging, setLogging] = useState(true);
+	const done = doneOn(day, logging);
 
-	// A level set from the modal is done on today or a past day, planned in the future
-	const levelDone = !isFuture;
-	// Custom levels have no id. Intensity 0 with no recovery is "no level", as the modal always showed it
-	const setCustom = (intensity: number, recovery: number) =>
-		setLevel(intensity === 0 && recovery === 0 ? null : { intensity, recovery, done: levelDone });
-
-	// Save writes only the current metrics' values (M-21). The first line keeps its stored values for them, plus every
-	// input whose final state differs from how it opened: a value the user never entered is never written. With no
-	// lines, one is written only if an input changed; like a new line (M-6), it holds every input, defaults included.
-	const buildDetails = (): Line[] => {
-		const changed: Line["values"] = {};
-		const all: Line["values"] = {};
-		for (const m of target.metrics) {
-			const value = values[m.id];
-			if (value !== undefined) all[m.id] = value;
-			if (value !== undefined && value !== opening[m.id]) changed[m.id] = value;
-		}
-		const [first, ...rest] = lines;
-		if (!first) return Object.keys(changed).length ? [{ values: all, done: levelDone }] : [];
-		const kept: Line["values"] = {};
-		for (const m of target.metrics) {
-			const stored = first.values[m.id];
-			if (stored !== undefined) kept[m.id] = stored;
-		}
-		return [{ ...first, values: { ...kept, ...changed } }, ...rest];
+	// A custom level, or one the target no longer has, opens in Custom, prefilled with its snapshot (M-21)
+	const known = !!level?.levelId && target.levels.some((l) => l.id === level.levelId);
+	const [customOpening] = useState<CustomInputs>(() => ({
+		open: !!level && !known,
+		intensity: level?.intensity,
+		recovery: level?.recovery,
+	}));
+	const [custom, setCustom] = useState(customOpening);
+	// Custom writes a level only once its inputs differ from how they opened (M-15, M-21)
+	const customLevel = (): EntryLevel | undefined => {
+		if (!custom.open) return undefined;
+		const { intensity, recovery } = custom;
+		if (intensity === customOpening.intensity && recovery === customOpening.recovery)
+			return undefined;
+		if (intensity === undefined && recovery === undefined) return undefined;
+		return { intensity: intensity ?? 0, recovery: recovery ?? 0, done };
 	};
 
-	// A level button passes its own snapshot and saves at once; "Save" keeps the level as it is
-	const handleSubmit = (e: MouseEvent, tapped?: EntryLevel) => {
-		e.preventDefault();
+	// The entry as the modal holds it; `chosen` is a level just tapped, or null from Clear level
+	const build = (chosen?: EntryLevel | null): EntryData => {
 		const data: EntryData = {
 			date,
 			targetId: target.id,
-			details: buildDetails(),
-			level: tapped ?? level,
+			details: rows.map((row) => lineOf(target, row)),
+			level: chosen !== undefined ? chosen : (customLevel() ?? level),
 		};
 		if (notes.trim()) data.notes = notes;
-		saveEntry(data);
+		return data;
+	};
+
+	// Save, a level button (M-12) and Clear level (M-14) save the edits and close. An entry left empty is deleted by the
+	// data layer, and an empty cell stays unwritten (M-22).
+	const submit = (chosen?: EntryLevel | null) => {
+		saveEntry(build(chosen));
 		closeModal();
 	};
 
@@ -111,50 +97,66 @@ const EntryModal = ({
 		closeModal();
 	};
 
-	const menuHeader = (
+	const header = (
 		<Stack compact>
-			<Heading>{entryExists ? "Edit Exercise" : "New Exercise"}</Heading>
+			<h2 className="heading" id={titleId}>
+				{entry ? "Edit entry" : "Add entry"}
+			</h2>
 			<Row even>
-				<Text secondary>{name}</Text>
+				<Text secondary>{target.name}</Text>
 				<Text secondary>|</Text>
 				<Text secondary>{fromLocalDate(date).toDateString()}</Text>
 			</Row>
 		</Stack>
 	);
 
-	const menuFooter = (
+	const footer = (
 		<Row spread>
-			<Button text="Delete" handler={handleDelete} disabled={!entryExists} />
-			<Button text="Duplicate" handler={pickDate} disabled={!entryExists} />
+			<Button text="Delete" handler={handleDelete} disabled={!entry} />
+			<Button text="Duplicate" handler={() => duplicateEntry(build())} disabled={!entry} />
 			<Button text="Cancel" handler={closeModal} />
-			<Button text="Save" handler={handleSubmit} />
+			<Button text="Save" handler={() => submit()} />
 		</Row>
 	);
 
 	return (
-		<Menu header={menuHeader} footer={menuFooter}>
+		<Menu header={header} footer={footer} contentLabel="Entry">
 			<Stack compact>
-				{description && (
+				{target.description && (
 					<Row>
-						<Text size="small">{description}</Text>
+						<Text size="small">{target.description}</Text>
 					</Row>
 				)}
 
 				<Row stretch>
-					{/* prettier-ignore */}
-					<TextInput name="notes"	placeholder="Notes"	value={notes}	handler={(text) => setNotes(truncate(text, MAX_NOTES))}	/>
+					<Input
+						type="textarea"
+						label="Notes"
+						name="notes"
+						rows={3}
+						value={notes}
+						handler={(text) => setNotes(cleanNotes(text))}
+					/>
 				</Row>
 
+				{/* A target with no metrics has no Details section (M-4) */}
 				{!!target.metrics.length && (
 					<>
-						<Separator text="Exercise details" />
-						<DetailsSection {...{ target, values, setValues }} />
+						<Separator text="Details" />
+						<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
 					</>
 				)}
 
-				<Separator text="Intensity and recovery" />
-
-				<LevelsSection {...{ target, level, levelDone, setCustom, handleSubmit }} />
+				<Separator text="Level" />
+				<LevelsSection
+					{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
+					onTap={(tapped) => submit(tapped)}
+				/>
+				{level && (
+					<Row center>
+						<Button text="Clear level" handler={() => submit(null)} />
+					</Row>
+				)}
 			</Stack>
 		</Menu>
 	);

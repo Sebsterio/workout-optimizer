@@ -1,0 +1,21 @@
+@use "@/style/library" as *;
+
+// Minimal until M4b adds the tokens for the planned and done states
+.entry-lines {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	&__line {
+		display: flex;
+		flex-flow: row wrap;
+		justify-content: center;
+		align-items: flex-end;
+		gap: $spacing-xs;
+		padding: $spacing-xs 0;
+
+		&--plan {
+			font-style: italic;
+		}
+	}
+}

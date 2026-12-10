@@ -58,7 +58,7 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 
 		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
-		expect(container.querySelector(".entry__details--done")).toHaveTextContent("3-10-20");
+		expect(container.querySelector('[data-line="log"]')).toHaveTextContent("3-10-20");
 	});
 
 	it("shows the recovery an entry leaves on the following days", async () => {
@@ -75,46 +75,15 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".entry--recovery")).toHaveLength(2));
 	});
 
-	it("bridge until #162: logs an exercise through the entry menu: a new line holds every input, defaults included", async () => {
-		await startLocal();
-		const { container } = await renderAt(Tracker, { url: "/" });
-		await screen.findByText("arms");
-
-		const armsRow = 1; // cardio, arms, ...
-		const cell = container
-			.querySelectorAll(".tracker-column--today .tracker-column__cell")
-			[armsRow].querySelector(".entry");
-		await userEvent.click(cell);
-
-		expect(await screen.findByRole("heading", { name: "New Exercise" })).toBeVisible();
-		const modal = within(globalThis.document.querySelector(".modal"));
-		expect(modal.getByLabelText("sets")).toHaveValue(1);
-		expect(modal.getByLabelText("reps")).toHaveValue(10);
-		expect(modal.getByLabelText("kg")).toHaveValue(20);
-
-		await userEvent.clear(modal.getByLabelText("kg"));
-		await userEvent.type(modal.getByLabelText("kg"), "25");
-		await userEvent.click(modal.getByRole("button", { name: /^Medium Recovery:/ }));
-
-		await waitFor(async () =>
-			expect(await getEntry(today(), "standard-arms")).toEqual({
-				date: today(),
-				targetId: "standard-arms",
-				details: [{ values: { "arms-sets": 1, "arms-reps": 10, "arms-kg": 25 }, done: true }],
-				level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
-			})
-		);
-		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
-	});
-
-	// The bridge's rules until #162: the inputs edit the first line, and a level left untouched keeps its snapshot
+	// Opens today's arms cell in the Entry modal
 	const openArms = async (container) => {
 		const cell = container
 			.querySelectorAll(".tracker-column--today .tracker-column__cell")[1]
 			.querySelector(".entry");
 		await userEvent.click(cell);
-		await screen.findByRole("heading", { name: /Exercise$/ });
+		await screen.findByRole("heading", { name: /entry$/ });
 	};
+	const notesBox = () => screen.getByRole("textbox", { name: "Notes" });
 
 	it("M-22: saving an untouched new entry writes nothing", async () => {
 		await startLocal();
@@ -125,32 +94,6 @@ describe("Tracker page", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect(await db.entries.count()).toBe(0);
-	});
-
-	it("bridge until #162: the inputs edit the first line's values; the other lines and their states stay", async () => {
-		await startLocal();
-		const plan = { values: { "arms-sets": 2, "arms-reps": 6, "arms-kg": 30 }, done: false };
-		await saveEntry(today(), "standard-arms", {
-			date: today(),
-			targetId: "standard-arms",
-			details: [{ values: { "arms-sets": 3, "arms-reps": 10, "arms-kg": 20 }, done: false }, plan],
-			level: null,
-		});
-		const { container } = await renderAt(Tracker, { url: "/" });
-		await waitFor(() => expect(container.querySelector(".entry__details")).not.toBeNull());
-
-		await openArms(container);
-		expect(screen.getByLabelText("sets")).toHaveValue(3);
-		await userEvent.clear(screen.getByLabelText("sets"));
-		await userEvent.type(screen.getByLabelText("sets"), "4");
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-		await waitFor(async () =>
-			expect((await getEntry(today(), "standard-arms")).details).toEqual([
-				{ values: { "arms-sets": 4, "arms-reps": 10, "arms-kg": 20 }, done: false },
-				plan,
-			])
-		);
 	});
 
 	it("M-21: a level left untouched keeps its snapshot, a planned state included", async () => {
@@ -167,7 +110,7 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
 
 		await openArms(container);
-		await userEvent.type(screen.getByPlaceholderText("Notes"), "!");
+		await userEvent.type(notesBox(), "!");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		await waitFor(async () =>
@@ -211,7 +154,7 @@ describe("Tracker page", () => {
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await openArms(container);
-		const notes = screen.getByPlaceholderText("Notes");
+		const notes = notesBox();
 		await userEvent.clear(notes);
 		await userEvent.type(notes, "   ");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -260,7 +203,7 @@ describe("Tracker page", () => {
 			yesterdayColumn.querySelectorAll(".tracker-column__cell")[1].querySelector(".entry")
 		);
 
-		expect(await screen.findByRole("heading", { name: "New Exercise" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Add entry" })).toBeVisible();
 		// The menu starts from the copied values
 		expect(within(globalThis.document.querySelector(".modal")).getByLabelText("sets")).toHaveValue(
 			5

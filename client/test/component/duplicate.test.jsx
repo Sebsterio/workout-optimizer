@@ -42,7 +42,7 @@ const pick = async (user, container, offset) => {
 const notesOf = (dialog) => within(dialog).getByRole("textbox", { name: "Notes" });
 
 describe("Duplicate", () => {
-	it.fails("#162: D-1: Duplicate shows a banner; Cancel restores the modal", async () => {
+	it("D-1: Duplicate shows a banner; Cancel restores the modal", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 
@@ -56,7 +56,7 @@ describe("Duplicate", () => {
 		expect(screen.queryByRole("status")).toBeNull();
 	});
 
-	it.fails("#162: D-1: Escape cancels the pick mode, and the source's modal returns", async () => {
+	it("D-1: Escape cancels the pick mode, and the source's modal returns", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await screen.findByText("Pick a day to copy to");
@@ -67,7 +67,7 @@ describe("Duplicate", () => {
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
 	});
 
-	it.fails("#162: D-1: the next cell clicked is the destination", async () => {
+	it("D-1: the next cell clicked is the destination", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await screen.findByText("Pick a day to copy to");
@@ -79,7 +79,7 @@ describe("Duplicate", () => {
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
 	});
 
-	it.fails("#162: D-2: the modal reopens on the destination prefilled", async () => {
+	it("D-2: the modal reopens on the destination prefilled", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await pick(user, container, PAST);
@@ -99,7 +99,7 @@ describe("Duplicate", () => {
 		expect(medium).toHaveAttribute("aria-pressed", "true");
 	});
 
-	it.fails("#162: D-2: nothing is written until Save; Cancel leaves it as it was", async () => {
+	it("D-2: nothing is written until Save; Cancel leaves it as it was", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await pick(user, container, PAST);
@@ -114,7 +114,7 @@ describe("Duplicate", () => {
 		expect(await entryRecords()).toHaveLength(1);
 	});
 
-	it.fails("#162: D-2: Save writes the copy to the destination, and the source stays", async () => {
+	it("D-2: Save writes the copy to the destination, and the source stays", async () => {
 		const { container, user, seeded } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await pick(user, container, PAST);
@@ -130,7 +130,7 @@ describe("Duplicate", () => {
 		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
 	});
 
-	it.fails("#162: D-3: an occupied destination asks to confirm; Save replaces it", async () => {
+	it("D-3: an occupied destination asks to confirm; Save replaces it", async () => {
 		const old = line({ "m-sets": 9, "m-reps": 9, "m-kg": 9 });
 		const { container, user } = await setupTracker([
 			source,
@@ -164,7 +164,7 @@ describe("Duplicate", () => {
 		);
 	});
 
-	it.fails("#162: D-3: Cancel in the confirmation leaves the destination as it was", async () => {
+	it("D-3: Cancel in the confirmation leaves the destination as it was", async () => {
 		const old = line({ "m-sets": 9, "m-reps": 9, "m-kg": 9 });
 		const { container, user, seeded } = await setupTracker([
 			source,
@@ -180,7 +180,7 @@ describe("Duplicate", () => {
 		expect(await stored(PAST, SQUATS.id)).toEqual(seeded[1]);
 	});
 
-	it.fails("#162: D-4: the copy keeps every state, on a past day too", async () => {
+	it("D-4: the copy keeps every state, on a past day too", async () => {
 		const planned = { ...MEDIUM_LEVEL, done: false };
 		const { container, user } = await setupTracker([
 			[NOW, SQUATS.id, { details: [log, plan], level: planned }],
@@ -198,7 +198,7 @@ describe("Duplicate", () => {
 		});
 	});
 
-	it.fails("#162: D-4: on a future day, logs become plans and done becomes planned", async () => {
+	it("D-4: on a future day, logs become plans and done becomes planned", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await pick(user, container, FUTURE);
@@ -216,7 +216,7 @@ describe("Duplicate", () => {
 		});
 	});
 
-	it.fails("#162: D-5: Duplicate first saves the source's unsaved edits", async () => {
+	it("D-5: Duplicate first saves the source's unsaved edits", async () => {
 		const { container, user } = await setupTracker([source]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const notes = notesOf(dialog);

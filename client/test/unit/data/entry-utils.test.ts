@@ -1,7 +1,6 @@
 // M4 step 10 (#96), moved to the entry model of ADR 0032 (#161): the pure helpers the tracker needs. The recovery tail
 // reads the entry's level snapshot (M-21), never the protocol's levels. The tail's precedence (T-9) is in entry-model.test.ts.
-// The cell's text (formatLine, T-8's value format kept) and completion class (getCompletion) are the bridge #161 leaves
-// until #162 rebuilds the cell.
+// The cell's text: formatLine, one line's values in T-8's format (#162 shows each line, logs and plans apart).
 //
 // Contract these tests fix: @/data/entry-utils.ts, all pure
 //   getRecoveryLevel(date: "YYYY-MM-DD", entries: EntryData[], lookbackDays: number): { today, initial, done } | null
@@ -10,12 +9,7 @@
 //       then the most recent entry; `initial` is that level's recovery. Null when the entry on `date` has a level, or when
 //       no day leaves any recovery. An entry with level null casts nothing.
 //   recoveryTailDays(target, entries: EntryData[]): number     max(the levels' recovery, largest level.recovery among entries); 0 for none
-import {
-	formatLine,
-	getCompletion,
-	getRecoveryLevel,
-	recoveryTailDays,
-} from "@/data/entry-utils.ts";
+import { formatLine, getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, entryData, entryLevel, line, target } from "../support/builders.ts";
@@ -193,44 +187,18 @@ describe("formatLine", () => {
 				metrics: metrics.slice(0, 2),
 			})
 		).toBe("4-8");
-		expect(formatLine(line(true, { "m-gone": 99 }), { metrics })).toBe("");
+		// ... while a current metric's missing value shows as "?"
+		expect(formatLine(line(true, { "m-gone": 99 }), { metrics })).toBe("?-?-?");
+		expect(formatLine(line(true, { "m-gone": 99 }), { metrics: [] })).toBe("");
+	});
+
+	it("T-8: a value the line doesn't have shows as ?", () => {
+		expect(formatLine(line(true, { "m-sets": 3, "m-warm": true }), { metrics })).toBe("3-?-Y");
 	});
 
 	it("T-8: a plan reads like a log", () => {
 		expect(
 			formatLine(line(false, { "m-sets": 4, "m-reps": 8 }), { metrics: metrics.slice(0, 2) })
 		).toBe("4-8");
-	});
-});
-
-describe("getCompletion", () => {
-	const lines = (...done: boolean[]) => done.map((d) => line(d));
-
-	it("T-8: the text's class comes from the lines only, never from the level", () => {
-		const linesDoneLevelPlanned = entryData("2026-12-04", TARGET_X, {
-			details: lines(true),
-			level: entryLevel(2, 1, false),
-		});
-		const linesPlannedLevelDone = entryData("2026-12-04", TARGET_X, {
-			details: lines(false),
-			level: entryLevel(2, 1, true),
-		});
-		expect(getCompletion(linesDoneLevelPlanned)).toBe("done");
-		expect(getCompletion(linesPlannedLevelDone)).toBe("planned");
-	});
-
-	it("T-8: all lines done is done, some is partial, none is planned", () => {
-		const of = (...done: boolean[]) =>
-			entryData("2026-12-04", TARGET_X, { details: lines(...done), level: null });
-		expect(getCompletion(of(true, true))).toBe("done");
-		expect(getCompletion(of(true, false))).toBe("partial");
-		expect(getCompletion(of(false, false))).toBe("planned");
-	});
-
-	it("T-8: is null without an entry, and for an entry with neither lines nor a level", () => {
-		expect(getCompletion(undefined)).toBeNull();
-		expect(
-			getCompletion(entryData("2026-12-04", TARGET_X, { details: [], level: null, notes: "x" }))
-		).toBeNull();
 	});
 });

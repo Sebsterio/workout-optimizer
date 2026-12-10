@@ -42,3 +42,46 @@
 		}
 	}
 }
+
+// The confirmation's buttons (D-3)
+.modal {
+	&__actions {
+		display: flex;
+		justify-content: space-between;
+		gap: $spacing-s;
+	}
+}
+
+// Duplicate's pick mode (D-1) and the Delete toast (M-17): bars over the page, outside the dialog. Minimal until M4b.
+.pick-banner,
+.toast {
+	position: fixed;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	gap: $spacing-s;
+	max-width: 96vw;
+	padding: $spacing-xs $spacing-m;
+	background-color: var(--background-color);
+	box-shadow: $box-shadow-container;
+	border-radius: $radius-1;
+}
+
+.pick-banner {
+	top: $spacing-m;
+}
+
+.toast {
+	bottom: $spacing-m;
+
+	&__text {
+		margin: 0;
+	}
+
+	&__actions {
+		display: flex;
+		gap: $spacing-xs;
+	}
+}
