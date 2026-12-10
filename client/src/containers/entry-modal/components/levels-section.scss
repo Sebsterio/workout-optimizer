@@ -1,0 +1,54 @@
+@use "@/style/library" as *;
+
+// Minimal until M4b
+.entry-level {
+	display: flex;
+	flex-flow: column nowrap;
+	align-items: center;
+	gap: $spacing-xs;
+
+	&__switch {
+		display: flex;
+		align-items: center;
+		gap: $spacing-xs;
+	}
+
+	&__toggle {
+		position: relative;
+		width: 2.5rem;
+		height: 1.25rem;
+		padding: 0;
+		border: 1px solid $color-text-weak;
+		border-radius: 1rem;
+		background: transparent;
+
+		&[aria-checked="true"] > :first-child {
+			left: calc(100% - 1.1rem);
+		}
+	}
+
+	&__thumb {
+		position: absolute;
+		top: 0.075rem;
+		left: 0.075rem;
+		width: 1rem;
+		height: 1rem;
+		border-radius: 50%;
+		background: $color-text;
+		transition: left $duration-short;
+	}
+
+	&__buttons,
+	&__inputs {
+		display: flex;
+		flex-flow: row wrap;
+		justify-content: center;
+		align-items: center;
+		gap: $spacing-xxs;
+	}
+
+	&__state {
+		margin: 0;
+		font-size: 0.8em;
+	}
+}

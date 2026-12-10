@@ -1,5 +1,5 @@
-// The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8), written before the code: expected to fail until #162
-// builds the cell display (and #161 the record shapes and hidden targets the tests seed).
+// The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8). Written before the code (#160); #162 built the cell
+// display.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -30,7 +30,7 @@ const attrOf = (wrapper, name) =>
 const lines = (wrapper) => [...wrapper.querySelectorAll("[data-line]")];
 
 describe("Tracker rows", () => {
-	it.fails("#162: T-4: rows are the visible targets in protocol order, icon and name", async () => {
+	it("T-4: rows are the visible targets in protocol order, icon and name", async () => {
 		// The protocol lists squats, secret (hidden), stretch, yoga, plain, twins
 		const { container } = await setupTracker([[NOW, SECRET.id, { notes: "of a hidden target" }]]);
 
@@ -55,7 +55,7 @@ describe("Tracker rows", () => {
 });
 
 describe("Tracker cells: level", () => {
-	it.fails("#162: T-6: planned and done levels differ; no level shows neither", async () => {
+	it("T-6: planned and done levels differ; no level shows neither", async () => {
 		const { container } = await setupTracker([
 			[NOW, SQUATS.id, { level: entryLevel({ intensity: 2, recovery: 1, done: true }) }],
 			[NOW, STRETCH.id, { level: entryLevel({ intensity: 2, recovery: 1, done: false }) }],
@@ -70,7 +70,7 @@ describe("Tracker cells: level", () => {
 		expect(attrOf(cellWrapper(container, NOW, ROW.yoga), "data-level")).toBeNull();
 	});
 
-	it.fails("#162: T-6: the cell marks the level's intensity", async () => {
+	it("T-6: the cell marks the level's intensity", async () => {
 		const { container } = await setupTracker([
 			[NOW, SQUATS.id, { level: entryLevel({ intensity: 1, recovery: 0, done: true }) }],
 			[NOW, STRETCH.id, { level: entryLevel({ intensity: 3, recovery: 0, done: true }) }],
@@ -88,7 +88,7 @@ describe("Tracker cells: level", () => {
 });
 
 describe("Tracker cells: text", () => {
-	it.fails("#162: T-8: a cell shows one text line per line; logs and plans differ", async () => {
+	it("T-8: a cell shows one text line per line; logs and plans differ", async () => {
 		const { container } = await setupTracker([
 			[
 				NOW,
@@ -107,7 +107,7 @@ describe("Tracker cells: text", () => {
 		expect(shown.map((l) => l.getAttribute("data-line"))).toEqual(["log", "plan"]);
 	});
 
-	it.fails("#162: T-8: checkboxes show as Y or N", async () => {
+	it("T-8: checkboxes show as Y or N", async () => {
 		const { container } = await setupTracker([
 			[
 				NOW,
@@ -121,7 +121,7 @@ describe("Tracker cells: text", () => {
 		expect(shown.map((l) => l.textContent)).toEqual(["5-Y", "10-N"]);
 	});
 
-	it.fails("#162: T-8: a value the line doesn't have shows as ?", async () => {
+	it("T-8: a value the line doesn't have shows as ?", async () => {
 		const { container } = await setupTracker([
 			[NOW, SQUATS.id, { details: [line({ "m-sets": 3, "m-kg": 20 }), line({})] }],
 			[NOW, STRETCH.id, { details: [line({ "m-mins": 5 })] }],
@@ -135,7 +135,7 @@ describe("Tracker cells: text", () => {
 		]);
 	});
 
-	it.fails("#162: T-8: at most 3 lines show, then an ellipsis", async () => {
+	it("T-8: at most 3 lines show, then an ellipsis", async () => {
 		const five = [1, 2, 3, 4, 5].map((n) =>
 			line({ "m-sets": n, "m-reps": 10, "m-kg": 20 }, n % 2 === 1)
 		);
@@ -158,7 +158,7 @@ describe("Tracker cells: text", () => {
 		expect(within(exact).queryByText("…")).toBeNull();
 	});
 
-	it.fails("#162: T-8: an entry with no lines shows no text", async () => {
+	it("T-8: an entry with no lines shows no text", async () => {
 		const { container } = await setupTracker([
 			[
 				NOW,
@@ -176,5 +176,36 @@ describe("Tracker cells: text", () => {
 		expect(empty.textContent).toBe("");
 		// ... and a cell with a line does show text
 		expect(lines(cellWrapper(container, NOW, ROW.squats))).toHaveLength(1);
+	});
+});
+
+describe("Tracker cells: details and level are independent", () => {
+	it("T-6, T-8: a line's style comes from the line, the cell's from the level", async () => {
+		const { container } = await setupTracker([
+			[
+				NOW,
+				SQUATS.id,
+				{
+					details: [line({ "m-sets": 3, "m-reps": 10, "m-kg": 20 })],
+					level: entryLevel({ done: false }),
+				},
+			],
+			[
+				NOW,
+				STRETCH.id,
+				{
+					details: [line({ "m-mins": 5, "m-warm": true }, false)],
+					level: entryLevel({ done: true }),
+				},
+			],
+		]);
+
+		const logUnderPlan = cellWrapper(container, NOW, ROW.squats);
+		expect(attrOf(logUnderPlan, "data-level")).toBe("planned");
+		expect(lines(logUnderPlan).map((l) => l.getAttribute("data-line"))).toEqual(["log"]);
+
+		const planUnderDone = cellWrapper(container, NOW, ROW.stretch);
+		expect(attrOf(planUnderDone, "data-level")).toBe("done");
+		expect(lines(planUnderDone).map((l) => l.getAttribute("data-line"))).toEqual(["plan"]);
 	});
 });

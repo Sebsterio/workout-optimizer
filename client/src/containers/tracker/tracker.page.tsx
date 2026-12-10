@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import getDateInfo from "@/utils/date";
 
 import { Day, Side, TrackerTable } from "./components";
+import { visibleTargets } from "./tracker.utils";
 
 // No recovery lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
 // every recovery that reaches into the table.
@@ -69,7 +70,8 @@ const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 		return map;
 	}, [entries]);
 
-	const targets = protocol?.targets ?? [];
+	// Rows are the protocol's targets in order, except hidden ones (T-4, P-22)
+	const targets = useMemo(() => visibleTargets(protocol), [protocol]);
 
 	return (
 		<TrackerTable

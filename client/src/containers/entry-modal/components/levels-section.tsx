@@ -1,79 +1,127 @@
-import { CustomLevelInput, LevelButton } from ".";
+import { LevelButton } from ".";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryLevel } from "@workout-optimizer/shared";
-import { useState } from "react";
-import type { MouseEvent } from "react";
 
-import { Button, Row } from "@/components";
+import { Input } from "@/components";
 
-// The sync accepts whole numbers: intensity 0 to 10, recovery 0 to 14 days
-const clamp = (value: string, max: number) =>
-	Math.min(max, Math.max(0, Math.round(Number(value)) || 0));
+import { MAX_INTENSITY, MAX_RECOVERY, levelState, toNumber } from "../entry-modal.utils";
+import type { Day } from "../entry-modal.utils";
+
+import "./levels-section.scss";
+
+/** The Custom inputs (M-15): whether they show, and their values (undefined: an empty box). */
+export interface CustomInputs {
+	open: boolean;
+	intensity: number | undefined;
+	recovery: number | undefined;
+}
 
 interface LevelsSectionProps {
 	target: Target;
-	/** The entry's level snapshot; null for none. */
+	day: Day;
+	/** The entry's level snapshot as stored; null for none. */
 	level: EntryLevel | null;
-	/** Whether a level set now is done (today or a past day) or planned (a future day). */
-	levelDone: boolean;
-	setCustom: (intensity: number, recovery: number) => void;
-	handleSubmit: (e: MouseEvent<HTMLButtonElement>, level?: EntryLevel) => void;
+	/** Whether the target still has the snapshot's level (M-21); a custom level has none. */
+	known: boolean;
+	logging: boolean;
+	setLogging: (logging: boolean) => void;
+	custom: CustomInputs;
+	setCustom: (custom: CustomInputs) => void;
+	/** Sets a level from its button, saves and closes (M-12). */
+	onTap: (level: EntryLevel) => void;
+	/** The state a level set now takes (M-12, M-15). */
+	done: boolean;
 }
 
+// The level (M-10 to M-16): the target's levels, each with its label and recovery, then Custom. On today's cells, the
+// Planning / Logging switch decides whether a level set now is planned or done.
 export const LevelsSection = ({
 	target,
+	day,
 	level,
-	levelDone,
+	known,
+	logging,
+	setLogging,
+	custom,
 	setCustom,
-	handleSubmit,
+	onTap,
+	done,
 }: LevelsSectionProps) => {
-	const intensity = level?.intensity ?? 0;
-	const recovery = level?.recovery ?? 0;
-	const [customLevels, setCustomLevels] = useState(false);
-
-	const toggleCustomLevels = () => setCustomLevels(!customLevels);
-
-	// Only the snapshot's level id marks a button (M-21); a custom level (no id) marks none
-	const isCurrent = (id: string) => level?.levelId === id;
+	// Only the snapshot's level id marks a button (M-21): a custom level, or one the target lost, marks none
+	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
+	const state = levelState(level);
 
 	return (
-		<Row center>
-			<Button text={customLevels ? "Standard" : "Custom"} handler={toggleCustomLevels} />
-
-			{customLevels && (
-				<>
-					<CustomLevelInput
-						name="intensity"
-						value={intensity}
-						handler={(val) => setCustom(clamp(val, 10), recovery)}
-					/>
-					<CustomLevelInput
-						name="recovery"
-						value={recovery}
-						handler={(val) => setCustom(intensity, clamp(val, 14))}
-					/>
-				</>
+		<div className="entry-level" role="group" aria-label="Level">
+			{day === "today" && (
+				<div className="entry-level__switch">
+					<span aria-hidden="true">Planning</span>
+					<button
+						type="button"
+						role="switch"
+						className="entry-level__toggle"
+						aria-label="Logging"
+						aria-checked={logging}
+						onClick={() => setLogging(!logging)}
+					>
+						<span className="entry-level__thumb" />
+					</button>
+					<span aria-hidden="true">Logging</span>
+				</div>
 			)}
 
-			{!customLevels &&
-				target.levels.map((lvl) => (
-					<LevelButton
-						key={lvl.id}
-						label={lvl.label}
-						intensity={lvl.intensity}
-						recovery={lvl.recovery}
-						isActive={isCurrent(lvl.id)}
-						handleSubmit={(e) =>
-							handleSubmit(e, {
-								levelId: lvl.id,
-								intensity: lvl.intensity,
-								recovery: lvl.recovery,
-								done: levelDone,
-							})
-						}
+			<div className="entry-level__buttons">
+				{!custom.open &&
+					target.levels.map((lvl) => (
+						<LevelButton
+							key={lvl.id}
+							label={lvl.label}
+							intensity={lvl.intensity}
+							recovery={lvl.recovery}
+							state={stateOf(lvl.id)}
+							onTap={() =>
+								onTap({ levelId: lvl.id, intensity: lvl.intensity, recovery: lvl.recovery, done })
+							}
+						/>
+					))}
+				<button
+					type="button"
+					className="button entry-level__custom"
+					aria-expanded={custom.open}
+					onClick={() => setCustom({ ...custom, open: !custom.open })}
+				>
+					Custom
+				</button>
+			</div>
+
+			{custom.open && (
+				<div className="entry-level__inputs">
+					<Input
+						type="number"
+						label="Intensity"
+						column
+						narrow
+						min={0}
+						max={MAX_INTENSITY}
+						value={custom.intensity ?? ""}
+						handler={(text) => setCustom({ ...custom, intensity: toNumber(text, MAX_INTENSITY) })}
 					/>
-				))}
-		</Row>
+					<Input
+						type="number"
+						label="Recovery"
+						column
+						narrow
+						min={0}
+						max={MAX_RECOVERY}
+						value={custom.recovery ?? ""}
+						handler={(text) => setCustom({ ...custom, recovery: toNumber(text, MAX_RECOVERY) })}
+					/>
+				</div>
+			)}
+
+			{/* No button marks a custom level, or one the target no longer has: its state shows here (M-11, M-16) */}
+			{state && !known && <p className="entry-level__state">Custom level, {state}</p>}
+		</div>
 	);
 };
 

@@ -6,7 +6,7 @@ export class TrackerPage {
 	constructor(page) {
 		this.page = page;
 		this.syncIcon = page.locator(".mini-spinner img");
-		this.modalTitle = page.getByRole("heading", { name: /^(New|Edit) Exercise$/ });
+		this.modalTitle = page.getByRole("heading", { name: /^(Add|Edit) entry$/ });
 	}
 
 	async goto() {
@@ -30,10 +30,10 @@ export class TrackerPage {
 		return this.page.locator(".tracker-column--today .tracker-column__cell").nth(row).locator(".entry");
 	}
 
-	// Opens the "New Exercise" modal on today's cell and picks a level (which saves and closes)
+	// Opens the Entry modal ("Add entry", M-1) on today's cell and picks a level (which saves and closes, M-12)
 	async addEntry({ target, level }) {
 		await (await this.todayCell(target)).click();
-		await expect(this.modalTitle).toHaveText("New Exercise");
+		await expect(this.modalTitle).toHaveText("Add entry");
 		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		await this.page.getByRole("button", { name: new RegExp(`^${level} Recovery:`) }).click();
 		await expect(this.modalTitle).toHaveCount(0);

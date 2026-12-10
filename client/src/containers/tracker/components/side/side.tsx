@@ -1,5 +1,6 @@
 import type { SavedProtocol } from "@/data/protocols";
 
+import { visibleTargets } from "../../tracker.utils";
 import { Column, MiniSpinner, TrackerTarget } from "../index";
 
 const Side = ({ protocol }: { protocol: SavedProtocol | null | undefined }) => {
@@ -9,7 +10,7 @@ const Side = ({ protocol }: { protocol: SavedProtocol | null | undefined }) => {
 			head={[<MiniSpinner />]}
 			body={
 				protocol
-					? protocol.targets.map((target) => (
+					? visibleTargets(protocol).map((target) => (
 							<TrackerTarget key={target.id} protocolId={protocol.id} target={target} />
 						))
 					: []
