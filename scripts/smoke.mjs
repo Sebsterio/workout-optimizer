@@ -25,6 +25,7 @@ const NODE = "00000000000005e0";
 const hlc = (counter) => `${String(Date.now()).padStart(15, "0")}:${String(counter).padStart(5, "0")}:${NODE}`;
 const protocolId = crypto.randomUUID();
 const targetId = crypto.randomUUID();
+const hiddenTargetId = crypto.randomUUID();
 const protocolData = {
 	name: `Smoke ${stamp}`,
 	description: "Made by scripts/smoke.mjs",
@@ -35,9 +36,19 @@ const protocolData = {
 			description: "",
 			icon: "arms",
 			levels: [{ id: "l1", label: "Light", intensity: 3, recovery: 1 }],
+			metrics: [{ id: "reps", label: "Reps", type: "number", default: 10 }],
+		},
+		// A hidden target is synced but not published (P-31).
+		{
+			id: hiddenTargetId,
+			name: "Legs",
+			icon: "legs",
+			hidden: true,
+			levels: [{ id: "l1", label: "Light", intensity: 2, recovery: 1 }],
 			metrics: [],
 		},
 	],
+	sources: [],
 };
 const logId = `2026-01-01:${targetId}`;
 const changes = [
@@ -47,7 +58,12 @@ const changes = [
 		id: logId,
 		hlc: hlc(1),
 		deleted: false,
-		data: { date: "2026-01-01", targetId, intensity: 3, recovery: 1, params: {} },
+		data: {
+			date: "2026-01-01",
+			targetId,
+			details: [{ values: { reps: 12 }, done: true }],
+			level: { levelId: "l1", intensity: 3, recovery: 1, done: true },
+		},
 	},
 ];
 
@@ -136,14 +152,16 @@ try {
 	const protocol = pulled.changes.find((c) => c.type === "protocol" && c.id === protocolId);
 	const entry = pulled.changes.find((c) => c.type === "entry" && c.id === logId);
 	if (!protocol || protocol.data?.name !== protocolData.name) throw new Error("sync: protocol not pulled back intact");
-	if (!entry || entry.data?.intensity !== 3) throw new Error("sync: entry not pulled back intact");
+	if (!entry || entry.data?.level?.intensity !== 3 || entry.data?.details?.[0]?.values?.reps !== 12) throw new Error("sync: entry not pulled back intact");
 	console.log("ok   sync returned the protocol and the entry");
 
-	const published = await step("POST /api/library (publish)", () => call("POST", "/api/library", protocolData, 201));
+	const published = await step("POST /api/library (publish)", () => call("POST", "/api/library", { protocol: protocolData, allowRepublish: true }, 201));
 	const library = await step("GET /api/library", () => call("GET", "/api/library", undefined, 200));
-	if (!library.some((p) => p.id === published.id && p.name === protocolData.name))
-		throw new Error("library: the published protocol is not listed");
-	console.log("ok   library lists the published protocol");
+	const listed = library.find((p) => p.id === published.id);
+	if (!listed || listed.name !== protocolData.name) throw new Error("library: the published protocol is not listed");
+	if (listed.targets.length !== 1 || listed.targets[0].id !== targetId || listed.allowRepublish !== true)
+		throw new Error("library: the published copy should hold only the visible target, and allowRepublish");
+	console.log("ok   library lists the published protocol, without its hidden target");
 
 	const session = await step("get session", () => call("GET", "/api/auth/get-session", undefined, 200));
 	if (session?.user?.email !== user.email)

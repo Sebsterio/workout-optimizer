@@ -10,7 +10,7 @@ import { errorHandler } from "../../server/middleware/errors.ts";
 import { AUTH_PATHS } from "../../server/auth.ts";
 import { createRoute } from "../../server/route.ts";
 import { ORIGIN, api, authed, listRoutes, mongoose, registerUser, useDatabase } from "./helpers.js";
-import { LIBRARY, SYNC, protocolData } from "./sync-helpers.js";
+import { LIBRARY, SYNC, protocolData, publishBody } from "./sync-helpers.js";
 
 useDatabase();
 
@@ -36,7 +36,7 @@ describe("Origin check (CSRF)", () => {
 
 	it("refuses publishing to the library without Origin too", async () => {
 		const user = await registerUser();
-		const res = await authed("post", LIBRARY, user.token).unset("Origin").send(protocolData());
+		const res = await authed("post", LIBRARY, user.token).unset("Origin").send(publishBody());
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
@@ -115,7 +115,7 @@ describe('auth: "none"', () => {
 
 	it("ignores a valid session too: the answer is the same with and without it", async () => {
 		const user = await registerUser();
-		expect((await authed("post", LIBRARY, user.token).send(protocolData({ name: "Open" }))).status).toBe(201);
+		expect((await authed("post", LIBRARY, user.token).send(publishBody(protocolData({ name: "Open" })))).status).toBe(201);
 		const anonymous = await api().get(LIBRARY);
 		const signedIn = await authed("get", LIBRARY, user.token);
 		expect(signedIn.status).toBe(200);
