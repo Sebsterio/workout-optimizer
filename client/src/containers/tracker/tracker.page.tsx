@@ -1,15 +1,15 @@
-import { useLogEntries } from "@/data/log";
-import { useCurrentProgram } from "@/data/programs";
-import type { LogEntryData } from "@workout-optimizer/shared";
+import { useEntries } from "@/data/log";
+import { useCurrentProtocol } from "@/data/protocols";
+import type { EntryData } from "@workout-optimizer/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import getDateInfo from "@/utils/date";
 
 import { Day, Side, TrackerTable } from "./components";
 
-// No rest lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
-// every rest that reaches into the table.
-const MAX_REST_DAYS = 14;
+// No recovery lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
+// every recovery that reaches into the table.
+const MAX_RECOVERY_DAYS = 14;
 
 const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 	const [cols, setCols] = useState(0); // N of cols loaded
@@ -47,38 +47,45 @@ const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 		return () => window.removeEventListener("resize", fillTable);
 	}, [cellSize]);
 
-	// The program and the log entries of the days on screen (and the days before them, for the rest display), read
+	// The protocol and the entries of the days on screen (and the days before them, for the recovery display), read
 	// from the local database; a write there updates the table.
-	const program = useCurrentProgram();
-	const fromDate = getDateInfo(new Date(), firstDayRendered - MAX_REST_DAYS).date;
+	const protocol = useCurrentProtocol();
+	const fromDate = getDateInfo(new Date(), firstDayRendered - MAX_RECOVERY_DAYS).date;
 	const toDate = getDateInfo(new Date(), firstDayRendered + Math.max(cols, 1) - 1).date;
-	const loaded = useLogEntries(fromDate, toDate);
+	const loaded = useEntries(fromDate, toDate);
 	// While the range changes (scrolling) keep showing the last result instead of an empty table
-	const lastLoaded = useRef<LogEntryData[]>([]);
+	const lastLoaded = useRef<EntryData[]>([]);
 	if (loaded) lastLoaded.current = loaded;
 	const entries = loaded ?? lastLoaded.current;
 
 	const byCell = useMemo(
-		() => new Map(entries.map((e) => [`${e.date}:${e.fieldId}`, e])),
+		() => new Map(entries.map((e) => [`${e.date}:${e.targetId}`, e])),
 		[entries]
 	);
-	const byField = useMemo(() => {
-		const map = new Map<string, LogEntryData[]>();
-		for (const entry of entries) map.set(entry.fieldId, [...(map.get(entry.fieldId) ?? []), entry]);
+	const byTarget = useMemo(() => {
+		const map = new Map<string, EntryData[]>();
+		for (const entry of entries)
+			map.set(entry.targetId, [...(map.get(entry.targetId) ?? []), entry]);
 		return map;
 	}, [entries]);
 
-	const fields = program?.fields ?? [];
+	const targets = protocol?.targets ?? [];
 
 	return (
 		<TrackerTable
 			tableRef={tableRef}
 			setFirstDayRendered={setFirstDayRendered}
 			cellSize={cellSize}
-			sideColumn={<Side program={program} />}
+			sideColumn={<Side protocol={protocol} />}
 		>
 			{Array.from({ length: cols }, (_, i) => firstDayRendered + i).map((dateOffset) => (
-				<Day day={dateOffset} key={dateOffset} fields={fields} byCell={byCell} byField={byField} />
+				<Day
+					day={dateOffset}
+					key={dateOffset}
+					targets={targets}
+					byCell={byCell}
+					byTarget={byTarget}
+				/>
 			))}
 		</TrackerTable>
 	);

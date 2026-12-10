@@ -1,0 +1,108 @@
+import type { MouseEvent } from "react";
+
+import { Button, Input, Row, Stack, Table } from "@/components";
+import type { InputProps } from "@/components/input/input";
+
+import {
+	LIMITS,
+	getInjectedArray,
+	getSplicedArray,
+	getUpdatedArray,
+	getValueFromInput,
+	isInputValid,
+	newMetric,
+	withType,
+} from "../protocol-target-menu.utils";
+import type { Metric } from "../protocol-target-menu.utils";
+
+interface MetricsSectionProps {
+	metrics: Metric[];
+	setMetrics: (metrics: Metric[]) => void;
+}
+
+export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => {
+	// Add a new metric before the "done" checkbox
+	const addMetric = (e: MouseEvent) => {
+		e.preventDefault();
+		setMetrics(getInjectedArray(metrics, newMetric(metrics)));
+	};
+
+	// Remove metrics item with corresponding index
+	const removeMetric = (e: MouseEvent) => {
+		e.preventDefault();
+		// The click lands on the "-" button, which carries the data-index
+		const index = (e.target as HTMLElement).dataset.index;
+		setMetrics(getSplicedArray(metrics, index));
+	};
+
+	// Modify metric prop value if valid
+	const updateMetric: InputProps["handler"] = (value, target) => {
+		const { name, type, dataset } = target;
+		const checked = target instanceof HTMLInputElement && target.checked;
+		const { index } = dataset;
+		const newValue = getValueFromInput(type, checked, value);
+		if (name === "type")
+			return setMetrics(
+				metrics.map((p, i) => (i === Number(index) ? withType(p, newValue as Metric["type"]) : p))
+			);
+		if (isInputValid(name, newValue, metrics))
+			setMetrics(getUpdatedArray(metrics, index, name, newValue));
+	};
+
+	// ---------------------- Render -----------------------
+
+	const MetricInput = (
+		name: string,
+		type: string,
+		value: string | number | boolean,
+		i: number,
+		options?: [string, string][]
+	) => (
+		<Input
+			type={type}
+			name={name}
+			value={value}
+			checked={type === "checkbox" ? !!value : undefined}
+			min={0}
+			data={["index", i]}
+			handler={updateMetric}
+			options={options}
+		/>
+	);
+
+	const getTableRow = (metric: Metric, i: number) => {
+		const { label, type, default: defaultValue } = metric;
+
+		// Disable editing of 'done' metric
+		if (label === "done") return null;
+
+		return [
+			<Button text="-" handler={removeMetric} data={["index", i]} />,
+			MetricInput("label", "text", label, i),
+			MetricInput("type", "select", type, i, [
+				["number", "Number"],
+				["checkbox", "Checkbox"],
+			]),
+			MetricInput("default", type, defaultValue ?? (type === "checkbox" ? false : 0), i),
+		];
+	};
+
+	return (
+		<Stack compact>
+			<Row center>
+				{!!metrics.length && (
+					<Table
+						emptyCornerCell
+						headCells={["Label", "Type", "Default"]}
+						bodyRows={metrics.map((metric, i) => getTableRow(metric, i))}
+					/>
+				)}
+			</Row>
+			<Row>
+				<Button text="New metric" handler={addMetric} disabled={metrics.length >= LIMITS.metrics} />
+			</Row>
+		</Stack>
+	);
+};
+
+export default MetricsSection;

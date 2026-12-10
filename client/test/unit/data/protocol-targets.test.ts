@@ -1,0 +1,127 @@
+// M4 step 10 (#96): edits of a protocol's target list, ported from getModifiedTargets (protocols.utils.js) to the record
+// model. Targets are matched by id, not by object identity, and nothing is mutated (today's duplicate mutated its input).
+//
+// Contract these tests fix: @/data/protocol-targets.ts, all pure, all return a new array
+//   addTarget(targets, target)                        the new target goes first
+//   replaceTarget(targets, targetId, newTarget)        swaps the target with that id in place
+//   deleteTarget(targets, targetId)
+//   duplicateTarget(targets, targetId)                inserts a copy BEFORE the original: name + " (copy)", a new id from
+//                                                  crypto.randomUUID(); levels and metrics are kept as they are
+//   moveTarget(targets, targetId, "up" | "down")      swaps with the previous or next target; at either end, no change
+//   An unknown id leaves the order unchanged (a copy of the list).
+import {
+	addTarget,
+	deleteTarget,
+	duplicateTarget,
+	moveTarget,
+	replaceTarget,
+} from "@/data/protocol-targets.ts";
+import { describe, expect, it } from "vitest";
+
+import { target } from "../support/builders.ts";
+
+const make = () => {
+	const a = target("standard-a", "a");
+	const b = target("standard-b", "b");
+	const c = target("standard-c", "c");
+	return { a, b, c, targets: [a, b, c] };
+};
+const ids = (targets: { id: string }[]) => targets.map((f) => f.id);
+
+describe("addTarget", () => {
+	it("puts the new target first without touching the input", () => {
+		const { a, b, c, targets } = make();
+		const added = target("standard-new", "new");
+		expect(addTarget(targets, added)).toEqual([added, a, b, c]);
+		expect(targets).toEqual([a, b, c]);
+	});
+});
+
+describe("deleteTarget", () => {
+	it("removes the target with that id without touching the input", () => {
+		const { a, c, targets } = make();
+		expect(deleteTarget(targets, "standard-b")).toEqual([a, c]);
+		expect(targets).toHaveLength(3);
+	});
+
+	it("matches by id: an equal copy of the target (another object) is found", () => {
+		const { a, c, targets } = make();
+		expect(deleteTarget(targets, { ...targets[1]! }.id)).toEqual([a, c]);
+	});
+
+	it("an unknown id leaves the targets as they are, as a new array", () => {
+		const { targets } = make();
+		const result = deleteTarget(targets, "standard-zzz");
+		expect(result).toEqual(targets);
+		expect(result).not.toBe(targets);
+	});
+});
+
+describe("replaceTarget", () => {
+	it("swaps the target with that id for the new one, in place", () => {
+		const { a, b, c, targets } = make();
+		const edited = { ...b, name: "B2" };
+		expect(replaceTarget(targets, "standard-b", edited)).toEqual([a, edited, c]);
+		expect(targets[1]).toBe(b);
+	});
+
+	it("an unknown id leaves the targets as they are", () => {
+		const { targets } = make();
+		expect(replaceTarget(targets, "standard-zzz", target("standard-new"))).toEqual(targets);
+	});
+});
+
+describe("duplicateTarget", () => {
+	it("inserts a copy before the original, named 'x (copy)', with a new id, and leaves the input alone", () => {
+		const { a, b, c, targets } = make();
+		const result = duplicateTarget(targets, "standard-b");
+		expect(result).toHaveLength(4);
+		expect(result[0]).toBe(a);
+		expect(result[2]).toBe(b);
+		expect(result[3]).toBe(c);
+		const copy = result[1]!;
+		expect(copy.name).toBe("b (copy)");
+		expect(copy.id).not.toBe(b.id);
+		expect(copy.id).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+		);
+		expect({ ...copy, id: b.id, name: b.name }).toEqual(b); // levels, metrics, icon, description carried over
+		expect(targets).toEqual([a, b, c]);
+	});
+
+	it("two copies get different ids", () => {
+		const { targets } = make();
+		const once = duplicateTarget(targets, "standard-b");
+		const twice = duplicateTarget(once, "standard-b");
+		expect(new Set(ids(twice)).size).toBe(5);
+	});
+
+	it("an unknown id leaves the targets as they are", () => {
+		const { targets } = make();
+		expect(duplicateTarget(targets, "standard-zzz")).toEqual(targets);
+	});
+});
+
+describe("moveTarget", () => {
+	it("up swaps with the previous target (the input is untouched)", () => {
+		const { a, b, c, targets } = make();
+		expect(moveTarget(targets, "standard-b", "up")).toEqual([b, a, c]);
+		expect(targets).toEqual([a, b, c]);
+	});
+
+	it("down swaps with the next target", () => {
+		const { a, b, c, targets } = make();
+		expect(moveTarget(targets, "standard-b", "down")).toEqual([a, c, b]);
+	});
+
+	it("moving the first target up, or the last one down, changes nothing (today's code wrapped around)", () => {
+		const { targets } = make();
+		expect(moveTarget(targets, "standard-a", "up")).toEqual(targets);
+		expect(moveTarget(targets, "standard-c", "down")).toEqual(targets);
+	});
+
+	it("an unknown id leaves the order unchanged", () => {
+		const { targets } = make();
+		expect(moveTarget(targets, "standard-zzz", "up")).toEqual(targets);
+	});
+});

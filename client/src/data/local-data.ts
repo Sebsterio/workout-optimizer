@@ -3,9 +3,9 @@ import { pauseSync, resumeSync } from "../sync/sync-service.ts";
 import { db, outboxKey } from "./db.ts";
 import type { AppDatabase, RecordType } from "./db.ts";
 import { setMeta } from "./meta.ts";
-import { ensureStarter } from "./programs.ts";
+import { ensureStarter } from "./protocols.ts";
 
-/** Logout and account deletion: empties every table (the node id too), then writes the starter program again. */
+/** Logout and account deletion: empties every table (the node id too), then writes the starter protocol again. */
 export async function clearLocalData(database: AppDatabase = db): Promise<void> {
 	// A sync in flight would write the old account's data back: stop the triggers and wait for it first
 	await pauseSync();
@@ -25,7 +25,7 @@ export async function clearLocalData(database: AppDatabase = db): Promise<void> 
  */
 export const enqueueAll = (database: AppDatabase = db): Promise<void> =>
 	database.transaction("rw", database.allTables, async () => {
-		for (const type of ["program", "logEntry", "settings"] as RecordType[]) {
+		for (const type of ["protocol", "entry", "settings"] as RecordType[]) {
 			const rows = await database.recordTables[type].toArray();
 			await database.outbox.bulkPut(
 				rows.map((row) => ({ key: outboxKey(type, row.id), type, id: row.id, hlc: row.hlc }))

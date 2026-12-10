@@ -1,0 +1,226 @@
+// M4 step 10 (#96): saved protocols, the current protocol, removing, duplicating and saving a library protocol.
+//
+// Contract these tests fix:
+//   @/data/protocols.ts
+//     saveProtocol(id, data: ProtocolData, database = db): Promise<void>
+//     deleteProtocol(id, database = db): Promise<void>          tombstone; if it was the current protocol, switches
+//                                                              (see below) in the same transaction
+//     setCurrentProtocol(id, database = db): Promise<void>      writes the settings record { currentProtocolId: id }
+//     duplicateProtocol(id, database = db): Promise<string>     the new protocol's id (a UUID)
+//     saveLibraryProtocol(pub: PublicProtocol, database = db): Promise<void>
+//     ensureStarter(database = db): Promise<void>
+//     listSavedProtocols(database = db): Promise<SavedProtocol[]> SavedProtocol = ProtocolData & { id }; live protocols only;
+//                                                              the current protocol first, the rest by name (localeCompare)
+//     getProtocol(id, database = db): Promise<SavedProtocol | undefined>   undefined for a tombstone or an unknown id
+//     getCurrentProtocol(database = db): Promise<SavedProtocol | undefined>
+//   The hooks useProtocols(), useProtocol(id), useCurrentProtocol() are useLiveQuery wrappers of the three readers.
+//   Switching rule when the current protocol is removed: the first of the remaining saved protocols by name; with none
+//   left, the starter protocol is written again and becomes current.
+//   Current protocol = settings.currentProtocolId; if that is unset, missing or deleted, the `standard` protocol.
+import { db } from "@/data/db.ts";
+import {
+	deleteProtocol,
+	duplicateProtocol,
+	ensureStarter,
+	getCurrentProtocol,
+	getProtocol,
+	listSavedProtocols,
+	saveLibraryProtocol,
+	saveProtocol,
+	setCurrentProtocol,
+} from "@/data/protocols.ts";
+import { starterProtocol } from "@/data/starter-protocol.ts";
+import { ProtocolData } from "@workout-optimizer/shared";
+import type { PublicProtocol } from "@workout-optimizer/shared";
+import { describe, expect, it } from "vitest";
+
+import { ID_A, ID_B, ID_C, TARGET_X, TARGET_Y, protocolData, target } from "../support/builders.ts";
+import { freshDatabasePerTest } from "../support/fresh-db.ts";
+
+freshDatabasePerTest();
+
+const names = async () => (await listSavedProtocols()).map((p) => p.name);
+
+describe("saved protocols", () => {
+	it("are the protocol records that aren't deleted, as the protocol data plus its id", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		expect(await listSavedProtocols()).toEqual([{ id: ID_A, ...protocolData("Alpha") }]);
+	});
+
+	it("exclude tombstones", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await saveProtocol(ID_B, protocolData("Beta"));
+		await deleteProtocol(ID_A);
+		expect(await names()).toEqual(["Beta"]);
+		expect(await db.protocols.get(ID_A)).toMatchObject({ deleted: true });
+	});
+
+	it("list the current protocol first, then the rest by name", async () => {
+		await ensureStarter();
+		await saveProtocol(ID_B, protocolData("Beta"));
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		expect(await names()).toEqual(["Standard protocol", "Alpha", "Beta"]); // the starter is current by default
+		await setCurrentProtocol(ID_B);
+		expect(await names()).toEqual(["Beta", "Alpha", "Standard protocol"]);
+	});
+
+	it("getProtocol gives a saved protocol and undefined for a tombstone or an unknown id", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		expect(await getProtocol(ID_A)).toEqual({ id: ID_A, ...protocolData("Alpha") });
+		expect(await getProtocol(ID_B)).toBeUndefined();
+		await deleteProtocol(ID_A);
+		expect(await getProtocol(ID_A)).toBeUndefined();
+	});
+
+	it("editing a saved protocol changes it in place", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await saveProtocol(ID_A, { ...protocolData("Alpha 2"), description: "edited" });
+		expect(await listSavedProtocols()).toEqual([
+			{ id: ID_A, ...protocolData("Alpha 2"), description: "edited" },
+		]);
+		expect(await db.protocols.count()).toBe(1);
+	});
+});
+
+describe("the current protocol", () => {
+	it("setCurrentProtocol writes the settings record and queues it", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await setCurrentProtocol(ID_A);
+		const settings = await db.settings.get("settings");
+		expect(settings).toMatchObject({
+			id: "settings",
+			deleted: false,
+			data: { currentProtocolId: ID_A },
+		});
+		expect((await db.outbox.get("settings:settings"))?.hlc).toBe(settings?.hlc);
+		expect((await getCurrentProtocol())?.id).toBe(ID_A);
+	});
+
+	it("falls back to the standard protocol when none is set", async () => {
+		await saveProtocol("standard", protocolData("Standard protocol"));
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		expect((await getCurrentProtocol())?.id).toBe("standard");
+	});
+
+	it("falls back to the standard protocol when the current one has been deleted", async () => {
+		await saveProtocol("standard", protocolData("Standard protocol"));
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await setCurrentProtocol(ID_A);
+		await db.protocols.update(ID_A, { deleted: true, data: undefined }); // as a pulled tombstone would leave it
+		expect((await getCurrentProtocol())?.id).toBe("standard");
+	});
+
+	it("is undefined when nothing is saved", async () => {
+		expect(await getCurrentProtocol()).toBeUndefined();
+	});
+});
+
+describe("removing a protocol", () => {
+	it("a protocol that isn't current: the settings stay as they are", async () => {
+		await ensureStarter();
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		const settings = await db.settings.get("settings");
+		await deleteProtocol(ID_A);
+		expect(await db.settings.get("settings")).toEqual(settings);
+		expect((await getCurrentProtocol())?.id).toBe("standard");
+	});
+
+	it("the current protocol: switches to the first remaining one by name", async () => {
+		await ensureStarter();
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await saveProtocol(ID_B, protocolData("Beta"));
+		await setCurrentProtocol(ID_B);
+		await deleteProtocol(ID_B);
+		expect((await db.settings.get("settings"))?.data).toEqual({ currentProtocolId: ID_A });
+		expect((await getCurrentProtocol())?.name).toBe("Alpha");
+		expect((await db.outbox.get("settings:settings"))?.hlc).toBe(
+			(await db.settings.get("settings"))?.hlc
+		);
+	});
+
+	it("the starter protocol while it is current: switches to another saved protocol", async () => {
+		await ensureStarter();
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await deleteProtocol("standard");
+		expect((await db.settings.get("settings"))?.data).toEqual({ currentProtocolId: ID_A });
+		expect(await names()).toEqual(["Alpha"]);
+	});
+
+	it("the last protocol: the starter protocol is written again and becomes current", async () => {
+		await ensureStarter();
+		const before = (await db.protocols.get("standard"))!;
+		await deleteProtocol("standard");
+		const after = (await db.protocols.get("standard"))!;
+		expect(after.deleted).toBe(false);
+		expect(after.data).toEqual(starterProtocol);
+		expect(after.hlc > before.hlc).toBe(true);
+		expect((await db.settings.get("settings"))?.data).toEqual({ currentProtocolId: "standard" });
+		expect(await names()).toEqual(["Standard protocol"]);
+	});
+
+	it("the last protocol, when it isn't the starter: the starter comes back next to the tombstone", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		await setCurrentProtocol(ID_A);
+		await deleteProtocol(ID_A);
+		expect(await names()).toEqual(["Standard protocol"]);
+		expect((await getCurrentProtocol())?.id).toBe("standard");
+		expect(await db.protocols.get(ID_A)).toMatchObject({ deleted: true });
+	});
+});
+
+describe("duplicating a protocol", () => {
+	it("makes a new protocol with a new id, the name plus ' (copy)' and the same target ids", async () => {
+		const targets = [target(TARGET_X, "Arms"), target(TARGET_Y, "Legs")];
+		await saveProtocol(ID_A, protocolData("Alpha", targets));
+		const copyId = await duplicateProtocol(ID_A);
+		expect(copyId).not.toBe(ID_A);
+		expect(copyId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+		const copy = (await getProtocol(copyId))!;
+		expect(copy.name).toBe("Alpha (copy)");
+		expect(copy.description).toBe("A protocol");
+		expect(copy.targets).toEqual(targets); // ADR 0021: the same exercise keeps one history
+		expect(copy.targets.map((f) => f.id)).toEqual([TARGET_X, TARGET_Y]);
+	});
+
+	it("leaves the original alone and queues the copy", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha"));
+		const original = await db.protocols.get(ID_A);
+		const copyId = await duplicateProtocol(ID_A);
+		expect(await db.protocols.get(ID_A)).toEqual(original);
+		expect(await db.outbox.get(`protocol:${copyId}`)).toBeDefined();
+		expect(ProtocolData.safeParse((await db.protocols.get(copyId))?.data).success).toBe(true);
+	});
+});
+
+describe("saving a library protocol", () => {
+	const published: PublicProtocol = {
+		...protocolData("Shared", [target(TARGET_X, "Arms")]),
+		id: ID_C,
+		author: "Sam",
+		publishedAt: "2026-12-01T10:00:00.000Z",
+	};
+
+	it("creates a protocol record with the library copy's id, so 'saved' means a record with that id exists", async () => {
+		await saveLibraryProtocol(published);
+		const record = (await db.protocols.get(ID_C))!;
+		expect(record.deleted).toBe(false);
+		expect(await getProtocol(ID_C)).toMatchObject({ id: ID_C, name: "Shared" });
+		expect(await db.outbox.get(`protocol:${ID_C}`)).toBeDefined();
+	});
+
+	it("keeps the target ids and stores only the protocol data (no id, author or publication time)", async () => {
+		await saveLibraryProtocol(published);
+		const data = (await db.protocols.get(ID_C))!.data!;
+		expect(data.targets.map((f) => f.id)).toEqual([TARGET_X]);
+		expect(Object.keys(data).sort()).toEqual(["description", "name", "targets"]);
+		expect(ProtocolData.safeParse(data).success).toBe(true);
+	});
+
+	it("is the user's own protocol afterwards: editing changes it in place, saving it again adds no second record", async () => {
+		await saveLibraryProtocol(published);
+		await saveProtocol(ID_C, protocolData("Shared, edited", [target(TARGET_X, "Arms")]));
+		await saveLibraryProtocol(published);
+		expect(await db.protocols.where("id").equals(ID_C).count()).toBe(1);
+		expect(await db.protocols.count()).toBe(1);
+	});
+});

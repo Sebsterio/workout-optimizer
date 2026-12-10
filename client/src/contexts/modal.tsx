@@ -1,9 +1,9 @@
-// The modal (the menus that open over a page) and the pick-date flow of "Duplicate" in the log-entry menu. Replaces
+// The modal (the menus that open over a page) and the pick-date flow of "Duplicate" in the entry menu. Replaces
 // the Redux `modal` slice. The modal's state isn't persisted.
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-export type ModalMode = "log-entry" | "program-field" | "program";
+export type ModalMode = "entry" | "protocol-target" | "protocol";
 
 // The data differs by mode (each menu documents its own); the modal only carries it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,7 +21,7 @@ interface ModalValue extends ModalState {
 	closeModal: () => void;
 	/** Closes the modal but keeps its data; the next click on a tracker cell calls `datePicked`. */
 	pickDate: () => void;
-	/** Reopens the log-entry menu on the picked cell. The entry it was opened on becomes the template. */
+	/** Reopens the entry menu on the picked cell. The entry it was opened on becomes the template. */
 	datePicked: (cell: ModalData) => void;
 }
 

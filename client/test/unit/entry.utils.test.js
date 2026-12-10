@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	getIntensity,
-	getRestLevelStyles,
+	getRecoveryLevelStyles,
 } from "@/containers/tracker/components/entry/entry.utils";
 
 describe("entry.utils", () => {
@@ -13,8 +13,8 @@ describe("entry.utils", () => {
 		expect(getIntensity(7)).toBe("3");
 	});
 
-	it("getRestLevelStyles gives the CSS custom properties", () => {
-		expect(getRestLevelStyles({ initial: 5, today: 2 })).toEqual({
+	it("getRecoveryLevelStyles gives the CSS custom properties", () => {
+		expect(getRecoveryLevelStyles({ initial: 5, today: 2 })).toEqual({
 			"--background-width-multiplier": 5,
 			"--background-pos-x-multiplier": 3,
 		});

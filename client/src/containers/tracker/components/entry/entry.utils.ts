@@ -1,12 +1,12 @@
-import type { RestLevel } from "@/data/log-utils";
+import type { RecoveryLevel } from "@/data/log-utils";
 import type { CSSProperties } from "react";
 
 export const getIntensity = (intensity: number | undefined) =>
 	intensity !== undefined && intensity < 3 ? intensity : "3";
 
-export const getRestLevelStyles = (
-	restLevel: RestLevel
+export const getRecoveryLevelStyles = (
+	recoveryLevel: RecoveryLevel
 ): CSSProperties & Record<`--${string}`, number> => ({
-	"--background-width-multiplier": restLevel.initial,
-	"--background-pos-x-multiplier": restLevel.initial - restLevel.today,
+	"--background-width-multiplier": recoveryLevel.initial,
+	"--background-pos-x-multiplier": recoveryLevel.initial - recoveryLevel.today,
 });

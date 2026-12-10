@@ -26,71 +26,71 @@ export const HLC_MAX_DRIFT_MS = 60_000;
 // ------------------------------------------------------------------------------------------------------------------
 // Records (ADR 0021's data model; step 9 builds the Mongoose side)
 
-/** Program ids: client UUIDs; the starter program's id is fixed. */
-export const ProgramId = z.union([Uuid, z.literal("standard")]);
-/** Field ids: client UUIDs; the starter program's fields have fixed ids (`standard-arms`, …). */
-export const FieldId = z.union([Uuid, z.string().regex(/^standard-[a-z]{1,20}$/)]);
-/** Level and param ids are local to their field. */
+/** Protocol ids: client UUIDs; the starter protocol's id is fixed. */
+export const ProtocolId = z.union([Uuid, z.literal("standard")]);
+/** Target ids: client UUIDs; the starter protocol's targets have fixed ids (`standard-arms`, …). */
+export const TargetId = z.union([Uuid, z.string().regex(/^standard-[a-z]{1,20}$/)]);
+/** Level and metric ids are local to their target. */
 const LocalId = z.string().regex(/^[A-Za-z0-9_-]{1,36}$/);
 
 const Level = z.strictObject({
 	id: LocalId,
 	label: z.string().trim().min(1).max(30),
 	intensity: z.int().min(0).max(10),
-	rest: z.int().min(0).max(14), // days of rest after this level
+	recovery: z.int().min(0).max(14), // days of recovery after this level
 });
-const Param = z.strictObject({
+const Metric = z.strictObject({
 	id: LocalId,
 	label: z.string().trim().min(1).max(30),
 	type: z.enum(["number", "checkbox"]),
 	default: z.union([z.number(), z.boolean()]).optional(),
 });
-const Field = z.strictObject({
-	id: FieldId,
+const Target = z.strictObject({
+	id: TargetId,
 	name: z.string().trim().min(1).max(50),
 	description: z.string().max(1000).optional(),
 	/** An icon key from the client's icon set (e.g. "arms"), not a URL (today's stores a bundled asset URL). */
 	icon: z.string().regex(/^[a-z0-9-]{1,30}$/),
 	levels: z.array(Level).max(6),
-	params: z.array(Param).max(4),
+	metrics: z.array(Metric).max(4),
 });
 
-export const ProgramData = z.strictObject({
+export const ProtocolData = z.strictObject({
 	name: z.string().trim().min(1).max(100),
 	description: z.string().max(2000),
-	fields: z.array(Field).max(30),
+	targets: z.array(Target).max(30),
 });
-export type ProgramData = z.infer<typeof ProgramData>;
+export type ProtocolData = z.infer<typeof ProtocolData>;
 
-/** A published copy of a program: its own id, the author's display name and the publication time. */
-export const PublicProgram = z.strictObject({
-	...ProgramData.shape,
+/** A published copy of a protocol: its own id, the author's display name and the publication time. */
+export const PublicProtocol = z.strictObject({
+	...ProtocolData.shape,
 	id: Uuid,
 	author: z.string(),
 	publishedAt: z.iso.datetime(),
 });
-export type PublicProgram = z.infer<typeof PublicProgram>;
+export type PublicProtocol = z.infer<typeof PublicProtocol>;
 
-/** A log entry's date: the user's local calendar date. */
+/** An entry's date: the user's local calendar date. */
 export const LocalDate = z.iso.date(); // YYYY-MM-DD
 
-export const LogEntryData = z.strictObject({
+export const EntryData = z.strictObject({
 	date: LocalDate,
-	fieldId: FieldId,
+	targetId: TargetId,
 	intensity: z.int().min(0).max(10),
-	rest: z.int().min(0).max(14),
-	/** Values by param id. */
+	recovery: z.int().min(0).max(14),
+	/** Values by metric id. */
 	params: z.record(LocalId, z.union([z.number(), z.boolean()])),
 	notes: z.string().max(1000).optional(),
 });
-export type LogEntryData = z.infer<typeof LogEntryData>;
+export type EntryData = z.infer<typeof EntryData>;
 
-/** One per user, fixed id `settings`: only the current program (ADR 0020). */
-export const SettingsData = z.strictObject({ currentProgramId: ProgramId.nullable() });
+/** One per user, fixed id `settings`: only the current protocol (ADR 0020). */
+export const SettingsData = z.strictObject({ currentProtocolId: ProtocolId.nullable() });
 export type SettingsData = z.infer<typeof SettingsData>;
 
-/** A log entry's id is its natural key, `<date>:<fieldId>`, so two devices logging the same day and field merge. */
-export const LogEntryId = z.string().regex(/^\d{4}-\d{2}-\d{2}:[A-Za-z0-9-]{1,36}$/);
+/** An entry's id is its natural key, `<date>:<targetId>`, so two devices logging the same day and target merge. */
+export const EntryId = z.string().regex(/^\d{4}-\d{2}-\d{2}:[A-Za-z0-9-]{1,36}$/);
 
 // ------------------------------------------------------------------------------------------------------------------
 // Changes
@@ -103,11 +103,11 @@ const tombstone = <T extends string, I extends z.ZodType>(type: T, id: I) =>
 
 /**
  * One record's new state: the whole record (last write wins per record, by stamp), or a tombstone with no data.
- * The server checks that a log entry's id matches its date and fieldId.
+ * The server checks that an entry's id matches its date and targetId.
  */
 export const Change = z.discriminatedUnion("type", [
-	z.discriminatedUnion("deleted", [live("program", ProgramId, ProgramData), tombstone("program", ProgramId)]),
-	z.discriminatedUnion("deleted", [live("logEntry", LogEntryId, LogEntryData), tombstone("logEntry", LogEntryId)]),
+	z.discriminatedUnion("deleted", [live("protocol", ProtocolId, ProtocolData), tombstone("protocol", ProtocolId)]),
+	z.discriminatedUnion("deleted", [live("entry", EntryId, EntryData), tombstone("entry", EntryId)]),
 	z.discriminatedUnion("deleted", [
 		live("settings", z.literal("settings"), SettingsData),
 		tombstone("settings", z.literal("settings")),
@@ -120,7 +120,7 @@ export const PulledChange = z.intersection(Change, z.object({ rev: z.int().min(1
 export type PulledChange = z.infer<typeof PulledChange>;
 
 /** Names a pushed change by its type, id and the stamp the client sent, so the client can clear it from its outbox. */
-export const ChangeRef = z.strictObject({ type: z.enum(["program", "logEntry", "settings"]), id: z.string(), hlc: Hlc });
+export const ChangeRef = z.strictObject({ type: z.enum(["protocol", "entry", "settings"]), id: z.string(), hlc: Hlc });
 export type ChangeRef = z.infer<typeof ChangeRef>;
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -135,7 +135,7 @@ export const Cursor = z.int().min(0);
 export const SYNC_LIMITS = {
 	/**
 	 * The JSON body limit for POST /api/sync only; the rest of the API keeps step 6's 100 kb. The schemas cap one
-	 * program at about 72 kb of ASCII, and string limits count characters, so in a 3-byte script it reaches about
+	 * protocol at about 72 kb of ASCII, and string limits count characters, so in a 3-byte script it reaches about
 	 * 215 kb. This keeps the largest valid change pushable.
 	 */
 	serverBodyLimitBytes: 256_000,

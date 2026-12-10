@@ -5,7 +5,7 @@ export class AccountPage {
 		this.page = page;
 		this.logIn = page.getByRole("button", { name: "Log in", exact: true });
 		this.createAccount = page.getByRole("button", { name: "Create account", exact: true });
-		this.useOfflineButton = page.getByRole("button", { name: "Use offline", exact: true });
+		this.continueAsGuestButton = page.getByRole("button", { name: "Continue as guest", exact: true });
 		this.logOutButton = page.getByRole("button", { name: "Log out", exact: true });
 	}
 
@@ -16,11 +16,11 @@ export class AccountPage {
 	async expectChoices() {
 		await expect(this.logIn).toBeVisible();
 		await expect(this.createAccount).toBeVisible();
-		await expect(this.useOfflineButton).toBeVisible();
+		await expect(this.continueAsGuestButton).toBeVisible();
 	}
 
-	async useOffline() {
-		await this.useOfflineButton.click();
+	async continueAsGuest() {
+		await this.continueAsGuestButton.click();
 	}
 
 	// Fills and submits the register form; the caller waits for whatever responses it cares about
@@ -48,7 +48,7 @@ export class AccountPage {
 		const user = { name: `${prefix} ${stamp}`, email: `${prefix.toLowerCase().replace(/\W+/g, "-")}-${stamp}@example.com`, password: "secret-pass-1" };
 		await this.goto();
 		await this.register(user);
-		await expect(this.page.locator(".tracker-field").first()).toBeVisible();
+		await expect(this.page.locator(".tracker-target").first()).toBeVisible();
 		return user;
 	}
 
@@ -65,7 +65,7 @@ export class AccountPage {
 	}
 
 	// What the app keeps in IndexedDB (the Dexie database "workout-optimizer", ADR 0022): the rows of every table, as
-	// { tables: { programs: [...], logEntries: [...], outbox: [...], ... }, json: "<all of it as text>" }.
+	// { tables: { protocols: [...], entries: [...], outbox: [...], ... }, json: "<all of it as text>" }.
 	localData() {
 		return this.page.evaluate(
 			() =>

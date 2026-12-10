@@ -15,9 +15,9 @@ import type { Logger } from "pino";
 import { z } from "zod";
 
 import { HttpError } from "./middleware/errors.ts";
-import LogEntryRecord from "./models/log-entry-record.ts";
-import ProgramRecord from "./models/program-record.ts";
-import PublicProgram from "./models/public-program.ts";
+import EntryRecord from "./models/entry-record.ts";
+import ProtocolRecord from "./models/protocol-record.ts";
+import PublicProtocol from "./models/public-protocol.ts";
 import SettingsRecord from "./models/settings-record.ts";
 import SyncCounter from "./models/sync-counter.ts";
 
@@ -44,7 +44,7 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 };
 
 /**
- * A display name: shown to everyone as a published program's author. Better Auth stores the name as sent, so the
+ * A display name: shown to everyone as a published protocol's author. Better Auth stores the name as sent, so the
  * length bound applies to the raw string, and it must have something besides whitespace.
  */
 const DisplayName = z
@@ -70,10 +70,10 @@ export async function deleteUserData(userId: string): Promise<void> {
 	await mongoose.connection.transaction(async (session) => {
 		// Step 9's collections key the user by ObjectId; published copies by authorId (#122: deleted with the account).
 		const id = new mongoose.Types.ObjectId(userId);
-		for (const Model of [ProgramRecord, LogEntryRecord, SettingsRecord, SyncCounter]) {
+		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord, SyncCounter]) {
 			await Model.deleteMany({ userId: id }, { session });
 		}
-		await PublicProgram.deleteMany({ authorId: id }, { session });
+		await PublicProtocol.deleteMany({ authorId: id }, { session });
 	});
 }
 
@@ -132,7 +132,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					}
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
-				// published program's author, so its length is bounded too.
+				// published protocol's author, so its length is bounded too.
 				const name: unknown = ctx.body?.name;
 				if (ctx.path === "/sign-up/email" && typeof name === "string" && !DisplayName.safeParse(name).success) {
 					throw new APIError("BAD_REQUEST", { message: "Name must be 1 to 100 characters" });

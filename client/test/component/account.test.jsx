@@ -1,4 +1,4 @@
-// The Account page (route "/", shown instead of every page until the user signs in or goes offline, and at
+// The Account page (route "/", shown instead of every page until the user signs in or continues as a guest, and at
 // "/account"): its main container is the account page container, and the form is containers/account/components/auth-form.
 import { getMode } from "@/data/meta.ts";
 import { screen, waitFor } from "@testing-library/react";
@@ -13,17 +13,17 @@ import { startAccount, startLocal, user } from "./seed.js";
 import { server } from "./server.js";
 
 describe("Account page", () => {
-	it("offers log in, create account and use offline to a visitor", async () => {
+	it("offers log in, create account and continue as guest to a visitor", async () => {
 		await renderAt(Account, { url: "/account" });
 		expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
-		expect(screen.getByRole("button", { name: "Use offline" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Continue as guest" })).toBeEnabled();
 	});
 
-	it("goes offline: 'Use offline' sets the local mode", async () => {
+	it("continues as a guest: 'Continue as guest' sets the guest mode", async () => {
 		await renderAt(Account, { url: "/account" });
-		await userEvent.click(screen.getByRole("button", { name: "Use offline" }));
-		await waitFor(async () => expect(await getMode()).toBe("local"));
+		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+		await waitFor(async () => expect(await getMode()).toBe("guest"));
 	});
 
 	it("shows the welcome heading and account actions when signed in", async () => {
@@ -34,7 +34,7 @@ describe("Account page", () => {
 		expect(screen.queryByRole("button", { name: "Log in" })).not.toBeInTheDocument();
 	});
 
-	it("labels the register form's fields, so they can be found by label (#66)", async () => {
+	it("labels the register form's targets, so they can be found by label (#66)", async () => {
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		expect(screen.getByLabelText("Name")).toHaveAttribute("name", "name");
@@ -43,7 +43,7 @@ describe("Account page", () => {
 		expect(screen.getByRole("button", { name: "Register" })).toBeVisible();
 	});
 
-	it("gives every field of a form its own id, even with the same label in two forms (#66)", async () => {
+	it("gives every target of a form its own id, even with the same label in two forms (#66)", async () => {
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		const ids = ["Name", "Email", "Password"].map((l) => screen.getByLabelText(l).id);

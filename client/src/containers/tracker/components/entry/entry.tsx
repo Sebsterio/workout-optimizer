@@ -1,16 +1,16 @@
 import type { ModalData, ModalMode } from "@/contexts/modal";
 import { getCompletion, getDetailsString } from "@/data/log-utils";
-import type { RestLevel } from "@/data/log-utils";
+import type { RecoveryLevel } from "@/data/log-utils";
 import type { CSSProperties } from "react";
 
-import type { LogEntryCell } from "@/containers/log-entry-menu/log-entry-menu";
+import type { EntryCell } from "@/containers/entry-modal/entry-modal";
 
-import { getIntensity, getRestLevelStyles } from "./entry.utils";
+import { getIntensity, getRecoveryLevelStyles } from "./entry.utils";
 
 import "./entry.scss";
 
-export interface EntryProps extends Omit<LogEntryCell, "template"> {
-	restLevel: RestLevel | null;
+export interface EntryProps extends Omit<EntryCell, "template"> {
+	recoveryLevel: RecoveryLevel | null;
 	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
 	isPickingDate: boolean;
 	datePicked: (cell: ModalData) => void;
@@ -19,9 +19,9 @@ export interface EntryProps extends Omit<LogEntryCell, "template"> {
 const Entry = ({
 	date,
 	dateOffset,
-	field,
+	target,
 	entry,
-	restLevel,
+	recoveryLevel,
 	openModal,
 	isPickingDate,
 	datePicked,
@@ -29,8 +29,8 @@ const Entry = ({
 	const intensity = entry?.intensity;
 
 	const handleClick = () => {
-		if (isPickingDate) datePicked({ date, dateOffset, field, entry });
-		else openModal({ mode: "log-entry", data: { date, dateOffset, field, entry } });
+		if (isPickingDate) datePicked({ date, dateOffset, target, entry });
+		else openModal({ mode: "entry", data: { date, dateOffset, target, entry } });
 	};
 
 	// Entry element (main container)
@@ -38,17 +38,17 @@ const Entry = ({
 	let entryStyles: CSSProperties = {};
 	if (isPickingDate) entryClass += " entry--selecting";
 	if (intensity !== undefined && intensity >= 0) entryClass += " entry--activity";
-	else if (restLevel) {
+	else if (recoveryLevel) {
 		entryClass += ` entry--recovery`;
-		entryStyles = getRestLevelStyles(restLevel);
+		entryStyles = getRecoveryLevelStyles(recoveryLevel);
 	}
 
 	// Intensity element (overlay, stretched)
 	const intensityClass = `entry__exercise entry__exercise--intensity-${getIntensity(intensity)}`;
 
 	// Details element (the entry's values, centered)
-	const details = entry ? getDetailsString(entry, field) : "";
-	const detailsClass = `entry__details entry__details--${getCompletion(entry, field)}`;
+	const details = entry ? getDetailsString(entry, target) : "";
+	const detailsClass = `entry__details entry__details--${getCompletion(entry, target)}`;
 
 	return (
 		<div className={entryClass} style={entryStyles} onClick={handleClick}>

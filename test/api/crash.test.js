@@ -7,7 +7,7 @@ import { cookieHeader } from "./cookies.js";
 
 useChildServer();
 
-/** Signs up through Better Auth and sends the request that used to crash the server: an empty body (it used to be a program with no name or fields). */
+/** Signs up through Better Auth and sends the request that used to crash the server: an empty body (it used to be a protocol with no name or targets). */
 async function sendBadSync(base) {
 	const email = `crash-${Date.now()}@example.test`;
 	const reg = await fetch(`${base}/api/auth/sign-up/email`, {

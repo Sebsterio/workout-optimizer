@@ -1,11 +1,11 @@
 import type { ModalData, ModalMode } from "@/contexts/modal";
-import type { PublicProgram } from "@workout-optimizer/shared";
+import type { PublicProtocol } from "@workout-optimizer/shared";
 
-import LogEntryMenu from "@/containers/log-entry-menu";
-import type { LogEntryCell } from "@/containers/log-entry-menu/log-entry-menu";
-import ProgramFieldMenu from "@/containers/program-field-menu";
-import type { ProgramFieldMenuData } from "@/containers/program-field-menu/program-field-menu.container";
-import { ProgramPreview } from "@/containers/program-preview";
+import EntryModal from "@/containers/entry-modal";
+import type { EntryCell } from "@/containers/entry-modal/entry-modal";
+import { ProtocolPreview } from "@/containers/protocol-preview";
+import ProtocolTargetMenu from "@/containers/protocol-target-menu";
+import type { ProtocolTargetMenuData } from "@/containers/protocol-target-menu/protocol-target-menu.container";
 
 import "./modal.scss";
 
@@ -33,13 +33,11 @@ const Modal = ({ mode, data, isOpen, closeModal }: ModalProps) => {
 		<div className="modal">
 			<div className="modal__bg" onClick={closeModal}></div>
 			<div className="modal__card">
-				{mode === "log-entry" && (
-					<LogEntryMenu cellData={data as LogEntryCell} closeModal={closeModal} />
+				{mode === "entry" && <EntryModal cellData={data as EntryCell} closeModal={closeModal} />}
+				{mode === "protocol-target" && (
+					<ProtocolTargetMenu data={data as ProtocolTargetMenuData} closeModal={closeModal} />
 				)}
-				{mode === "program-field" && (
-					<ProgramFieldMenu data={data as ProgramFieldMenuData} closeModal={closeModal} />
-				)}
-				{mode === "program" && <ProgramPreview program={data as PublicProgram} />}
+				{mode === "protocol" && <ProtocolPreview protocol={data as PublicProtocol} />}
 			</div>
 		</div>
 	);

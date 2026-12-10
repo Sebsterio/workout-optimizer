@@ -1,6 +1,6 @@
 // M4 step 10 (#96), the sync service as a whole: when it runs and when it doesn't, one sync at a time, failures, the
 // status the UI shows, and the sign-in merge. See push.test.ts for the API these tests fix; the extra rules fixed here:
-//   - It never runs in local mode (meta.mode "local") or while userId() is null. userId is asked at every
+//   - It never runs in guest mode (meta.mode "guest") or while userId() is null. userId is asked at every
 //     trigger, so a later sign-in needs no restart.
 //   - Triggers: on start, on the window's `online` event, `debounceMs` after the last write (scheduleSync, called by the
 //     data layer after every write), and every `intervalMs`. stop() removes all of them.
@@ -13,16 +13,16 @@
 //     refused, set aside).
 import { db } from "@/data/db.ts";
 import { enqueueAll } from "@/data/local-data.ts";
-import { saveLogEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/log.ts";
 import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
-import { ensureStarter, saveProgram, setCurrentProgram } from "@/data/programs.ts";
+import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";
-import { FIELD_X, ID_A, ID_B, days, logData, programData } from "../support/builders.ts";
+import { ID_A, ID_B, TARGET_X, days, logData, protocolData } from "../support/builders.ts";
 import { fakeSyncServer } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { USER, syncHarness } from "../support/sync-harness.ts";
@@ -37,16 +37,16 @@ const unauthorized = () =>
 
 describe("when it runs", () => {
 	it("runs a sync on start", async () => {
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		harness.start();
 		await until(() => fake.records.size === 1);
 		await until(() => getSyncStatus() === "idle" && fake.inflight === 0);
 		expect(await countPending()).toBe(0);
 	});
 
-	it("never in local mode: no request, and the changes stay queued", async () => {
-		await setMode("local");
-		await saveProgram(ID_A, programData("A"));
+	it("never in guest mode: no request, and the changes stay queued", async () => {
+		await setMode("guest");
+		await saveProtocol(ID_A, protocolData("A"));
 		harness.start();
 		await syncNow();
 		window.dispatchEvent(new Event("online"));
@@ -57,7 +57,7 @@ describe("when it runs", () => {
 
 	it("never while signed out, then syncs once signed in, without a restart", async () => {
 		let signedIn = false;
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		harness.start({ userId: () => (signedIn ? USER : null) });
 		await syncNow();
 		window.dispatchEvent(new Event("online"));
@@ -71,13 +71,13 @@ describe("when it runs", () => {
 	});
 
 	it("syncNow does nothing when the service isn't started or has been stopped", async () => {
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		await syncNow();
 		const stop = harness.start();
 		await syncNow();
 		stop();
 		const settled = fake.requests.length;
-		await saveProgram(ID_B, programData("B"));
+		await saveProtocol(ID_B, protocolData("B"));
 		await syncNow();
 		window.dispatchEvent(new Event("online"));
 		await flushIo();
@@ -88,7 +88,7 @@ describe("when it runs", () => {
 	it("on the window's online event", async () => {
 		harness.start();
 		await syncNow();
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		window.dispatchEvent(new Event("online"));
 		await until(() => fake.records.size === 1);
 	});
@@ -97,8 +97,8 @@ describe("when it runs", () => {
 		harness.start({ debounceMs: 150 });
 		await syncNow();
 		const settled = fake.requests.length;
-		await saveProgram(ID_A, programData("A"));
-		await saveProgram(ID_B, programData("B"));
+		await saveProtocol(ID_A, protocolData("A"));
+		await saveProtocol(ID_B, protocolData("B"));
 		await flushIo();
 		expect(fake.requests).toHaveLength(settled); // not yet
 		await vi.waitFor(() => expect(fake.records.size).toBe(2), { timeout: 3000, interval: 10 });
@@ -131,7 +131,7 @@ describe("when it runs", () => {
 			await flushIo();
 			const settled = fake.requests.length;
 
-			await saveProgram(ID_A, programData("A"));
+			await saveProtocol(ID_A, protocolData("A"));
 			await flushIo();
 			await vi.advanceTimersByTimeAsync(1999);
 			await flushIo();
@@ -179,24 +179,24 @@ describe("one sync at a time", () => {
 		};
 		harness.start();
 		await until(() => fake.inflight === 1);
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		const queued = syncNow();
 		release();
 		await queued;
-		expect(fake.records.has(`program:${ID_A}`)).toBe(true);
+		expect(fake.records.has(`protocol:${ID_A}`)).toBe(true);
 		expect(await countPending()).toBe(0);
 	});
 });
 
 describe("failures", () => {
 	it("a network error keeps everything queued and sets the status to error; the next trigger retries", async () => {
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		msw.use(http.post("*/api/sync", () => HttpResponse.error()));
 		harness.start();
 		await syncNow();
 		expect(getSyncStatus()).toBe("error");
 		expect(await countPending()).toBe(1);
-		expect(await db.programs.get(ID_A)).toMatchObject({ deleted: false, data: programData("A") });
+		expect(await db.protocols.get(ID_A)).toMatchObject({ deleted: false, data: protocolData("A") });
 
 		msw.resetHandlers();
 		await syncNow();
@@ -206,7 +206,7 @@ describe("failures", () => {
 	});
 
 	it("a server error (500) is treated the same way", async () => {
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		msw.use(
 			http.post("*/api/sync", () =>
 				HttpResponse.json({ error: { message: "boom" } }, { status: 500 })
@@ -223,7 +223,7 @@ describe("failures", () => {
 	});
 
 	it("batches the server acknowledged stay cleared when a later batch fails; the rest stays queued", async () => {
-		for (const date of days(101)) await saveLogEntry(date, FIELD_X, logData(date, FIELD_X));
+		for (const date of days(101)) await saveEntry(date, TARGET_X, logData(date, TARGET_X));
 		let calls = 0;
 		msw.use(
 			http.post("*/api/sync", (info) => (++calls === 1 ? fake.handle(info) : HttpResponse.error()))
@@ -236,7 +236,7 @@ describe("failures", () => {
 	});
 
 	it("a 401 stops the automatic triggers and calls onUnauthorized once; an explicit syncNow tries again", async () => {
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		let hits = 0;
 		msw.use(
 			http.post("*/api/sync", () => {
@@ -250,7 +250,7 @@ describe("failures", () => {
 			timeout: 3000,
 			interval: 10,
 		});
-		await saveProgram(ID_B, programData("B")); // a write would schedule a sync…
+		await saveProtocol(ID_B, protocolData("B")); // a write would schedule a sync…
 		window.dispatchEvent(new Event("online")); // …and so would this
 		await new Promise((resolve) => setTimeout(resolve, 250)); // several intervals and debounces
 		expect(hits).toBe(1);
@@ -278,7 +278,7 @@ describe("the status", () => {
 	});
 
 	it("useSyncStatus follows the status and the number of unsent changes", async () => {
-		await saveProgram(ID_A, programData("A"));
+		await saveProtocol(ID_A, protocolData("A"));
 		msw.use(http.post("*/api/sync", () => HttpResponse.error()));
 		const { result } = renderHook(() => useSyncStatus());
 		harness.start();
@@ -296,12 +296,12 @@ describe("the status", () => {
 
 describe("signing in with local data (merge)", () => {
 	it("enqueueAll then a sync pushes every local record, with cursor 0", async () => {
-		await setMode("local");
+		await setMode("guest");
 		await ensureStarter();
-		await saveProgram(ID_A, programData("Mine"));
-		await setCurrentProgram(ID_A);
-		await saveLogEntry("2026-12-03", FIELD_X, logData("2026-12-03", FIELD_X));
-		await saveLogEntry("2026-12-04", FIELD_X, logData("2026-12-04", FIELD_X));
+		await saveProtocol(ID_A, protocolData("Mine"));
+		await setCurrentProtocol(ID_A);
+		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
 		await db.outbox.clear(); // pretend the earlier changes were already dealt with
 		await setCursor(12);
 
@@ -312,10 +312,10 @@ describe("signing in with local data (merge)", () => {
 
 		expect(fake.pushes()[0]!.cursor).toBe(0);
 		expect([...fake.records.keys()].sort()).toEqual([
-			`logEntry:2026-12-03:${FIELD_X}`,
-			`logEntry:2026-12-04:${FIELD_X}`,
-			`program:${ID_A}`,
-			"program:standard",
+			`entry:2026-12-03:${TARGET_X}`,
+			`entry:2026-12-04:${TARGET_X}`,
+			`protocol:${ID_A}`,
+			"protocol:standard",
 			"settings:settings",
 		]);
 		expect(await countPending()).toBe(0);

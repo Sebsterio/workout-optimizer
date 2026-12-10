@@ -127,10 +127,10 @@ export function createApp({
 		});
 	});
 
-	// Sync and publishing carry whole programs, so they get the larger limit. Their parser comes first; once it has
+	// Sync and publishing carry whole protocols, so they get the larger limit. Their parser comes first; once it has
 	// parsed the body, the global one skips it.
-	const programPaths = [syncEndpoint.path, endpoints.publishToLibrary.path];
-	app.use(programPaths, express.json({ limit: SYNC_LIMITS.serverBodyLimitBytes }));
+	const protocolPaths = [syncEndpoint.path, endpoints.publishToLibrary.path];
+	app.use(protocolPaths, express.json({ limit: SYNC_LIMITS.serverBodyLimitBytes }));
 	app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 	if (process.env.NODE_ENV === "production") {

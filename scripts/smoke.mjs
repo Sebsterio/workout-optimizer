@@ -1,5 +1,5 @@
-// Smoke test for a running API: sign up and in (Better Auth, cookie session), push a program and a log entry through
-// POST /api/sync and pull them back, publish the program to the library and list it, sign out (the session must stop
+// Smoke test for a running API: sign up and in (Better Auth, cookie session), push a protocol and an entry through
+// POST /api/sync and pull them back, publish the protocol to the library and list it, sign out (the session must stop
 // working), then sign in again and delete the account with its password (the server removes its data with it, the
 // published copy included). Plain Node (global fetch), no dependencies.
 //
@@ -23,31 +23,31 @@ const user = {
 // A hybrid logical clock stamp: 15-digit wall time, 5-digit counter, 16-hex node (shared/src/hlc.ts).
 const NODE = "00000000000005e0";
 const hlc = (counter) => `${String(Date.now()).padStart(15, "0")}:${String(counter).padStart(5, "0")}:${NODE}`;
-const programId = crypto.randomUUID();
-const fieldId = crypto.randomUUID();
-const programData = {
+const protocolId = crypto.randomUUID();
+const targetId = crypto.randomUUID();
+const protocolData = {
 	name: `Smoke ${stamp}`,
 	description: "Made by scripts/smoke.mjs",
-	fields: [
+	targets: [
 		{
-			id: fieldId,
+			id: targetId,
 			name: "Arms",
 			description: "",
 			icon: "arms",
-			levels: [{ id: "l1", label: "Light", intensity: 3, rest: 1 }],
-			params: [],
+			levels: [{ id: "l1", label: "Light", intensity: 3, recovery: 1 }],
+			metrics: [],
 		},
 	],
 };
-const logId = `2026-01-01:${fieldId}`;
+const logId = `2026-01-01:${targetId}`;
 const changes = [
-	{ type: "program", id: programId, hlc: hlc(0), deleted: false, data: programData },
+	{ type: "protocol", id: protocolId, hlc: hlc(0), deleted: false, data: protocolData },
 	{
-		type: "logEntry",
+		type: "entry",
 		id: logId,
 		hlc: hlc(1),
 		deleted: false,
-		data: { date: "2026-01-01", fieldId, intensity: 3, rest: 1, params: {} },
+		data: { date: "2026-01-01", targetId, intensity: 3, recovery: 1, params: {} },
 	},
 ];
 
@@ -125,7 +125,7 @@ try {
 	);
 	if (!cookie) throw new Error("sign in: no session cookie set");
 
-	const pushed = await step("POST /api/sync (push a program and a log entry)", () =>
+	const pushed = await step("POST /api/sync (push a protocol and an entry)", () =>
 		call("POST", "/api/sync", { cursor: 0, changes }, 200)
 	);
 	if (pushed.more) throw new Error("sync: more pages after a 2-change push");
@@ -133,17 +133,17 @@ try {
 	const pulled = await step("POST /api/sync (pull from cursor 0)", () =>
 		call("POST", "/api/sync", { cursor: 0, changes: [] }, 200)
 	);
-	const program = pulled.changes.find((c) => c.type === "program" && c.id === programId);
-	const entry = pulled.changes.find((c) => c.type === "logEntry" && c.id === logId);
-	if (!program || program.data?.name !== programData.name) throw new Error("sync: program not pulled back intact");
-	if (!entry || entry.data?.intensity !== 3) throw new Error("sync: log entry not pulled back intact");
-	console.log("ok   sync returned the program and the log entry");
+	const protocol = pulled.changes.find((c) => c.type === "protocol" && c.id === protocolId);
+	const entry = pulled.changes.find((c) => c.type === "entry" && c.id === logId);
+	if (!protocol || protocol.data?.name !== protocolData.name) throw new Error("sync: protocol not pulled back intact");
+	if (!entry || entry.data?.intensity !== 3) throw new Error("sync: entry not pulled back intact");
+	console.log("ok   sync returned the protocol and the entry");
 
-	const published = await step("POST /api/library (publish)", () => call("POST", "/api/library", programData, 201));
+	const published = await step("POST /api/library (publish)", () => call("POST", "/api/library", protocolData, 201));
 	const library = await step("GET /api/library", () => call("GET", "/api/library", undefined, 200));
-	if (!library.some((p) => p.id === published.id && p.name === programData.name))
-		throw new Error("library: the published program is not listed");
-	console.log("ok   library lists the published program");
+	if (!library.some((p) => p.id === published.id && p.name === protocolData.name))
+		throw new Error("library: the published protocol is not listed");
+	console.log("ok   library lists the published protocol");
 
 	const session = await step("get session", () => call("GET", "/api/auth/get-session", undefined, 200));
 	if (session?.user?.email !== user.email)

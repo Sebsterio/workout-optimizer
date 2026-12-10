@@ -1,7 +1,7 @@
-// The Tracker page (route "/", the app's home once signed in or offline; main container: containers/tracker).
+// The Tracker page (route "/", the app's home once signed in or as a guest; main container: containers/tracker).
 import { db } from "@/data/db.ts";
-import { getLogEntry } from "@/data/log.ts";
-import { saveLogEntry } from "@/data/log.ts";
+import { getEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/log.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ const dayOffset = (offset) => {
 };
 
 describe("Tracker page", () => {
-	it("lists the current program's fields in the side column", async () => {
+	it("lists the current protocol's targets in the side column", async () => {
 		await startLocal();
 		await renderAt(Tracker, { url: "/" });
 
@@ -38,22 +38,22 @@ describe("Tracker page", () => {
 		expect(container.querySelectorAll(".entry--activity")).toHaveLength(0);
 	});
 
-	it("opens the field editor in the modal when a field is clicked", async () => {
+	it("opens the target editor in the modal when a target is clicked", async () => {
 		await startLocal();
 		await renderAt(Tracker, { url: "/" });
 
 		await userEvent.click(await screen.findByText("arms"));
-		expect(await screen.findByRole("heading", { name: "Edit Field" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Edit Target" })).toBeVisible();
 		expect(screen.getByLabelText("name")).toHaveValue("arms");
 	});
 
 	it("shows a logged entry in its day's cell and its values as a string", async () => {
 		await startLocal();
-		await saveLogEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-arms", {
 			date: today(),
-			fieldId: "standard-arms",
+			targetId: "standard-arms",
 			intensity: 2,
-			rest: 1,
+			recovery: 1,
 			params: { "arms-sets": 3, "arms-reps": 10, "arms-kg": 20, "arms-done": true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
@@ -62,22 +62,22 @@ describe("Tracker page", () => {
 		expect(container.querySelector(".entry__details--done")).toHaveTextContent("3-10-20");
 	});
 
-	it("shows the rest an entry leaves on the following days", async () => {
+	it("shows the recovery an entry leaves on the following days", async () => {
 		await startLocal();
-		await saveLogEntry(dayOffset(-1), "standard-arms", {
+		await saveEntry(dayOffset(-1), "standard-arms", {
 			date: dayOffset(-1),
-			fieldId: "standard-arms",
+			targetId: "standard-arms",
 			intensity: 3,
-			rest: 2,
+			recovery: 2,
 			params: {},
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 
-		// Yesterday's entry with 2 days of rest: the rest shows today and tomorrow
+		// Yesterday's entry with 2 days of recovery: the recovery shows today and tomorrow
 		await waitFor(() => expect(container.querySelectorAll(".entry--recovery")).toHaveLength(2));
 	});
 
-	it("logs an exercise through the entry menu with one value per param, and the field's defaults", async () => {
+	it("logs an exercise through the entry menu with one value per metric, and the target's defaults", async () => {
 		await startLocal();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
@@ -97,14 +97,14 @@ describe("Tracker page", () => {
 
 		await userEvent.clear(modal.getByLabelText("kg"));
 		await userEvent.type(modal.getByLabelText("kg"), "25");
-		await userEvent.click(modal.getByRole("button", { name: /^Medium Rest:/ }));
+		await userEvent.click(modal.getByRole("button", { name: /^Medium Recovery:/ }));
 
 		await waitFor(async () =>
-			expect(await getLogEntry(today(), "standard-arms")).toEqual({
+			expect(await getEntry(today(), "standard-arms")).toEqual({
 				date: today(),
-				fieldId: "standard-arms",
+				targetId: "standard-arms",
 				intensity: 2,
-				rest: 1,
+				recovery: 1,
 				params: { "arms-sets": 1, "arms-reps": 10, "arms-kg": 25, "arms-done": true },
 			})
 		);
@@ -113,11 +113,11 @@ describe("Tracker page", () => {
 
 	it("deletes an entry from its menu", async () => {
 		await startLocal();
-		await saveLogEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-arms", {
 			date: today(),
-			fieldId: "standard-arms",
+			targetId: "standard-arms",
 			intensity: 1,
-			rest: 0,
+			recovery: 0,
 			params: {},
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
@@ -126,16 +126,16 @@ describe("Tracker page", () => {
 		await userEvent.click(container.querySelector(".entry--activity"));
 		await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
 		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(0));
-		expect(await getLogEntry(today(), "standard-arms")).toBeUndefined();
+		expect(await getEntry(today(), "standard-arms")).toBeUndefined();
 	});
 
 	it("duplicates an entry to another day: pick the day, then save", async () => {
 		await startLocal();
-		await saveLogEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-arms", {
 			date: today(),
-			fieldId: "standard-arms",
+			targetId: "standard-arms",
 			intensity: 2,
-			rest: 1,
+			recovery: 1,
 			params: { "arms-sets": 5, "arms-reps": 10, "arms-kg": 20, "arms-done": true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
@@ -161,7 +161,7 @@ describe("Tracker page", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(async () =>
-			expect((await getLogEntry(dayOffset(-1), "standard-arms"))?.params["arms-sets"]).toBe(5)
+			expect((await getEntry(dayOffset(-1), "standard-arms"))?.params["arms-sets"]).toBe(5)
 		);
 	});
 });
@@ -169,7 +169,7 @@ describe("Tracker page", () => {
 describe("Tracker sync indicator", () => {
 	it("says how many changes the server refused", async () => {
 		await startLocal();
-		await db.outbox.update("program:standard", { rejected: true });
+		await db.outbox.update("protocol:standard", { rejected: true });
 		await db.meta.delete("mode"); // an account device: the indicator isn't "Sync disabled"
 		await db.meta.put({ key: "mode", value: "account" });
 		await renderAt(Tracker, { url: "/" });

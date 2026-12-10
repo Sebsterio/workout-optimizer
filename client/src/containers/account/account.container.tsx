@@ -9,8 +9,8 @@ const AccountPageContainer = () => {
 	const mode = useMode();
 	const { showAlert, clearAlert } = useAlert();
 
-	// "Use offline": the same database, no sync (ADR 0022)
-	const useOffline = () => setMode("local");
+	// "Continue as guest": the same database, no sync (ADR 0022)
+	const continueAsGuest = () => setMode("guest");
 
 	// Syncs, asks before dropping unsent changes, ends the session, clears the device. A failure stays signed in.
 	const logout = async () => {
@@ -25,9 +25,9 @@ const AccountPageContainer = () => {
 	return (
 		<AccountPage
 			user={user}
-			isLocal={mode === "local"}
+			isGuest={mode === "guest"}
 			logout={logout}
-			skipAuth={useOffline}
+			skipAuth={continueAsGuest}
 			clearError={clearAlert}
 		/>
 	);

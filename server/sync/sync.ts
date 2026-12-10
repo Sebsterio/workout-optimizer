@@ -14,16 +14,16 @@ import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 
 import { HttpError } from "../middleware/errors.ts";
-import LogEntryRecord from "../models/log-entry-record.ts";
-import ProgramRecord from "../models/program-record.ts";
+import EntryRecord from "../models/entry-record.ts";
+import ProtocolRecord from "../models/protocol-record.ts";
 import SettingsRecord from "../models/settings-record.ts";
 import SyncCounter from "../models/sync-counter.ts";
 
 // The three models share one schema shape; this types them as one.
-const MODELS: Record<Change["type"], typeof ProgramRecord> = {
-	program: ProgramRecord,
-	logEntry: LogEntryRecord as unknown as typeof ProgramRecord,
-	settings: SettingsRecord as unknown as typeof ProgramRecord,
+const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
+	protocol: ProtocolRecord,
+	entry: EntryRecord as unknown as typeof ProtocolRecord,
+	settings: SettingsRecord as unknown as typeof ProtocolRecord,
 };
 
 const TYPES = Object.keys(MODELS) as Change["type"][];
@@ -34,13 +34,13 @@ const MAX_ATTEMPTS = 3;
 const isDuplicateKey = (err: unknown): boolean =>
 	typeof err === "object" && err !== null && (err as { code?: unknown }).code === 11000;
 
-/** A live log entry's id is its natural key, `<date>:<fieldId>`. */
-function checkLogEntryIds(changes: Change[]): void {
+/** A live entry's id is its natural key, `<date>:<targetId>`. */
+function checkEntryIds(changes: Change[]): void {
 	changes.forEach((change, i) => {
 		if (
-			change.type === "logEntry" &&
+			change.type === "entry" &&
 			!change.deleted &&
-			change.id !== `${change.data.date}:${change.data.fieldId}`
+			change.id !== `${change.data.date}:${change.data.targetId}`
 		) {
 			throw new HttpError(400, "bad_request", `Invalid fields: changes.${i}.id`, [
 				`changes.${i}.id`,
@@ -53,7 +53,7 @@ export async function sync(
 	userId: string,
 	{ cursor, changes }: SyncRequest
 ): Promise<SyncResponse> {
-	checkLogEntryIds(changes);
+	checkEntryIds(changes);
 	const user = new mongoose.Types.ObjectId(userId);
 
 	let accepted: ChangeRef[] = [];
