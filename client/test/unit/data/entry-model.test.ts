@@ -430,6 +430,17 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 			expect(await live(TARGET_Y)).toEqual([false, false]);
 		});
 
+		it("P-21: deleteEntriesOf naming a target the saved data still holds deletes nothing", async () => {
+			await seed();
+			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X), targetOf(TARGET_Y)]), db, {
+				deleteEntriesOf: [TARGET_Y],
+			});
+
+			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
+			expect(await live(TARGET_Y)).toEqual([true, true]);
+			expect(await rowOf(DAY, TARGET_Y)).toMatchObject({ deleted: false });
+		});
+
 		it("P-21: Archive removes the target and keeps its entries", async () => {
 			await seed();
 			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db);
