@@ -6,13 +6,13 @@ import { describe, expect, it } from "vitest";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 
 import { renderAt } from "./render.jsx";
-import { savedProtocol, startLocal, target, withProtocol } from "./seed.js";
+import { savedProtocol, startGuest, target, withProtocol } from "./seed.js";
 
 const arms = target("standard-arms", "arms", { description: "Curls and dips" });
 const back = target("standard-back", "back");
 
 const renderMenu = async (menuTarget = arms) => {
-	await startLocal();
+	await startGuest();
 	await withProtocol("p1", {
 		name: "My protocol",
 		targets: [menuTarget, back],

@@ -10,7 +10,7 @@ import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
 
 import { renderAt } from "./render.jsx";
-import { startLocal } from "./seed.js";
+import { startGuest } from "./seed.js";
 
 const today = () => toLocalDate(new Date());
 const dayOffset = (offset) => {
@@ -21,7 +21,7 @@ const dayOffset = (offset) => {
 
 describe("Tracker page", () => {
 	it("T-4: lists the current protocol's targets in the side column", async () => {
-		await startLocal();
+		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 
 		for (const name of ["cardio", "arms", "chest", "back"]) {
@@ -30,7 +30,7 @@ describe("Tracker page", () => {
 	});
 
 	it("renders exactly one column for today and no logged entries", async () => {
-		await startLocal();
+		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
 
@@ -39,7 +39,7 @@ describe("Tracker page", () => {
 	});
 
 	it("T-5: opens the target editor in the modal when a target is clicked", async () => {
-		await startLocal();
+		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 
 		await userEvent.click(await screen.findByText("arms"));
@@ -48,7 +48,7 @@ describe("Tracker page", () => {
 	});
 
 	it("T-8: shows a logged entry in its day's cell and its values as a string", async () => {
-		await startLocal();
+		await startGuest();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
@@ -62,7 +62,7 @@ describe("Tracker page", () => {
 	});
 
 	it("T-7: shows the recovery an entry leaves on the following days", async () => {
-		await startLocal();
+		await startGuest();
 		await saveEntry(dayOffset(-1), "standard-arms", {
 			date: dayOffset(-1),
 			targetId: "standard-arms",
@@ -86,7 +86,7 @@ describe("Tracker page", () => {
 	const notesBox = () => screen.getByRole("textbox", { name: "Notes" });
 
 	it("M-22: saving an untouched new entry writes nothing", async () => {
-		await startLocal();
+		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
 
@@ -97,7 +97,7 @@ describe("Tracker page", () => {
 	});
 
 	it("M-21: a level left untouched keeps its snapshot, a planned state included", async () => {
-		await startLocal();
+		await startGuest();
 		const level = { levelId: "arms-level-2", intensity: 2, recovery: 1, done: false };
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
@@ -120,7 +120,7 @@ describe("Tracker page", () => {
 	});
 
 	it("M-21: a metric added to the target later is not written to the entry by a level tap", async () => {
-		await startLocal();
+		await startGuest();
 		// The entry was saved while the target had two metrics (sets, reps); the third (kg) was added afterwards
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
@@ -144,7 +144,7 @@ describe("Tracker page", () => {
 	});
 
 	it("M-22: whitespace-only notes are dropped, and an entry left with nothing is removed", async () => {
-		await startLocal();
+		await startGuest();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
@@ -163,7 +163,7 @@ describe("Tracker page", () => {
 	});
 
 	it("M-17: deletes an entry from its menu", async () => {
-		await startLocal();
+		await startGuest();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
@@ -180,7 +180,7 @@ describe("Tracker page", () => {
 	});
 
 	it("D-1, D-2: duplicates an entry to another day: pick the day, then save", async () => {
-		await startLocal();
+		await startGuest();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
@@ -219,7 +219,7 @@ describe("Tracker page", () => {
 
 describe("Tracker sync indicator", () => {
 	it("says how many changes the server refused", async () => {
-		await startLocal();
+		await startGuest();
 		await db.outbox.update("protocol:standard", { rejected: true });
 		await db.meta.delete("mode"); // an account device: the indicator isn't "Sync disabled"
 		await db.meta.put({ key: "mode", value: "account" });
@@ -230,7 +230,7 @@ describe("Tracker sync indicator", () => {
 
 describe("Tracker table keyboard access (#115)", () => {
 	it("exposes the scrollable table as a focusable, named region", async () => {
-		await startLocal();
+		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 
 		const region = screen.getByRole("region", { name: "Tracker table" });

@@ -35,7 +35,7 @@ spec; before it, the code said program, field, param and log entry).
 | Details | An entry's lines. | `details` |
 | Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | `Line` (`values`, `done`) |
 | Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
-| Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTail` |
+| Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryTail` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 

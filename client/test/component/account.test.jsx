@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import Account from "@/containers/account";
 
 import { renderAt } from "./render.jsx";
-import { startAccount, startLocal, user } from "./seed.js";
+import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
 
 describe("Account page", () => {
@@ -91,7 +91,7 @@ describe("Account page", () => {
 				HttpResponse.json({ user: { id: "u1", name: "Ann", email: "a@example.com" }, token: "t" })
 			)
 		);
-		await startLocal();
+		await startGuest();
 		await renderAt(Account, { url: "/account" });
 
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));

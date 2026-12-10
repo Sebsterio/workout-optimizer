@@ -7,7 +7,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getPath, renderApp } from "./render.jsx";
-import { startLocal, target, withProtocol } from "./seed.js";
+import { startGuest, target, withProtocol } from "./seed.js";
 import { server } from "./server.js";
 
 // What the API returns for a library protocol
@@ -25,7 +25,7 @@ const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 
 describe("Protocols page, private list", () => {
 	it("P-1, P-3, P-7: lists the saved protocols with their actions; the only (standard) protocol can't be deleted", async () => {
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/private");
 
 		expect(screen.getByRole("heading", { name: "Protocols Page" })).toBeVisible();
@@ -39,14 +39,14 @@ describe("Protocols page, private list", () => {
 	});
 
 	it("P-1: redirects /protocols to the private list", async () => {
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols");
 		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
 		expect(getPath()).toBe("/protocols/private");
 	});
 
 	it("opens the protocol's editor at /protocols/<id>/edit when Edit is clicked", async () => {
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/private");
 		await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		expect(getPath()).toBe("/protocols/standard/edit");
@@ -54,14 +54,14 @@ describe("Protocols page, private list", () => {
 	});
 
 	it("shows the not-found view for a list that doesn't exist", async () => {
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/shared");
 		expect(screen.getByRole("heading", { name: "Page not found" })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
 	});
 
 	it("P-2, P-4, P-5: duplicates a protocol (new id, ' (copy)' name) and activates another", async () => {
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/private");
 		await userEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
 
@@ -79,7 +79,7 @@ describe("Protocols page, private list", () => {
 	});
 
 	it("P-6: deletes a protocol that isn't the last one", async () => {
-		await startLocal();
+		await startGuest();
 		await withProtocol("p1", { name: "Mine", targets: [] });
 		await renderApp("/protocols/private");
 		const row = (await screen.findByText("Mine")).closest(".snippet");
@@ -92,7 +92,7 @@ describe("Protocols page, private list", () => {
 	});
 
 	it("P-6, P-7: the only saved protocol reads Reset, asks like Delete, and the starter comes back", async () => {
-		await startLocal();
+		await startGuest();
 		const mine = "00000000-0000-4000-8000-0000000000c1";
 		await withProtocol(
 			mine,
@@ -130,7 +130,7 @@ describe("Protocols page, public list", () => {
 				return HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")]);
 			})
 		);
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/public");
 
 		expect(await screen.findByText("Strength 5x5")).toBeVisible();
@@ -149,7 +149,7 @@ describe("Protocols page, public list", () => {
 				return HttpResponse.json([]);
 			})
 		);
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/public");
 
 		await waitFor(() => expect(requests).toBe(1));
@@ -169,7 +169,7 @@ describe("Protocols page, public list", () => {
 				)
 			)
 		);
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/public");
 		expect(await screen.findByText("Library is down")).toBeVisible();
 	});
@@ -180,7 +180,7 @@ describe("Protocols page, public list", () => {
 				HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")])
 			)
 		);
-		await startLocal();
+		await startGuest();
 		await renderApp("/protocols/public");
 
 		await userEvent.click(await screen.findByRole("button", { name: "View" }));

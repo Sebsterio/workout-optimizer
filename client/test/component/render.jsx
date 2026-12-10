@@ -65,7 +65,7 @@ const settle = async (answered) => {
 };
 
 // Renders the real route table at `url`. Without a mode in the database the start guard would show the account page, so
-// seed the mode first (seed.js: `startLocal()`, `startAccount()`); `start: false` leaves the database empty to test
+// seed the mode first (seed.js: `startGuest()`, `startAccount()`); `start: false` leaves the database empty to test
 // the guard itself.
 export const renderApp = async (url = "/", { user = null } = {}) => {
 	const answered = answerSession(user);

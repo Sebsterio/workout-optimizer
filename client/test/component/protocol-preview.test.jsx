@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 
 import { renderAt } from "./render.jsx";
-import { startLocal } from "./seed.js";
+import { startGuest } from "./seed.js";
 
 const LIBRARY_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 const protocol = {
@@ -30,7 +30,7 @@ const protocol = {
 };
 
 const renderPreview = async () => {
-	await startLocal();
+	await startGuest();
 	await renderAt((props) => <ProtocolPreview protocol={protocol} {...props} />, {
 		url: "/protocols/public",
 	});

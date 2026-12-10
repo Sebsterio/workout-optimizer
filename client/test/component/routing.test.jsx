@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Guarded, RequireAccount, RequireStart, RouteErrorBoundary } from "@/containers/guards";
 
 import { getPath, renderApp, renderAt } from "./render.jsx";
-import { startAccount, startLocal, target, user, withProtocol } from "./seed.js";
+import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
 
 const notFound = () => screen.getByRole("heading", { name: "Page not found" });
 
 const withMyProtocol = async () => {
-	await startLocal();
+	await startGuest();
 	await withProtocol("p1", { name: "My protocol", targets: [target("standard-arms", "arms")] });
 };
 

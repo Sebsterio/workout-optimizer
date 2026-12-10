@@ -12,7 +12,7 @@ import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
 
 import { renderAt } from "./render.jsx";
-import { startLocal, withProtocol } from "./seed.js";
+import { startGuest, withProtocol } from "./seed.js";
 
 /** The fixed "today" of these tests: Thursday 2026-12-10, noon, local time. */
 export const TODAY = new Date(2026, 11, 10, 12, 0, 0);
@@ -130,7 +130,7 @@ export const PROTOCOL_ID = "00000000-0000-4000-8000-0000000000a1";
 
 /** The starter protocol, then `PROTOCOL_ID` as the current protocol. */
 export const seedTracker = async (targets = TARGETS) => {
-	await startLocal();
+	await startGuest();
 	await withProtocol(PROTOCOL_ID, { name: "Mine", sources: [], targets }, { current: true });
 };
 

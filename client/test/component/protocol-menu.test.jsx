@@ -6,7 +6,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { renderApp } from "./render.jsx";
-import { startAccount, startLocal, target, user, withProtocol } from "./seed.js";
+import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
 import { server } from "./server.js";
 
 const arms = target("standard-arms", "arms");
@@ -15,7 +15,7 @@ const protocol = { name: "My protocol", description: "Pull and push", targets: [
 
 const renderEditor = async ({ signedIn = true } = {}) => {
 	if (signedIn) await startAccount();
-	else await startLocal();
+	else await startGuest();
 	await withProtocol("p1", protocol);
 	await renderApp("/protocols/p1/edit", { user: signedIn ? user : null });
 	await screen.findByRole("heading", { name: "Edit Protocol" });
@@ -148,7 +148,7 @@ describe("Protocol editor, a protocol saved from the library", () => {
 	// Before step 10 editing a public protocol saved a customized copy under a new id and the URL followed it. A saved
 	// library protocol is now the user's own: edited in place.
 	it("P-13: is edited in place: the id, the URL and the name stay", async () => {
-		await startLocal();
+		await startGuest();
 		await withProtocol("5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4", { ...protocol, name: "Strength" });
 		await renderApp("/protocols/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/edit");
 		await userEvent.type(await screen.findByLabelText("Description:"), " edited");
