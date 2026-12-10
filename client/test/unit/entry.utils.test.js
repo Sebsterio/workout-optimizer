@@ -14,7 +14,7 @@ describe("entry.utils", () => {
 	});
 
 	it("getRecoveryLevelStyles gives the CSS custom properties", () => {
-		expect(getRecoveryLevelStyles({ initial: 5, today: 2 })).toEqual({
+		expect(getRecoveryLevelStyles({ initial: 5, today: 2, done: true })).toEqual({
 			"--background-width-multiplier": 5,
 			"--background-pos-x-multiplier": 3,
 		});

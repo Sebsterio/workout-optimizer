@@ -1,7 +1,7 @@
 // M4 step 10 (#96), moved to the entry model of ADR 0032 (#161): the pure helpers the tracker needs. The recovery tail
 // reads the entry's level snapshot (M-21), never the protocol's levels. The tail's precedence (T-9) is in entry-model.test.ts.
-// getCompletion (Done as a checkbox metric) and getDetailsString (one value per metric) are gone: the cell's text and
-// style are rebuilt on lines and levels in #162.
+// The cell's text (formatLine, T-8's value format kept) and completion class (getCompletion) are the bridge #161 leaves
+// until #162 rebuilds the cell.
 //
 // Contract these tests fix: @/data/entry-utils.ts, all pure
 //   getRecoveryLevel(date: "YYYY-MM-DD", entries: EntryData[], lookbackDays: number): { today, initial, done } | null
@@ -10,10 +10,15 @@
 //       then the most recent entry; `initial` is that level's recovery. Null when the entry on `date` has a level, or when
 //       no day leaves any recovery. An entry with level null casts nothing.
 //   recoveryTailDays(target, entries: EntryData[]): number     max(the levels' recovery, largest level.recovery among entries); 0 for none
-import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils.ts";
+import {
+	formatLine,
+	getCompletion,
+	getRecoveryLevel,
+	recoveryTailDays,
+} from "@/data/entry-utils.ts";
 import { describe, expect, it } from "vitest";
 
-import { TARGET_X, entryData, entryLevel, target } from "../support/builders.ts";
+import { TARGET_X, entryData, entryLevel, line, target } from "../support/builders.ts";
 
 /** An entry of TARGET_X with a done level of the given recovery. */
 const entry = (date: string, recovery: number, done = true) =>
@@ -134,5 +139,85 @@ describe("recoveryTailDays", () => {
 		const plain = entryData("2026-12-01", TARGET_X, { level: null });
 		expect(recoveryTailDays(target(TARGET_X, "Binary", { levels: [] }), [plain])).toBe(0);
 		expect(recoveryTailDays(arms, [plain])).toBe(2);
+	});
+});
+
+describe("formatLine", () => {
+	const metrics = [
+		{ id: "m-sets", label: "sets", type: "number" as const, default: 3 },
+		{ id: "m-reps", label: "reps", type: "number" as const, default: 10 },
+		{ id: "m-warm", label: "warm", type: "checkbox" as const, default: false },
+	];
+
+	it("T-8: joins the values with a dash", () => {
+		expect(
+			formatLine(line(true, { "m-sets": 3, "m-reps": 10 }), { metrics: metrics.slice(0, 2) })
+		).toBe("3-10");
+	});
+
+	it("T-8: shows checkboxes as Y or N", () => {
+		expect(
+			formatLine(line(true, { "m-sets": 3, "m-warm": true }), {
+				metrics: [metrics[0]!, metrics[2]!],
+			})
+		).toBe("3-Y");
+		expect(
+			formatLine(line(true, { "m-sets": 3, "m-warm": false }), {
+				metrics: [metrics[0]!, metrics[2]!],
+			})
+		).toBe("3-N");
+	});
+
+	it("T-8: follows the metrics' order, not the order of the line's keys", () => {
+		expect(formatLine(line(true, { "m-warm": true, "m-reps": 8, "m-sets": 4 }), { metrics })).toBe(
+			"4-8-Y"
+		);
+	});
+
+	it("T-8: does not show the value of a removed metric", () => {
+		expect(
+			formatLine(line(true, { "m-sets": 4, "m-gone": 99, "m-reps": 8 }), {
+				metrics: metrics.slice(0, 2),
+			})
+		).toBe("4-8");
+		expect(formatLine(line(true, { "m-gone": 99 }), { metrics })).toBe("");
+	});
+
+	it("T-8: a plan reads like a log", () => {
+		expect(
+			formatLine(line(false, { "m-sets": 4, "m-reps": 8 }), { metrics: metrics.slice(0, 2) })
+		).toBe("4-8");
+	});
+});
+
+describe("getCompletion", () => {
+	const lines = (...done: boolean[]) => done.map((d) => line(d));
+
+	it("T-6: with a level, the level's state decides, not the lines'", () => {
+		const done = entryData("2026-12-04", TARGET_X, {
+			details: lines(false),
+			level: entryLevel(2, 1, true),
+		});
+		const planned = entryData("2026-12-04", TARGET_X, {
+			details: lines(true),
+			level: entryLevel(2, 1, false),
+		});
+		expect(getCompletion(done)).toBe("done");
+		expect(getCompletion(planned)).toBe("planned");
+	});
+
+	it("T-8: with no level, all lines done is done, some is partial, none is planned", () => {
+		const of = (...done: boolean[]) =>
+			entryData("2026-12-04", TARGET_X, { details: lines(...done), level: null });
+		expect(getCompletion(of(true, true))).toBe("done");
+		expect(getCompletion(of(true, false))).toBe("partial");
+		expect(getCompletion(of(false, false))).toBe("planned");
+	});
+
+	it("T-8: is null without an entry, and for an entry with neither lines nor a level", () => {
+		expect(getCompletion(undefined)).toBeNull();
+		expect(
+			getCompletion(entryData("2026-12-04", TARGET_X, { details: [], level: null, notes: "x" }))
+		).toBeNull();
 	});
 });

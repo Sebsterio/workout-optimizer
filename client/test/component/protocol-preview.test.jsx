@@ -16,6 +16,8 @@ const protocol = {
 	author: "Bob",
 	description: "Five sets of five",
 	publishedAt: "2024-05-01T00:00:00.000Z",
+	allowRepublish: true,
+	sources: [],
 	targets: [
 		{
 			id: "6c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5",

@@ -57,7 +57,7 @@ describe("Edit Target modal", () => {
 		expect(name).toHaveValue("arms");
 	});
 
-	it("adds a metric with a stable id before the 'done' box and keeps it when saved", async () => {
+	it("adds a metric with a stable id, typed as a number with default 1, and keeps it when saved", async () => {
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
 		await userEvent.click(screen.getByRole("button", { name: "New metric" }));
@@ -65,8 +65,9 @@ describe("Edit Target modal", () => {
 
 		await waitFor(async () => {
 			const saved = (await savedProtocol("p1")).data.targets[0];
-			expect(saved.metrics.map((p) => p.label)).toEqual(["sets", "new", "done"]);
-			expect(saved.metrics[1].id).toMatch(/^[A-Za-z0-9_-]{1,36}$/);
+			expect(saved.metrics.map((p) => p.label)).toEqual(["sets", "warm", "new"]);
+			expect(saved.metrics[2]).toMatchObject({ type: "number", default: 1 });
+			expect(saved.metrics[2].id).toMatch(/^[A-Za-z0-9_-]{1,36}$/);
 		});
 	});
 });

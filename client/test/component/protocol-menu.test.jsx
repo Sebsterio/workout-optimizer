@@ -119,9 +119,10 @@ describe("Protocol editor, publishing (#121)", () => {
 
 		const published = await screen.findByRole("button", { name: "Published" });
 		expect(published).toBeDisabled();
-		expect(received).toMatchObject({ name: "My protocol", description: "Pull and push" });
+		expect(received.protocol).toMatchObject({ name: "My protocol", description: "Pull and push" });
+		expect(received.allowRepublish).toBe(true);
 		expect(received.id).toBeUndefined();
-		expect(received.targets.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
+		expect(received.protocol.targets.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
 	});
 
 	it("shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
