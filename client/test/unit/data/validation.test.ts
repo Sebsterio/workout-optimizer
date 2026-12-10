@@ -8,7 +8,7 @@
 //   duplicateTarget cuts the base name so that name + " (copy)" is at most 50, and adds nothing at 30 targets;
 //   addTarget adds nothing at 30 targets (MAX_TARGETS).
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/entries.ts";
 import { MAX_TARGETS, addTarget, duplicateTarget } from "@/data/protocol-targets.ts";
 import { duplicateProtocol, saveProtocol } from "@/data/protocols.ts";
 import { ProtocolData } from "@workout-optimizer/shared";

@@ -173,7 +173,7 @@ describe("one refused record doesn't stop the sync", () => {
 		refuseLongNotes();
 		harness.start();
 		await syncNow();
-		const { saveEntry } = await import("@/data/log.ts");
+		const { saveEntry } = await import("@/data/entries.ts");
 		await saveEntry(DATE, TARGET_X, logData(DATE, TARGET_X));
 		expect((await db.outbox.get(`entry:${DATE}:${TARGET_X}`))?.rejected).toBeUndefined();
 		await syncNow();
@@ -302,7 +302,7 @@ describe("defaults never overwrite the account's own records", () => {
 
 	it("a device with an unchanged starter and an entry signs in: the account's edited starter and current protocol survive", async () => {
 		await ensureStarter(); // first start, floor-stamped
-		const { saveEntry } = await import("@/data/log.ts");
+		const { saveEntry } = await import("@/data/entries.ts");
 		await saveEntry(DATE, "standard-arms", logData(DATE, "standard-arms"));
 		const edited = { ...protocolData("Edited starter"), description: "mine" };
 		fake.seed({

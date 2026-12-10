@@ -14,7 +14,7 @@
 //                         countPending(database = db): Promise<number> (the outbox size)
 import { db } from "@/data/db.ts";
 import { clearLocalData, enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
-import { saveEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/entries.ts";
 import { countPending, getCursor, getMode, getNode, setCursor, setMode } from "@/data/meta.ts";
 import {
 	deleteProtocol,

@@ -1,6 +1,6 @@
 import type { ModalData, ModalMode } from "@/contexts/modal";
-import { getCompletion, getDetailsString } from "@/data/log-utils";
-import type { RecoveryLevel } from "@/data/log-utils";
+import { getCompletion, getDetailsString } from "@/data/entry-utils";
+import type { RecoveryLevel } from "@/data/entry-utils";
 import type { CSSProperties } from "react";
 
 import type { EntryCell } from "@/containers/entry-modal/entry-modal";

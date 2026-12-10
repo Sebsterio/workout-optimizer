@@ -1,6 +1,6 @@
 import { useReport } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import { saveEntry } from "@/data/log";
+import { saveEntry } from "@/data/entries";
 import type { EntryData } from "@workout-optimizer/shared";
 
 import EntryModal from "./entry-modal";

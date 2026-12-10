@@ -1,4 +1,4 @@
-import type { RecoveryLevel } from "@/data/log-utils";
+import type { RecoveryLevel } from "@/data/entry-utils";
 import type { CSSProperties } from "react";
 
 export const getIntensity = (intensity: number | undefined) =>

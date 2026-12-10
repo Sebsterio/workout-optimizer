@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { recoveryTailDays } from "./log-utils.ts";
+import { recoveryTailDays } from "./entry-utils.ts";
 import type { Target } from "./protocol-targets.ts";
 import { putEntry, write } from "./write.ts";
 

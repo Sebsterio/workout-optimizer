@@ -15,7 +15,7 @@
 // The service talks to the API through `call(sync, { body: { cursor, changes } })` (client/src/api/call.ts).
 // Every test here uses an in-memory fake of POST /api/sync (support/fake-sync-server.ts).
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/entries.ts";
 import { countPending } from "@/data/meta.ts";
 import { deleteProtocol, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";

@@ -1,7 +1,7 @@
 // M4 step 10 (#96): the pure helpers the tracker needs, ported from log.selectors.js (recovery level) and entry.utils.js
 // (completion, details string) to the record model: an entry has ONE value per metric, keyed by the metric's id.
 //
-// Contract these tests fix: @/data/log-utils.ts, all pure
+// Contract these tests fix: @/data/entry-utils.ts, all pure
 //   getRecoveryLevel(date: "YYYY-MM-DD", entries: EntryData[], lookbackDays: number): { today: number; initial: number } | null
 //       `entries` are one target's entries (any dates). Looks at the days 1..lookbackDays before `date` (not `date`
 //       itself); an entry `i` days back with `recovery` r leaves r - i + 1 days of recovery today. The largest wins and the most
@@ -18,7 +18,7 @@ import {
 	getDetailsString,
 	getRecoveryLevel,
 	recoveryTailDays,
-} from "@/data/log-utils.ts";
+} from "@/data/entry-utils.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, logData, target } from "../support/builders.ts";

@@ -2,7 +2,7 @@
 // look-back derived from the entries (maxCustomRest is gone).
 //
 // Contract these tests fix:
-//   @/data/log.ts
+//   @/data/entries.ts
 //     saveEntry(date: "YYYY-MM-DD", targetId, data: EntryData | null, database = db): Promise<void>
 //         id = `${date}:${targetId}`; the row also has `date` and `targetId` (indexes date, targetId, [targetId+date]);
 //         null writes a tombstone (deleted: true, no data, date and targetId kept)
@@ -13,7 +13,7 @@
 //         = max(the target's levels' recovery, the largest `recovery` among the target's live entries); 0 for none.
 //   Hooks (useLiveQuery wrappers): useEntries(fromDate, toDate), useEntry(date, targetId), useRecoveryTail(target).
 import { db } from "@/data/db.ts";
-import { getEntry, getRecoveryTail, listEntries, saveEntry } from "@/data/log.ts";
+import { getEntry, getRecoveryTail, listEntries, saveEntry } from "@/data/entries.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, TARGET_Y, logData, target } from "../support/builders.ts";

@@ -6,8 +6,8 @@
 // give them (`deleteProtocol(id, db, { deleteData })`, `saveProtocol(id, data, db, { deleteEntriesOf })`). The test
 // data is built here: support/builders.ts still has the flat shape and belongs to the existing tests.
 import { db } from "@/data/db.ts";
-import { getRecoveryLevel } from "@/data/log-utils.ts";
-import { getEntry, saveEntry } from "@/data/log.ts";
+import { getRecoveryLevel } from "@/data/entry-utils.ts";
+import { getEntry, saveEntry } from "@/data/entries.ts";
 import { deleteProtocol, getProtocol, saveProtocol } from "@/data/protocols.ts";
 import type { EntryData } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";

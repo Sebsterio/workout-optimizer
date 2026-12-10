@@ -3,7 +3,7 @@
 // finders for the tracker's cells. Written before the code (#161, #162, #163): the shapes and the accessible names are
 // the ones the issues build to (see the brief of #160).
 import { db } from "@/data/db.ts";
-import { getEntry, saveEntry } from "@/data/log.ts";
+import { getEntry, saveEntry } from "@/data/entries.ts";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, vi } from "vitest";

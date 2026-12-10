@@ -1,4 +1,4 @@
-import { getRecoveryLevel, recoveryTailDays } from "@/data/log-utils";
+import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@workout-optimizer/shared";
 

@@ -13,7 +13,7 @@
 //     refused, set aside).
 import { db } from "@/data/db.ts";
 import { enqueueAll } from "@/data/local-data.ts";
-import { saveEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/entries.ts";
 import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
 import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
