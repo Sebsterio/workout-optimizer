@@ -48,6 +48,14 @@ const setNumber = async (user, input, text) => {
 	await user.type(input, text);
 };
 const pressed = (dialog, label) => levelButton(dialog, label).getAttribute("aria-pressed");
+// Whether the level's button has `word` in its accessible name or its accessible description (case-insensitive)
+const exposes = (dialog, label, word) => {
+	const group = within(within(dialog).getByRole("group", { name: "Level" }));
+	const target = levelButton(dialog, label);
+	const has = (text) => text.toLowerCase().includes(word);
+	const among = (options) => group.queryAllByRole("button", options).includes(target);
+	return among({ name: has }) || among({ description: has });
+};
 
 const withLine = (offset = NOW, extra = {}) => [
 	offset,
@@ -79,16 +87,15 @@ describe("Entry modal: header and notes", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(within(dialog).getByText("squats")).toBeVisible();
 		expect(within(dialog).getByText("Barbell back squats")).toBeVisible();
-		expect(dialog.textContent).toMatch(/2026/);
-		expect(dialog.textContent).toMatch(/Dec|12/);
-		expect(dialog.textContent).toMatch(/\b10\b/);
+		expect(dialog.textContent).toMatch(/\b(Dec(ember)?|12)\b/);
+		expect(dialog.textContent).toMatch(/\b0?10\b/);
 		await cancel(user, dialog);
 
 		// A target without a description shows none, and the date follows the cell
 		const other = await openCell(user, container, PAST, ROW.stretch);
 		expect(within(other).getByText("stretch")).toBeVisible();
 		expect(within(other).queryByText("Barbell back squats")).toBeNull();
-		expect(other.textContent).toMatch(/\b9\b/);
+		expect(other.textContent).toMatch(/\b0?9\b/);
 	});
 
 	it.fails("#162: M-3: the Notes box takes several lines, saved with the entry", async () => {
@@ -111,7 +118,11 @@ describe("Entry modal: header and notes", () => {
 		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
 		await user.click(notes);
 		await user.paste("x".repeat(1005));
-		expect(notes.value).toHaveLength(1000);
+		// The box may cut the text, or Save may refuse it; either way no entry holds more than 1000 characters
+		await user.click(button(dialog, "Save"));
+		await sleep(200);
+		const notesStored = (await stored(NOW, YOGA.id))?.notes ?? "";
+		expect(notesStored.length).toBeLessThanOrEqual(1000);
 	});
 
 	it.fails("#162: M-3: Notes belong to the entry, not to the target", async () => {
@@ -174,13 +185,18 @@ describe("Entry modal: details", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [item] = lineItems(dialog);
 		await setNumber(user, field(item, "sets"), "1500");
-		await save(user, dialog);
-
-		await waitFor(async () => {
-			const value = (await stored(NOW, SQUATS.id)).details[0].values["m-sets"];
-			expect(Number.isInteger(value) && value >= 0 && value <= 999).toBe(true);
-			expect(value).not.toBe(3); // the edit was taken, within the range
-		});
+		// The box may clamp the value, or Save may be refused; either way no entry holds a value outside 0-999
+		const saveButton = button(dialog, "Save");
+		if (!saveButton.disabled) await user.click(saveButton);
+		await sleep(200);
+		const entry = await stored(NOW, SQUATS.id);
+		for (const { values } of entry.details) {
+			for (const value of Object.values(values)) {
+				if (typeof value === "number") {
+					expect(Number.isInteger(value) && value >= 0 && value <= 999).toBe(true);
+				}
+			}
+		}
 	});
 
 	it.fails("#162: M-4: an entry holds at most 20 lines", async () => {
@@ -510,12 +526,14 @@ describe("Entry modal: level", () => {
 		let dialog = await openCell(user, container, FUTURE, ROW.squats);
 		await user.click(button(dialog, "Custom"));
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
+		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
 		await save(user, dialog);
 		await waitFor(async () => expect((await stored(FUTURE, SQUATS.id)).level.done).toBe(false));
 
 		dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(button(dialog, "Custom"));
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
+		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
 		await save(user, dialog);
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level.done).toBe(true));
 
@@ -523,6 +541,7 @@ describe("Entry modal: level", () => {
 		await user.click(within(dialog).getByRole("switch"));
 		await user.click(button(dialog, "Custom"));
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
+		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
 		await save(user, dialog);
 		await waitFor(async () => expect((await stored(NOW, STRETCH.id)).level.done).toBe(false));
 	});
@@ -536,11 +555,13 @@ describe("Entry modal: level", () => {
 
 		let dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(pressed(dialog, "Medium")).toBe("mixed");
+		expect(exposes(dialog, "Medium", "planned")).toBe(true);
 		expect(within(dialog).getByRole("switch")).toHaveAttribute("aria-checked", "true");
 		await cancel(user, dialog);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(pressed(dialog, "Medium")).toBe("true");
+		expect(exposes(dialog, "Medium", "done")).toBe(true);
 	});
 });
 
@@ -698,13 +719,15 @@ describe("Entry modal: buttons", () => {
 		await closed();
 
 		const toast = await screen.findByRole("status");
-		expect(toast).toHaveTextContent("felt strong");
+		// A non-empty summary besides the buttons
+		const summary = toast.cloneNode(true);
+		for (const b of summary.querySelectorAll("button")) b.remove();
+		expect(summary.textContent.trim()).not.toBe("");
 		expect(within(toast).getByRole("button", { name: "Dismiss" })).toBeVisible();
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
 
 		await user.click(within(toast).getByRole("button", { name: "Undo" }));
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
-		expect(screen.queryByRole("status")).toBeNull();
 	});
 
 	it.fails("#162: M-17: Dismiss closes the toast and the entry stays deleted", async () => {

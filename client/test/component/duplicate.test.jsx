@@ -75,7 +75,7 @@ describe("Duplicate", () => {
 
 		const dialog = await screen.findByRole("dialog");
 		expect(within(dialog).getByText("squats")).toBeVisible();
-		expect(dialog.textContent).toMatch(/\b9\b/); // yesterday, the 9th
+		expect(dialog.textContent).toMatch(/\b0?9\b/); // yesterday, the 9th
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
 	});
 

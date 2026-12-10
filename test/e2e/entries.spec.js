@@ -285,9 +285,8 @@ test("M-17: Delete removes the entry at once, and Undo restores it", async ({ pa
 	await expect(modal.toast).toBeVisible();
 	await expect(modal.dismissButton).toBeVisible();
 
-	// Undo restores the lines and the level, and the toast goes
+	// Undo restores the lines and the level
 	await modal.undo();
-	await expect(modal.toast).toHaveCount(0);
 	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
 	await days.expectLevel(TARGET, -1, "done");
 

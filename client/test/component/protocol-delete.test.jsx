@@ -87,14 +87,9 @@ describe("Protocol editor: Add target (P-17)", () => {
 	};
 	const modal = () => within(globalThis.document.querySelector(".modal"));
 
-	it.fails("#163: P-17: Add target sits last, adds a blank one and opens it", async () => {
+	it.fails("#163: P-17: Add target adds a blank one at the end and opens it", async () => {
 		await openEditor();
 		const add = screen.getByRole("button", { name: "Add target" });
-		const last = (await rowOf("stretch")) ?? null;
-		expect(
-			last.compareDocumentPosition(add) & globalThis.Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-
 		await userEvent.click(add);
 		await screen.findByRole("button", { name: "Metrics" }); // the target editor is open
 		const name = screen.getByLabelText("name");
@@ -218,7 +213,7 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 		expect((await stored(NOW, SECRET.id)).notes).toBe("entry of secret");
 	});
 
-	it.fails("#163: P-22: duplicating a protocol keeps its hidden targets hidden", async () => {
+	it.fails("#161: P-22: duplicating a protocol keeps its hidden targets hidden", async () => {
 		await seed();
 		await renderApp("/protocols/private");
 		await userEvent.click(

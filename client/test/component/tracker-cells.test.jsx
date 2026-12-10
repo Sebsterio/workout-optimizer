@@ -70,21 +70,20 @@ describe("Tracker cells: level", () => {
 		expect(attrOf(cellWrapper(container, NOW, ROW.yoga), "data-level")).toBeNull();
 	});
 
-	it.fails("#162: T-6: the cell's style shows the level's intensity", async () => {
+	it.fails("#162: T-6: the cell marks the level's intensity", async () => {
 		const { container } = await setupTracker([
 			[NOW, SQUATS.id, { level: entryLevel({ intensity: 1, recovery: 0, done: true }) }],
 			[NOW, STRETCH.id, { level: entryLevel({ intensity: 3, recovery: 0, done: true }) }],
 			[NOW, YOGA.id, { level: entryLevel({ intensity: 1, recovery: 0, done: true }) }],
 		]);
 
-		const weak = cellWrapper(container, NOW, ROW.squats);
-		const strong = cellWrapper(container, NOW, ROW.stretch);
-		const weakToo = cellWrapper(container, NOW, ROW.yoga);
-		// The same level state, so a different look can come only from the intensity (the markup stands for the style)
-		expect(attrOf(weak, "data-level")).toBe("done");
-		expect(attrOf(strong, "data-level")).toBe("done");
-		expect(weak.innerHTML).not.toBe(strong.innerHTML);
-		expect(weak.innerHTML).toBe(weakToo.innerHTML);
+		// The contract marker: data-intensity holds the entry's snapshot intensity
+		const intensityOf = (row) => attrOf(cellWrapper(container, NOW, row), "data-intensity");
+		expect(intensityOf(ROW.squats)).toBe("1");
+		expect(intensityOf(ROW.stretch)).toBe("3");
+		expect(intensityOf(ROW.yoga)).toBe("1");
+		// A cell without a level has no intensity
+		expect(intensityOf(ROW.plain)).toBeNull();
 	});
 });
 

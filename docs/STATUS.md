@@ -16,8 +16,8 @@ including the evidence behind each line, is in [LOG.md](LOG.md).
 ## Next step
 #161, the entry model in the schema, server, sync and data layer; then a planned stop for the user's review.
 Decisions from the stop after #159: #164 updates the spec's "today" notes; #161 renames `log.ts`, `log-utils.ts` and
-`logChange`; the guard-edit fix for `run.mjs status` is the user's (#170). To try the app, use guest mode (ADR 0032, Storage); after the run, the user
-connects a fresh dev database. Then plan M4b.
+`logChange`; the guard-edit fix for `run.mjs status` is the user's (#170). To try the app, use guest mode (ADR
+0032, Storage); after the run, the user connects a fresh dev database. Then plan M4b.
 
 ## Open follow-ups
 - M4 leftovers: #125 (health-check ping timeout test); #128 (cap log-entry params) moves into M4a's #161.
