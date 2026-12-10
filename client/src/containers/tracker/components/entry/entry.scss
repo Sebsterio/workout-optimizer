@@ -5,11 +5,11 @@
 $active: rgb(110 221 175);
 $neutral: rgb(212 220 250);
 $neutral-1: color.adjust($neutral, $lightness: 1.5);
+$active-light: color.mix($active, $neutral, 45%);
 
 // exercise text
 $done: rgb(36 36 36);
-$partial: rgb(102 102 102);
-$planned: $partial;
+$planned: rgb(102 102 102);
 
 .entry {
 	// vars derived from recoveryLevel
@@ -38,14 +38,27 @@ $planned: $partial;
 		box-shadow: 2px 2px 6px 0 rgb(0 0 0 / 40%);
 	}
 
+	// A planned level and its tail look outlined, a done one filled (T-6, T-7). Minimal until M4b's tokens.
 	&--recovery {
 		background: linear-gradient(to right, $active, $neutral);
 		background-size: calc(var(--background-width-multiplier) * var(--cell-size)) 100%;
 		background-position-x: calc(var(--background-pos-x-multiplier) * var(--cell-size) * -1);
 	}
 
+	&--recovery-planned {
+		background-image: linear-gradient(to right, $active-light, $neutral);
+		outline: 1px dashed $active;
+		outline-offset: -1px;
+	}
+
 	&--activity {
 		background: $active;
+	}
+
+	&--planned {
+		background: $neutral;
+		outline: 2px solid $active;
+		outline-offset: -2px;
 	}
 
 	&--selecting {
@@ -104,18 +117,19 @@ $planned: $partial;
 		justify-content: center;
 		align-items: center;
 		white-space: nowrap;
+	}
 
-		&--planned {
+	// One text line per line: logs and plans in different font styles (T-8)
+	&__line {
+		line-height: 1.1;
+
+		&--plan {
 			color: $planned;
-			// font-style: italic;
+			font-style: italic;
 			font-weight: 300;
 		}
 
-		&--partial {
-			color: $partial;
-		}
-
-		&--done {
+		&--log {
 			color: $done;
 			text-shadow:
 				-1px -1px 1px rgb(0 0 0 / 20%),

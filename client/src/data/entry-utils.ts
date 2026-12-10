@@ -51,27 +51,19 @@ export function getRecoveryLevel(
 	return best;
 }
 
-/**
- * One line's text in the cell (T-8): the values of the target's current metrics in the metric order, joined with "-",
- * checkboxes as Y or N ("3-10-Y"). A value of a removed metric isn't shown (M-21). A missing value is skipped.
- */
-export const formatLine = (line: Line, target: Pick<Target, "metrics">): string =>
-	target.metrics
-		.filter((m) => m.id in line.values)
-		.map((m) => line.values[m.id])
-		.map((value) => (value === true ? "Y" : value === false ? "N" : String(value)))
-		.join("-");
+/** A value the line doesn't have shows as this (T-8). */
+export const MISSING_VALUE = "?";
 
 /**
- * The class of the cell's details text, from the lines only: all done is "done", some "partial", none "planned". Details
- * and level are independent (general.md, "Two independent systems"), so the level never decides it. Null with no lines.
+ * One line's text in the cell (T-8): the values of the target's current metrics in the metric order, joined with "-",
+ * checkboxes as Y or N ("3-10-Y"), and a value the line doesn't have as "?" ("3-?-20"). A value of a removed metric
+ * isn't shown (M-21), so a target with no metrics shows no text.
  */
-export function getCompletion(
-	entry: EntryData | null | undefined
-): "done" | "partial" | "planned" | null {
-	if (!entry) return null;
-	if (!entry.details.length) return null;
-	const done = entry.details.filter((l) => l.done).length;
-	if (done === entry.details.length) return "done";
-	return done > 0 ? "partial" : "planned";
+export const formatLine = (line: Line, target: Pick<Target, "metrics">): string =>
+	target.metrics.map((m) => valueText(line.values[m.id])).join("-");
+
+function valueText(value: Line["values"][string] | undefined): string {
+	if (value === undefined) return MISSING_VALUE;
+	if (typeof value === "boolean") return value ? "Y" : "N";
+	return String(value);
 }

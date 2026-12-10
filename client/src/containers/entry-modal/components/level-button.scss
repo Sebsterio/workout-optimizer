@@ -1,3 +1,4 @@
+// Minimal until M4b adds the tokens for the planned and done states (M-11: half-selected, fully selected)
 .level-button {
 	flex: 0 25%;
 	margin: 0 2px;
@@ -10,8 +11,17 @@
 	background: transparent;
 	border: var(--border) solid red;
 
-	&--current {
+	&--planned {
+		background: linear-gradient(to right, rgb(250 226 226) 50%, transparent 50%);
+	}
+
+	&--done {
 		background-color: rgb(250 226 226);
+	}
+
+	&--level-0 {
+		--border: 1px;
+		border-style: dashed;
 	}
 
 	&--level-1 {

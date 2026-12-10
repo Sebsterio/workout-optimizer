@@ -1,7 +1,7 @@
 // Shared helpers of the acceptance tests for the entry model (#160): a fixed "today", a protocol with the target shapes
 // the tests need (ADR 0032 shapes: sources, hidden, metric defaults), entries seeded in the new record shape, and
-// finders for the tracker's cells. Written before the code (#161, #162, #163): the shapes and the accessible names are
-// the ones the issues build to (see the brief of #160).
+// finders for the tracker's cells. Written before the code (#161, #162, #163), to the shapes and accessible names of
+// #160's brief.
 import { db } from "@/data/db.ts";
 import { getEntry, saveEntry } from "@/data/entries.ts";
 import { act, screen, within } from "@testing-library/react";

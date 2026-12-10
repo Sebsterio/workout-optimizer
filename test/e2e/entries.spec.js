@@ -1,19 +1,12 @@
 // The Entry modal journeys (M4a #160, acceptance tests for the spec in docs/spec/tracker.md). The modal, the tracker's
-// cell display and Duplicate are built by #162: until then each journey is an expected failure (`test.fail()`), and it
-// should pass unchanged when #162 lands. Every journey runs on the starter protocol's "arms" target: three number
-// metrics (sets, reps, kg; defaults 1, 10, 20) and the levels Light, Medium and Hard (recoveries 0, 1 and 2 days).
+// cell display and Duplicate were built by #162. Every journey runs on the starter protocol's "arms" target: three
+// number metrics (sets, reps, kg; defaults 1, 10, 20) and the levels Light, Medium and Hard (recoveries 0, 1 and 2 days).
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ApiLog } from "./pages/network.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
-
-const ISSUE = "https://github.com/Sebsterio/workout-optimizer/issues/162";
-const expectedToFail = () => {
-	test.fail();
-	test.info().annotations.push({ type: "issue", description: ISSUE });
-};
 
 const TARGET = "arms";
 
@@ -36,7 +29,6 @@ async function addLogWith(modal, index, [sets, reps, kg]) {
 test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a level, which survive a reload", async ({
 	page,
 }) => {
-	expectedToFail();
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
@@ -89,7 +81,6 @@ test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a
 test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan with the switch, then a log, then Clear level", async ({
 	page,
 }) => {
-	expectedToFail();
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
@@ -153,7 +144,6 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 test("M-6, M-8, M-9, M-12, M-20, T-8: a future plan stays a plan when the clock moves on, and is then ticked done", async ({
 	page,
 }) => {
-	expectedToFail();
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await page.clock.install({ time: new Date("2026-12-10T10:00:00Z") });
@@ -192,7 +182,6 @@ test("M-6, M-8, M-9, M-12, M-20, T-8: a future plan stays a plan when the clock 
 test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, and Cancel leaves the destination as it was", async ({
 	page,
 }) => {
-	expectedToFail();
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
@@ -257,7 +246,6 @@ test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, an
 });
 
 test("M-17: Delete removes the entry at once, and Undo restores it", async ({ page }) => {
-	expectedToFail();
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
@@ -311,7 +299,6 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 	newContext,
 	watch,
 }) => {
-	expectedToFail();
 	const account = new AccountPage(page);
 	const api = new ApiLog(page);
 	const tracker = new TrackerPage(page);
