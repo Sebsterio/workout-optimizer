@@ -2,6 +2,8 @@
 // (an entry refers to its target by id), not by object identity.
 import type { ProtocolData } from "@workout-optimizer/shared";
 
+import { truncate } from "@/utils/text";
+
 export type Target = ProtocolData["targets"][number];
 
 /** A protocol has at most this many targets (shared/src/sync.ts). */
@@ -27,7 +29,7 @@ export function duplicateTarget(targets: Target[], targetId: string): Target[] {
 	const index = targets.findIndex((f) => f.id === targetId);
 	const original = targets[index];
 	if (!original || targets.length >= MAX_TARGETS) return [...targets];
-	const name = original.name.slice(0, MAX_TARGET_NAME - COPY_SUFFIX.length) + COPY_SUFFIX;
+	const name = truncate(original.name, MAX_TARGET_NAME - COPY_SUFFIX.length) + COPY_SUFFIX;
 	const copy: Target = { ...original, id: crypto.randomUUID(), name };
 	return [...targets.slice(0, index), copy, ...targets.slice(index)];
 }

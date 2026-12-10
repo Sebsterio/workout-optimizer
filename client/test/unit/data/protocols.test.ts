@@ -2,9 +2,10 @@
 //
 // Contract these tests fix:
 //   @/data/protocols.ts
-//     saveProtocol(id, data: ProtocolData, database = db): Promise<void>
-//     deleteProtocol(id, database = db): Promise<void>          tombstone; if it was the current protocol, switches
-//                                                              (see below) in the same transaction
+//     saveProtocol(id, data: ProtocolData, database = db, options = {}): Promise<void>
+//     deleteProtocol(id, database = db, options = {}): Promise<void>   tombstone; if it was the current protocol, switches
+//                                                              (see below) in the same transaction. The options
+//                                                              (`deleteData`, `deleteEntriesOf`) are tested in entry-model.test.ts
 //     setCurrentProtocol(id, database = db): Promise<void>      writes the settings record { currentProtocolId: id }
 //     duplicateProtocol(id, database = db): Promise<string>     the new protocol's id (a UUID)
 //     saveLibraryProtocol(pub: PublicProtocol, database = db): Promise<void>
@@ -38,6 +39,8 @@ import { ID_A, ID_B, ID_C, TARGET_X, TARGET_Y, protocolData, target } from "../s
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
+
+type Source = ProtocolData["sources"][number];
 
 const names = async () => (await listSavedProtocols()).map((p) => p.name);
 
@@ -182,6 +185,22 @@ describe("duplicating a protocol", () => {
 		expect(copy.targets.map((f) => f.id)).toEqual([TARGET_X, TARGET_Y]);
 	});
 
+	it("P-5: a long name is cut to fit, and never at the middle of an emoji", async () => {
+		const name = `${"a".repeat(92)}\u{1F600}${"b".repeat(6)}`; // 100 characters, the emoji across the cut at 93
+		await saveProtocol(ID_A, protocolData(name));
+		const copy = (await getProtocol(await duplicateProtocol(ID_A)))!;
+		expect(copy.name).toBe(`${"a".repeat(92)} (copy)`);
+	});
+
+	it("P-5, P-14, P-22: copies the sources and the hidden flags with the targets", async () => {
+		const sources = [{ id: ID_C, name: "Shared", author: "Sam", allowRepublish: false }];
+		const targets = [target(TARGET_X, "Arms"), target(TARGET_Y, "Legs", { hidden: true })];
+		await saveProtocol(ID_A, { ...protocolData("Alpha", targets), sources });
+		const copy = (await getProtocol(await duplicateProtocol(ID_A)))!;
+		expect(copy.sources).toEqual(sources);
+		expect(copy.targets.map((t) => t.hidden)).toEqual([undefined, true]);
+	});
+
 	it("leaves the original alone and queues the copy", async () => {
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		const original = await db.protocols.get(ID_A);
@@ -198,9 +217,17 @@ describe("saving a library protocol", () => {
 		id: ID_C,
 		author: "Sam",
 		publishedAt: "2026-12-01T10:00:00.000Z",
+		allowRepublish: true,
 	};
+	const source = (n: number, overrides: Partial<Source> = {}): Source => ({
+		id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+		name: `Source ${n}`,
+		author: "Ann",
+		allowRepublish: true,
+		...overrides,
+	});
 
-	it("creates a protocol record with the library copy's id, so 'saved' means a record with that id exists", async () => {
+	it("P-13: creates a protocol record with the library copy's id, so 'saved' means a record with that id exists", async () => {
 		await saveLibraryProtocol(published);
 		const record = (await db.protocols.get(ID_C))!;
 		expect(record.deleted).toBe(false);
@@ -208,19 +235,66 @@ describe("saving a library protocol", () => {
 		expect(await db.outbox.get(`protocol:${ID_C}`)).toBeDefined();
 	});
 
-	it("keeps the target ids and stores only the protocol data (no id, author or publication time)", async () => {
+	it("P-13: keeps the target ids and stores only the protocol data (no id, author or publication time)", async () => {
 		await saveLibraryProtocol(published);
 		const data = (await db.protocols.get(ID_C))!.data!;
 		expect(data.targets.map((f) => f.id)).toEqual([TARGET_X]);
-		expect(Object.keys(data).sort()).toEqual(["description", "name", "targets"]);
+		expect(Object.keys(data).sort()).toEqual(["description", "name", "sources", "targets"]);
 		expect(ProtocolData.safeParse(data).success).toBe(true);
 	});
 
-	it("is the user's own protocol afterwards: editing changes it in place, saving it again adds no second record", async () => {
+	it("P-13: is the user's own protocol afterwards: editing changes it in place, saving it again adds no second record", async () => {
 		await saveLibraryProtocol(published);
 		await saveProtocol(ID_C, protocolData("Shared, edited", [target(TARGET_X, "Arms")]));
 		await saveLibraryProtocol(published);
 		expect(await db.protocols.where("id").equals(ID_C).count()).toBe(1);
 		expect(await db.protocols.count()).toBe(1);
+	});
+
+	it("P-14: the new protocol's only source is the copy, with its id, name, author and republish permission", async () => {
+		await saveLibraryProtocol(published);
+		expect((await getProtocol(ID_C))?.sources).toEqual([
+			{ id: ID_C, name: "Shared", author: "Sam", allowRepublish: true },
+		]);
+		await saveLibraryProtocol({ ...published, id: ID_B, allowRepublish: false });
+		expect((await getProtocol(ID_B))?.sources).toEqual([
+			{ id: ID_B, name: "Shared", author: "Sam", allowRepublish: false },
+		]);
+	});
+
+	it("P-14: a copy that was itself imported keeps its sources, and the copy goes at the end", async () => {
+		const own = [source(1), source(2, { allowRepublish: true })];
+		await saveLibraryProtocol({ ...published, sources: own });
+		expect((await getProtocol(ID_C))?.sources).toEqual([
+			...own,
+			{ id: ID_C, name: "Shared", author: "Sam", allowRepublish: true },
+		]);
+	});
+
+	it("P-14: past 20 sources the oldest after the first goes, so the original and the 19 newest stay", async () => {
+		const own = Array.from({ length: 20 }, (_, i) => source(i + 1)); // 20 sources: the copy makes 21
+		await saveLibraryProtocol({ ...published, sources: own });
+		const { sources } = (await getProtocol(ID_C))!;
+		expect(sources).toHaveLength(20);
+		expect(sources[0]).toEqual(own[0]); // the original stays
+		expect(sources.slice(1, 19)).toEqual(own.slice(2)); // the second one went; 3 to 20 stay
+		expect(sources[19]).toEqual({ id: ID_C, name: "Shared", author: "Sam", allowRepublish: true });
+		expect(ProtocolData.safeParse((await db.protocols.get(ID_C))!.data).success).toBe(true);
+	});
+
+	it("P-14: at exactly 20 sources after the import nothing is dropped", async () => {
+		const own = Array.from({ length: 19 }, (_, i) => source(i + 1));
+		await saveLibraryProtocol({ ...published, sources: own });
+		const { sources } = (await getProtocol(ID_C))!;
+		expect(sources).toHaveLength(20);
+		expect(sources.slice(0, 19)).toEqual(own);
+	});
+
+	it("P-22: the saved copy has no hidden targets", async () => {
+		const stray = { ...target(TARGET_Y, "Legs"), hidden: true } as never;
+		await saveLibraryProtocol({ ...published, targets: [target(TARGET_X, "Arms"), stray] });
+		const targets = (await getProtocol(ID_C))!.targets;
+		expect(targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
+		expect(targets.some((t) => "hidden" in t)).toBe(false);
 	});
 });

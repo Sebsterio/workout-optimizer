@@ -3,10 +3,9 @@
 // programs-list endpoints were retired in M4 step 11.
 //
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
-
 import { z } from "zod";
 
-import { endpoint, Uuid } from "./contract.ts";
+import { Uuid, endpoint } from "./contract.ts";
 import { ProtocolData, PublicProtocol } from "./sync.ts";
 
 export const health = endpoint({
@@ -28,11 +27,26 @@ export const listLibrary = endpoint({
 	response: { status: 200, body: z.array(PublicProtocol) },
 });
 
-/** The published copy gets a new id (target ids are kept); the author is the session user's name. */
+/**
+ * The published copy gets a new id (target ids are kept); the author is the session user's name. The server publishes
+ * only the visible targets (P-31) and the sources as sent. A protocol with a source that disallows republishing is
+ * refused (400, P-32).
+ */
 export const publishToLibrary = endpoint({
 	method: "POST",
 	path: "/api/library",
 	auth: "required",
-	request: { body: ProtocolData },
+	request: {
+		body: z.strictObject({
+			protocol: ProtocolData.refine(
+				(protocol) => protocol.sources.every((source) => source.allowRepublish),
+				{
+					message: "A source doesn't allow republishing",
+					path: ["sources"],
+				}
+			),
+			allowRepublish: z.boolean(),
+		}),
+	},
 	response: { status: 201, body: z.strictObject({ id: Uuid }) },
 });

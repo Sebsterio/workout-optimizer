@@ -1,7 +1,7 @@
 // The Tracker page (route "/", the app's home once signed in or as a guest; main container: containers/tracker).
 import { db } from "@/data/db.ts";
-import { getEntry } from "@/data/log.ts";
-import { saveEntry } from "@/data/log.ts";
+import { getEntry } from "@/data/entries.ts";
+import { saveEntry } from "@/data/entries.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -52,9 +52,8 @@ describe("Tracker page", () => {
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
-			intensity: 2,
-			recovery: 1,
-			params: { "arms-sets": 3, "arms-reps": 10, "arms-kg": 20, "arms-done": true },
+			details: [{ values: { "arms-sets": 3, "arms-reps": 10, "arms-kg": 20 }, done: true }],
+			level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 
@@ -67,9 +66,8 @@ describe("Tracker page", () => {
 		await saveEntry(dayOffset(-1), "standard-arms", {
 			date: dayOffset(-1),
 			targetId: "standard-arms",
-			intensity: 3,
-			recovery: 2,
-			params: {},
+			details: [],
+			level: { levelId: "arms-level-3", intensity: 3, recovery: 2, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 
@@ -77,7 +75,7 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".entry--recovery")).toHaveLength(2));
 	});
 
-	it("logs an exercise through the entry menu with one value per metric, and the target's defaults", async () => {
+	it("bridge until #162: logs an exercise through the entry menu: a new line holds every input, defaults included", async () => {
 		await startLocal();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
@@ -93,7 +91,6 @@ describe("Tracker page", () => {
 		expect(modal.getByLabelText("sets")).toHaveValue(1);
 		expect(modal.getByLabelText("reps")).toHaveValue(10);
 		expect(modal.getByLabelText("kg")).toHaveValue(20);
-		expect(modal.getByLabelText("done")).toBeChecked();
 
 		await userEvent.clear(modal.getByLabelText("kg"));
 		await userEvent.type(modal.getByLabelText("kg"), "25");
@@ -103,12 +100,123 @@ describe("Tracker page", () => {
 			expect(await getEntry(today(), "standard-arms")).toEqual({
 				date: today(),
 				targetId: "standard-arms",
-				intensity: 2,
-				recovery: 1,
-				params: { "arms-sets": 1, "arms-reps": 10, "arms-kg": 25, "arms-done": true },
+				details: [{ values: { "arms-sets": 1, "arms-reps": 10, "arms-kg": 25 }, done: true }],
+				level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
 			})
 		);
 		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
+	});
+
+	// The bridge's rules until #162: the inputs edit the first line, and a level left untouched keeps its snapshot
+	const openArms = async (container) => {
+		const cell = container
+			.querySelectorAll(".tracker-column--today .tracker-column__cell")[1]
+			.querySelector(".entry");
+		await userEvent.click(cell);
+		await screen.findByRole("heading", { name: /Exercise$/ });
+	};
+
+	it("M-22: saving an untouched new entry writes nothing", async () => {
+		await startLocal();
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await screen.findByText("arms");
+
+		await openArms(container);
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
+		expect(await db.entries.count()).toBe(0);
+	});
+
+	it("bridge until #162: the inputs edit the first line's values; the other lines and their states stay", async () => {
+		await startLocal();
+		const plan = { values: { "arms-sets": 2, "arms-reps": 6, "arms-kg": 30 }, done: false };
+		await saveEntry(today(), "standard-arms", {
+			date: today(),
+			targetId: "standard-arms",
+			details: [{ values: { "arms-sets": 3, "arms-reps": 10, "arms-kg": 20 }, done: false }, plan],
+			level: null,
+		});
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await waitFor(() => expect(container.querySelector(".entry__details")).not.toBeNull());
+
+		await openArms(container);
+		expect(screen.getByLabelText("sets")).toHaveValue(3);
+		await userEvent.clear(screen.getByLabelText("sets"));
+		await userEvent.type(screen.getByLabelText("sets"), "4");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () =>
+			expect((await getEntry(today(), "standard-arms")).details).toEqual([
+				{ values: { "arms-sets": 4, "arms-reps": 10, "arms-kg": 20 }, done: false },
+				plan,
+			])
+		);
+	});
+
+	it("M-21: a level left untouched keeps its snapshot, a planned state included", async () => {
+		await startLocal();
+		const level = { levelId: "arms-level-2", intensity: 2, recovery: 1, done: false };
+		await saveEntry(today(), "standard-arms", {
+			date: today(),
+			targetId: "standard-arms",
+			details: [],
+			level,
+			notes: "kept",
+		});
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
+
+		await openArms(container);
+		await userEvent.type(screen.getByPlaceholderText("Notes"), "!");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () =>
+			expect((await getEntry(today(), "standard-arms")).notes).toBe("kept!")
+		);
+		expect((await getEntry(today(), "standard-arms")).level).toEqual(level);
+	});
+
+	it("M-21: a metric added to the target later is not written to the entry by a level tap", async () => {
+		await startLocal();
+		// The entry was saved while the target had two metrics (sets, reps); the third (kg) was added afterwards
+		await saveEntry(today(), "standard-arms", {
+			date: today(),
+			targetId: "standard-arms",
+			details: [{ values: { "arms-sets": 3, "arms-reps": 10 }, done: true }],
+			level: null,
+		});
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await waitFor(() => expect(container.querySelector(".entry__details")).not.toBeNull());
+
+		await openArms(container);
+		expect(screen.getByLabelText("kg")).toHaveValue(null);
+		await userEvent.click(screen.getByRole("button", { name: /^Medium Recovery:/ }));
+
+		await waitFor(async () =>
+			expect((await getEntry(today(), "standard-arms")).level?.levelId).toBe("arms-level-2")
+		);
+		expect((await getEntry(today(), "standard-arms")).details).toEqual([
+			{ values: { "arms-sets": 3, "arms-reps": 10 }, done: true },
+		]);
+	});
+
+	it("M-22: whitespace-only notes are dropped, and an entry left with nothing is removed", async () => {
+		await startLocal();
+		await saveEntry(today(), "standard-arms", {
+			date: today(),
+			targetId: "standard-arms",
+			details: [],
+			level: null,
+			notes: "x",
+		});
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await openArms(container);
+		const notes = screen.getByPlaceholderText("Notes");
+		await userEvent.clear(notes);
+		await userEvent.type(notes, "   ");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () => expect(await getEntry(today(), "standard-arms")).toBeUndefined());
 	});
 
 	it("deletes an entry from its menu", async () => {
@@ -116,9 +224,8 @@ describe("Tracker page", () => {
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
-			intensity: 1,
-			recovery: 0,
-			params: {},
+			details: [],
+			level: { levelId: "arms-level-1", intensity: 1, recovery: 0, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
@@ -134,9 +241,8 @@ describe("Tracker page", () => {
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
 			targetId: "standard-arms",
-			intensity: 2,
-			recovery: 1,
-			params: { "arms-sets": 5, "arms-reps": 10, "arms-kg": 20, "arms-done": true },
+			details: [{ values: { "arms-sets": 5, "arms-reps": 10, "arms-kg": 20 }, done: true }],
+			level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
@@ -161,7 +267,9 @@ describe("Tracker page", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(async () =>
-			expect((await getEntry(dayOffset(-1), "standard-arms"))?.params["arms-sets"]).toBe(5)
+			expect((await getEntry(dayOffset(-1), "standard-arms"))?.details[0].values["arms-sets"]).toBe(
+				5
+			)
 		);
 	});
 });

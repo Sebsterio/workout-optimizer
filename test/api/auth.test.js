@@ -1,12 +1,15 @@
 // Better Auth (M4 step 8, ADR 0024): sign-up, sign-in, the session, sign-out, the cookie, #33, #36 (sessions) and #37.
 // It replaces the M2 tests of the JWT endpoints (GET /api/auth, POST /api/auth/register|login|delete), which are gone.
 // Rate limits are in auth-rate-limit.test.js and account deletion (#39) in auth-delete.test.js.
+import { fromNodeHeaders } from "better-auth/node";
+import pino from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.ts";
+import { createAuthProvider } from "../../server/auth.ts";
 import { startServer, useChildServer } from "./child-server.js";
-import { api, app, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import { ORIGIN, api, app, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
 useChildServer();
@@ -112,7 +115,7 @@ describe("POST /api/auth/sign-up/email", () => {
 });
 
 describe("sign-up display name (at most 100 characters, as the old contract had it)", () => {
-	const NAME_ERROR = "Name must be 1 to 100 characters";
+	const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
 	const body = (name) => ({ name, email: "n@example.test", password: "secret-pw-1" });
 
 	it("400 for a name of 101 characters; nothing is created", async () => {
@@ -139,6 +142,49 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 		expect(res.status).toBe(400);
 		expect(res.body.message).toBe(NAME_ERROR);
 		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	// ADR 0032, the string rule: the name becomes a published protocol's author, and then a source's.
+	it.each([
+		["a null character", "Ann\u0000"],
+		["a line feed", "Ann\nSmith"],
+		["a tab", "Ann\tSmith"],
+		["a carriage return", "Ann\rSmith"],
+		["a unit separator (U+001F)", "Ann\u001fSmith"],
+		["a lone high surrogate", "Ann\ud800"],
+		["a lone low surrogate", "\udc00Ann"],
+	])("ADR 0032: 400 for a name with %s; nothing is created", async (_label, name) => {
+		const res = await signUp(body(name));
+		expect(res.status).toBe(400);
+		expect(res.body.message).toBe(NAME_ERROR);
+		expect(res.headers["set-cookie"]).toBeUndefined();
+		expect(await collection("user").countDocuments()).toBe(0);
+	});
+
+	it("ADR 0032: a name with non-ASCII letters, an emoji and inner spaces is fine", async () => {
+		const name = "Zoë あ \u{1F4AA} Smith";
+		const res = await signUp(body(name));
+		expect(res.status).toBe(200);
+		expect(res.body.user.name).toBe(name);
+	});
+
+	// app.ts doesn't forward /update-user (see "get our JSON 404" below), so this calls Better Auth's API directly,
+	// through a second instance on the same database and secret: the hook is part of its options.
+	it("ADR 0032: a name change through Better Auth's updateUser follows the same rule", async () => {
+		const user = await registerUser({ name: "Ann" });
+		const auth = createAuthProvider({
+			appOrigin: ORIGIN,
+			secret: process.env.BETTER_AUTH_SECRET ?? "",
+			logger: pino({ level: "silent" }),
+		})();
+		const headers = fromNodeHeaders({ cookie: user.token });
+		await expect(auth.api.updateUser({ headers, body: { name: "Ann\u0000" } })).rejects.toMatchObject({
+			statusCode: 400,
+			body: { message: NAME_ERROR },
+		});
+		await expect(auth.api.updateUser({ headers, body: { name: "x".repeat(101) } })).rejects.toMatchObject({ statusCode: 400 });
+		await auth.api.updateUser({ headers, body: { name: "Ann B" } });
+		expect((await collection("user").findOne({ email: user.email })).name).toBe("Ann B");
 	});
 
 	it("200 for a name of exactly 100 characters", async () => {

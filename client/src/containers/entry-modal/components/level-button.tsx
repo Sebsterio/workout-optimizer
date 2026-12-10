@@ -6,7 +6,7 @@ interface LevelButtonProps {
 	label: string;
 	intensity: number;
 	recovery: number;
-	handleSubmit: (e: MouseEvent<HTMLButtonElement>, intensity: number, recovery: number) => void;
+	handleSubmit: (e: MouseEvent<HTMLButtonElement>) => void;
 	isActive: boolean;
 }
 
@@ -27,7 +27,7 @@ export const LevelButton = ({
 		recovery > 1 ? recovery + " days" : recovery === 1 ? recovery + " day" : "none";
 
 	return (
-		<button className={classes} onClick={(e) => handleSubmit(e, intensity, recovery)}>
+		<button className={classes} onClick={handleSubmit}>
 			<div className="level-button__label">{label}</div>
 			<div className="level-button__note">Recovery: {getRecoveryMsg(recovery)}</div>
 		</button>

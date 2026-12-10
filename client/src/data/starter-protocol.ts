@@ -1,6 +1,7 @@
 // The starter protocol (converted from the 2020 `standardProgram.js`): written on the first start and after the local
 // data is cleared. Every id is fixed, so the starter is the same record on every device and its entries stay
 // attached (ADR 0021): the protocol id `standard`, target ids `standard-<name>`, level and metric ids `<name>-…`.
+// No `done` metric: Done belongs to the line (P-8, P-27, ADR 0032).
 import type { ProtocolData } from "@workout-optimizer/shared";
 
 export const STARTER_PROTOCOL_ID = "standard";
@@ -25,7 +26,6 @@ const strengthTarget = (name: string, description?: string): Target => ({
 		{ id: `${name}-sets`, label: "sets", type: "number", default: 1 },
 		{ id: `${name}-reps`, label: "reps", type: "number", default: 10 },
 		{ id: `${name}-kg`, label: "kg", type: "number", default: 20 },
-		{ id: `${name}-done`, label: "done", type: "checkbox" },
 	],
 });
 
@@ -41,7 +41,6 @@ export const starterProtocol: ProtocolData = {
 			metrics: [
 				{ id: "cardio-mins", label: "mins", type: "number", default: 20 },
 				{ id: "cardio-km", label: "km", type: "number", default: 2 },
-				{ id: "cardio-done", label: "done", type: "checkbox" },
 			],
 		},
 		strengthTarget("arms", "Exercise description here..."),
@@ -52,4 +51,5 @@ export const starterProtocol: ProtocolData = {
 		strengthTarget("quads"),
 		strengthTarget("calves"),
 	],
+	sources: [],
 };

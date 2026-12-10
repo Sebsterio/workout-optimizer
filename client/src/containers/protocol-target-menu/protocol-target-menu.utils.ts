@@ -14,7 +14,7 @@ export const LIMITS = {
 	description: 1000,
 	label: 30,
 	levels: 6,
-	metrics: 4,
+	metrics: 3,
 	intensity: 10,
 	recovery: 14,
 };
@@ -47,10 +47,6 @@ export const isInputValid = (name: string, val: InputValue, arr: { label: string
 			alert("Labels must be unique");
 			return false;
 		}
-		if (val === "done") {
-			alert('"Done" is a reserved keyword');
-			return false;
-		}
 	}
 	return true;
 };
@@ -77,10 +73,6 @@ export const getSplicedArray = <T>(arr: T[], index: Index, count = 1): T[] => {
 	return newArr;
 };
 
-// A new metric goes before the "done" checkbox, which stays last
-export const getInjectedArray = <T extends { label: string }>(arr: T[], newEl: T): T[] =>
-	arr.at(-1)?.label === "done" ? [...arr.slice(0, -1), newEl, arr.at(-1)!] : [...arr, newEl];
-
 export const newLevel = (levels: Level[]): Level => ({
 	id: newLocalId(),
 	label: getUniqueLabel(levels),
@@ -95,12 +87,11 @@ export const newMetric = (metrics: Metric[]): Metric => ({
 	default: 1,
 });
 
-// The default follows the type: a number or a ticked box
-export const withType = (metric: Metric, type: Metric["type"]): Metric => ({
-	...metric,
-	type,
-	default: type === "checkbox" ? false : typeof metric.default === "number" ? metric.default : 1,
-});
+// Changing the type resets the default to the new type's: 1 for a number, unticked for a checkbox (P-27)
+export const withType = (metric: Metric, type: Metric["type"]): Metric =>
+	type === "checkbox"
+		? { id: metric.id, label: metric.label, type, default: false }
+		: { id: metric.id, label: metric.label, type, default: 1 };
 
 // The first thing wrong with a target that the sync would refuse, or null
 export function validateTarget({

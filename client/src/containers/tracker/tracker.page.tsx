@@ -1,4 +1,4 @@
-import { useEntries } from "@/data/log";
+import { useEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@workout-optimizer/shared";
 import { useEffect, useMemo, useRef, useState } from "react";

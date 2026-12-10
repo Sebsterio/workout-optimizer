@@ -17,6 +17,8 @@ const libraryProtocol = (id, name, author) => ({
 	author,
 	description: `${name} description`,
 	publishedAt: "2024-05-01T00:00:00.000Z",
+	allowRepublish: true,
+	sources: [],
 	targets: [target("7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6", "arms")],
 });
 const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";

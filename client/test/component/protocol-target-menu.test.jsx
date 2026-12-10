@@ -11,12 +11,17 @@ import { savedProtocol, startLocal, target, withProtocol } from "./seed.js";
 const arms = target("standard-arms", "arms", { description: "Curls and dips" });
 const back = target("standard-back", "back");
 
-const renderMenu = async () => {
+const renderMenu = async (menuTarget = arms) => {
 	await startLocal();
-	await withProtocol("p1", { name: "My protocol", targets: [arms, back] });
+	await withProtocol("p1", {
+		name: "My protocol",
+		targets: [menuTarget, back],
+	});
 	const closeModal = () => {};
 	await renderAt(
-		() => <ProtocolTargetMenu data={{ protocolId: "p1", target: arms }} closeModal={closeModal} />,
+		() => (
+			<ProtocolTargetMenu data={{ protocolId: "p1", target: menuTarget }} closeModal={closeModal} />
+		),
 		{
 			url: "/protocols/p1/edit",
 		}
@@ -49,6 +54,22 @@ describe("Edit Target modal", () => {
 		);
 	});
 
+	it("P-22: saving an edited target keeps its hidden flag", async () => {
+		await renderMenu({ ...arms, hidden: true });
+		const name = screen.getByLabelText("name");
+		await userEvent.clear(name);
+		await userEvent.type(name, "biceps");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () =>
+			expect((await savedProtocol("p1")).data.targets[0]).toMatchObject({
+				id: "standard-arms",
+				name: "biceps",
+				hidden: true,
+			})
+		);
+	});
+
 	it("lets a target keep its own name while editing it (names are unique among the other targets)", async () => {
 		await renderMenu();
 		const name = screen.getByLabelText("name");
@@ -57,7 +78,7 @@ describe("Edit Target modal", () => {
 		expect(name).toHaveValue("arms");
 	});
 
-	it("adds a metric with a stable id before the 'done' box and keeps it when saved", async () => {
+	it("adds a metric with a stable id, typed as a number with default 1, and keeps it when saved", async () => {
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
 		await userEvent.click(screen.getByRole("button", { name: "New metric" }));
@@ -65,8 +86,9 @@ describe("Edit Target modal", () => {
 
 		await waitFor(async () => {
 			const saved = (await savedProtocol("p1")).data.targets[0];
-			expect(saved.metrics.map((p) => p.label)).toEqual(["sets", "new", "done"]);
-			expect(saved.metrics[1].id).toMatch(/^[A-Za-z0-9_-]{1,36}$/);
+			expect(saved.metrics.map((p) => p.label)).toEqual(["sets", "warm", "new"]);
+			expect(saved.metrics[2]).toMatchObject({ type: "number", default: 1 });
+			expect(saved.metrics[2].id).toMatch(/^[A-Za-z0-9_-]{1,36}$/);
 		});
 	});
 });

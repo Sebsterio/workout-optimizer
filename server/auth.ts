@@ -5,6 +5,7 @@
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
 
+import { cleanString } from "@workout-optimizer/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -12,7 +13,6 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
 import type { Logger } from "pino";
-import { z } from "zod";
 
 import { HttpError } from "./middleware/errors.ts";
 import EntryRecord from "./models/entry-record.ts";
@@ -44,11 +44,12 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 };
 
 /**
- * A display name: shown to everyone as a published protocol's author. Better Auth stores the name as sent, so the
- * length bound applies to the raw string, and it must have something besides whitespace.
+ * A display name: shown to everyone as a published protocol's author, and copied into the sources of protocols that
+ * import it. Better Auth stores the name as sent, so the bounds apply to the raw string: 1 to 100 characters, with
+ * something besides whitespace, and the shared string rule (ADR 0032): well formed, no control characters.
  */
-const DisplayName = z
-	.string()
+const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
+const DisplayName = cleanString()
 	.max(100)
 	.refine((name) => name.trim().length > 0);
 
@@ -132,10 +133,12 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					}
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
-				// published protocol's author, so its length is bounded too.
+				// published protocol's author, so its length and characters are bounded too. app.ts doesn't forward
+				// /update-user (AUTH_PATHS), but the check keeps the rule if it ever does.
 				const name: unknown = ctx.body?.name;
-				if (ctx.path === "/sign-up/email" && typeof name === "string" && !DisplayName.safeParse(name).success) {
-					throw new APIError("BAD_REQUEST", { message: "Name must be 1 to 100 characters" });
+				const isNameWrite = ctx.path === "/sign-up/email" || ctx.path === "/update-user";
+				if (isNameWrite && typeof name === "string" && !DisplayName.safeParse(name).success) {
+					throw new APIError("BAD_REQUEST", { message: NAME_ERROR });
 				}
 			}),
 		},

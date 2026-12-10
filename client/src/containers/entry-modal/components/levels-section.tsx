@@ -1,5 +1,6 @@
 import { CustomLevelInput, LevelButton } from ".";
 import type { Target } from "@/data/protocol-targets";
+import type { EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
 import type { MouseEvent } from "react";
 
@@ -11,26 +12,29 @@ const clamp = (value: string, max: number) =>
 
 interface LevelsSectionProps {
 	target: Target;
-	intensity: number;
-	recovery: number;
-	setIntensity: (intensity: number) => void;
-	setRecovery: (recovery: number) => void;
-	handleSubmit: (e: MouseEvent<HTMLButtonElement>, intensity?: number, recovery?: number) => void;
+	/** The entry's level snapshot; null for none. */
+	level: EntryLevel | null;
+	/** Whether a level set now is done (today or a past day) or planned (a future day). */
+	levelDone: boolean;
+	setCustom: (intensity: number, recovery: number) => void;
+	handleSubmit: (e: MouseEvent<HTMLButtonElement>, level?: EntryLevel) => void;
 }
 
 export const LevelsSection = ({
 	target,
-	intensity,
-	recovery,
-	setIntensity,
-	setRecovery,
+	level,
+	levelDone,
+	setCustom,
 	handleSubmit,
 }: LevelsSectionProps) => {
+	const intensity = level?.intensity ?? 0;
+	const recovery = level?.recovery ?? 0;
 	const [customLevels, setCustomLevels] = useState(false);
 
 	const toggleCustomLevels = () => setCustomLevels(!customLevels);
 
-	const isIntensityCurrent = (int: number) => int === intensity;
+	// Only the snapshot's level id marks a button (M-21); a custom level (no id) marks none
+	const isCurrent = (id: string) => level?.levelId === id;
 
 	return (
 		<Row center>
@@ -41,25 +45,32 @@ export const LevelsSection = ({
 					<CustomLevelInput
 						name="intensity"
 						value={intensity}
-						handler={(val) => setIntensity(clamp(val, 10))}
+						handler={(val) => setCustom(clamp(val, 10), recovery)}
 					/>
 					<CustomLevelInput
 						name="recovery"
 						value={recovery}
-						handler={(val) => setRecovery(clamp(val, 14))}
+						handler={(val) => setCustom(intensity, clamp(val, 14))}
 					/>
 				</>
 			)}
 
 			{!customLevels &&
-				target.levels.map(({ id, label, intensity, recovery }) => (
+				target.levels.map((lvl) => (
 					<LevelButton
-						key={id}
-						label={label}
-						intensity={intensity}
-						recovery={recovery}
-						isActive={isIntensityCurrent(intensity)}
-						handleSubmit={handleSubmit}
+						key={lvl.id}
+						label={lvl.label}
+						intensity={lvl.intensity}
+						recovery={lvl.recovery}
+						isActive={isCurrent(lvl.id)}
+						handleSubmit={(e) =>
+							handleSubmit(e, {
+								levelId: lvl.id,
+								intensity: lvl.intensity,
+								recovery: lvl.recovery,
+								done: levelDone,
+							})
+						}
 					/>
 				))}
 		</Row>
