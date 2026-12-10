@@ -106,6 +106,9 @@ export async function putEntry(
 	data: EntryData | null
 ) {
 	const id = `${date}:${targetId}`;
+	// The id is the entry's natural key: a mismatch would store it under the wrong key, which the server refuses
+	if (data && (data.date !== date || data.targetId !== targetId))
+		throw new Error(`An entry for ${data.date}:${data.targetId} can't be stored as ${id}.`);
 	const checked = data ? valid<EntryData>(EntryData, data) : null;
 	const hlc = await stamp(database);
 	await database.entries.put(

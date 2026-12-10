@@ -172,6 +172,27 @@ describe("M-3 and M-22: notes and empty entries", () => {
 	});
 });
 
+describe("ADR 0032: level and metric ids", () => {
+	// A line's values are keyed by metric id, so an inherited name would read as a value the line doesn't have
+	it("ADR 0032: an id that every object inherits is refused", () => {
+		for (const id of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+			expect(protocolAccepted(protocolWith({ metrics: [{ ...metric, id }] }))).toBe(false);
+			expect(protocolAccepted(protocolWith({ levels: [{ ...level, id }] }))).toBe(false);
+		}
+		expect(protocolAccepted(protocolWith({ metrics: [{ ...metric, id: "Constructor_2" }] }))).toBe(
+			true
+		);
+	});
+
+	it("ADR 0032: an entry's line can't key a value, nor its level name a level, by such an id", () => {
+		expect(accepted(entry([{ values: { constructor: 1 }, done: true }]))).toBe(false);
+		expect(accepted(entry([{ values: { toString: true }, done: true }]))).toBe(false);
+		const levelNamed = (levelId: string) => ({ levelId, intensity: 2, recovery: 1, done: true });
+		expect(accepted(entry([], { level: levelNamed("valueOf") }))).toBe(false);
+		expect(accepted(entry([], { level: levelNamed("l-1") }))).toBe(true);
+	});
+});
+
 describe("ADR 0032: the string rule", () => {
 	it("ADR 0032: isCleanString refuses control characters and lone surrogates", () => {
 		expect(isCleanString("Arms \u00e9\u3042\u{1F4AA}")).toBe(true);

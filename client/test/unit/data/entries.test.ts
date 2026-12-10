@@ -22,7 +22,7 @@ import { freshDatabasePerTest } from "../support/fresh-db.ts";
 freshDatabasePerTest();
 
 describe("an entry record", () => {
-	it("has the id <local date>:<targetId> and keeps its date and targetId as targets", async () => {
+	it("has the id <local date>:<targetId> and keeps its date and targetId as fields", async () => {
 		const data = entryData("2026-12-04", TARGET_X);
 		await saveEntry("2026-12-04", TARGET_X, data);
 		const rows = await db.entries.toArray();
@@ -34,6 +34,24 @@ describe("an entry record", () => {
 			deleted: false,
 			data,
 		});
+	});
+
+	it("ADR 0032: refuses data whose date or target isn't the one it's saved under, and stores nothing", async () => {
+		await expect(
+			saveEntry("2026-12-05", TARGET_X, entryData("2026-12-04", TARGET_X))
+		).rejects.toThrow();
+		await expect(
+			saveEntry("2026-12-04", TARGET_Y, entryData("2026-12-04", TARGET_X))
+		).rejects.toThrow();
+		// An empty entry is a delete: a mismatch must not delete the entry it's saved under
+		await saveEntry("2026-12-05", TARGET_X, entryData("2026-12-05", TARGET_X));
+		const empty = entryData("2026-12-04", TARGET_X, { details: [], level: null });
+		await expect(saveEntry("2026-12-05", TARGET_X, empty)).rejects.toThrow();
+		expect(await getEntry("2026-12-05", TARGET_X)).toBeDefined();
+		await db.entries.clear();
+		await db.outbox.clear();
+		expect(await db.entries.count()).toBe(0);
+		expect(await db.outbox.count()).toBe(0);
 	});
 
 	it("is found through the date, targetId and [targetId+date] indexes", async () => {
