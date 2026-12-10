@@ -62,6 +62,7 @@ const userData = async () => {
 		name: "Mine",
 		description: "",
 		targets: [target("standard-arms", "arms")],
+		sources: [],
 	});
 };
 
@@ -274,6 +275,7 @@ describe("Sign up", () => {
 			name: "Mine",
 			description: "",
 			targets: [target("standard-arms", "arms")],
+			sources: [],
 		});
 
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));

@@ -28,16 +28,70 @@ export const targetData = (id = randomUUID(), overrides = {}) => ({
 	],
 	metrics: [
 		{ id: "reps", label: "Reps", type: "number", default: 10 },
-		{ id: "warm", label: "Warm-up", type: "checkbox" },
+		{ id: "warm", label: "Warm-up", type: "checkbox", default: false },
 	],
 	...overrides,
 });
 
-export const protocolData = (overrides = {}) => ({ name: "Push", description: "Upper body", targets: [targetData()], ...overrides });
+export const protocolData = (overrides = {}) => ({
+	name: "Push",
+	description: "Upper body",
+	targets: [targetData()],
+	sources: [],
+	...overrides,
+});
+
+/** A library copy a protocol was imported from (P-14). */
+export const sourceData = (overrides = {}) => ({ id: randomUUID(), name: "Pull", author: "Ann", allowRepublish: true, ...overrides });
+
+/** The body of POST /api/library (P-31, P-32). */
+export const publishBody = (protocol = protocolData(), allowRepublish = true) => ({ protocol, allowRepublish });
 
 export const entryId = (date, targetId) => `${date}:${targetId}`;
 
-export const entryData = (date, targetId, overrides = {}) => ({ date, targetId, intensity: 5, recovery: 2, params: {}, ...overrides });
+/** One log (done) or plan: values by metric id. */
+export const lineData = (values = { reps: 10 }, done = true) => ({ values, done });
+
+/** An entry's level snapshot (M-21). Tests tell their entries apart by its intensity, 0 to 10. */
+export const entryLevel = (intensity, done = false) => ({ intensity, recovery: 2, done });
+
+/** A valid entry: one log, and no level. */
+export const entryData = (date, targetId, overrides = {}) => ({ date, targetId, details: [lineData()], level: null, ...overrides });
+
+/**
+ * The largest valid protocol (ADR 0032): 30 targets with 6 levels and 3 metrics each, and 20 sources, every string at
+ * its cap and in a 3-byte script. About 167 kB as JSON when all the targets are hidden.
+ */
+export const largestProtocol = ({ hidden = true } = {}) => {
+	const text = (n) => "あ".repeat(n);
+	const id = (prefix, i) => `${prefix}${i}`.padEnd(36, "x");
+	return {
+		name: text(100),
+		description: text(2000),
+		targets: Array.from({ length: 30 }, () => ({
+			id: randomUUID(),
+			name: text(50),
+			description: text(1000),
+			icon: "i".repeat(30),
+			...(hidden && { hidden: true }),
+			levels: Array.from({ length: 6 }, (_, i) => ({ id: id("l", i), label: text(30), intensity: 10, recovery: 14 })),
+			metrics: Array.from({ length: 3 }, (_, i) => ({ id: id("m", i), label: text(30), type: "number", default: 999 })),
+		})),
+		sources: Array.from({ length: 20 }, () => ({ id: randomUUID(), name: text(100), author: text(100), allowRepublish: true })),
+	};
+};
+
+/** The largest valid entry (ADR 0032): 20 lines of 3 values, and 1000 characters of notes in a 3-byte script. */
+export const largestEntryData = (date, targetId) => ({
+	date,
+	targetId,
+	details: Array.from({ length: 20 }, () => ({
+		values: { ["a".padEnd(36, "x")]: 999, ["b".padEnd(36, "x")]: 999, ["c".padEnd(36, "x")]: true },
+		done: true,
+	})),
+	level: { levelId: "l".padEnd(36, "x"), intensity: 10, recovery: 14, done: true },
+	notes: "あ".repeat(1000),
+});
 
 /** The `n`th day after 2024-01-01 (UTC), as YYYY-MM-DD. */
 export const day = (n) => new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice(0, 10);
@@ -47,7 +101,7 @@ export const day = (n) => new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice
 
 export const protocolChange = (id, hlc, data = protocolData()) => ({ type: "protocol", id, hlc, deleted: false, data });
 
-export const logChange = (date, targetId, hlc, overrides = {}) => ({
+export const entryChange = (date, targetId, hlc, overrides = {}) => ({
 	type: "entry",
 	id: entryId(date, targetId),
 	hlc,

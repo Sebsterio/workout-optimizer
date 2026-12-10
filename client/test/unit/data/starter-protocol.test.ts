@@ -52,21 +52,28 @@ describe("the starter protocol constant", () => {
 		}
 	});
 
-	it("keeps today's metrics with their defaults (details became metrics, defaultVal became default)", () => {
+	it("P-8: has sets, reps and kg (1, 10, 20) for strength and mins and km (20, 2) for cardio, and no done metric", () => {
 		const cardio = starterProtocol.targets[0]!;
 		expect(cardio.metrics.map((p) => [p.label, p.type, p.default])).toEqual([
 			["mins", "number", 20],
 			["km", "number", 2],
-			["done", "checkbox", undefined],
 		]);
 		for (const f of starterProtocol.targets.slice(1)) {
 			expect(f.metrics.map((p) => [p.label, p.type, p.default])).toEqual([
 				["sets", "number", 1],
 				["reps", "number", 10],
 				["kg", "number", 20],
-				["done", "checkbox", undefined],
 			]);
 		}
+	});
+
+	it("P-8, P-27: no target has a metric called done (Done belongs to the line)", () => {
+		for (const f of starterProtocol.targets)
+			expect(f.metrics.map((p) => p.label.toLowerCase())).not.toContain("done");
+	});
+
+	it("P-14: starts with no sources", () => {
+		expect(starterProtocol.sources).toEqual([]);
 	});
 
 	it("gives every target an icon key the client's icon set can look up (the lowercase target name)", () => {

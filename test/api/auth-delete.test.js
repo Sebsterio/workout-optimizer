@@ -11,7 +11,7 @@ import { createLogger } from "../../server/logger.ts";
 import PublicProtocol from "../../server/models/public-protocol.ts";
 import SyncCounter from "../../server/models/sync-counter.ts";
 import { ORIGIN, api, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
-import { LIBRARY, createDevice, day, logChange, protocolChange, protocolData, settingsChange } from "./sync-helpers.js";
+import { LIBRARY, createDevice, day, entryChange, protocolChange, protocolData, publishBody, settingsChange } from "./sync-helpers.js";
 
 useDatabase();
 
@@ -47,8 +47,8 @@ async function seed(user) {
 async function seedSync(user) {
 	const device = createDevice(user);
 	const protocolId = randomUUID();
-	await device.push([logChange(day(0), "standard-arms", device.stamp()), protocolChange(protocolId, device.stamp()), settingsChange(device.stamp(), protocolId)]);
-	const published = await authed("post", LIBRARY, user.token).send(protocolData({ name: `Shared by ${user.name}` }));
+	await device.push([entryChange(day(0), "standard-arms", device.stamp()), protocolChange(protocolId, device.stamp()), settingsChange(device.stamp(), protocolId)]);
+	const published = await authed("post", LIBRARY, user.token).send(publishBody(protocolData({ name: `Shared by ${user.name}` })));
 	expect(published.status).toBe(201);
 	return protocolId;
 }
@@ -329,7 +329,7 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 				const stamp = "001796358870123:00000:00000000000000aa";
 				await collection("protocols").insertOne({ userId, id: "raced", hlc: stamp, rev: 1, deleted: false, data: {} });
 				await collection("syncCounters").insertOne({ userId, rev: 1 });
-				await collection("publicProtocols").insertOne({ id: randomUUID(), authorId: userId, author: "Raced", name: "R", description: "", targets: [], publishedAt: new Date() });
+				await collection("publicProtocols").insertOne({ id: randomUUID(), authorId: userId, author: "Raced", name: "R", description: "", targets: [], sources: [], allowRepublish: true, publishedAt: new Date() });
 			}
 			return result;
 		});

@@ -23,7 +23,7 @@ export const user = { id: "u1", name: "Ann" };
 
 // A protocol of the user's own, with the targets given
 export const withProtocol = async (id, data, { current = false } = {}) => {
-	await saveProtocol(id, { description: "", ...data });
+	await saveProtocol(id, { description: "", sources: [], ...data });
 	if (current) await setCurrentProtocol(id);
 };
 
@@ -37,7 +37,7 @@ export const target = (id, name, extra = {}) => ({
 	],
 	metrics: [
 		{ id: "p-sets", label: "sets", type: "number", default: 3 },
-		{ id: "p-done", label: "done", type: "checkbox" },
+		{ id: "p-warm", label: "warm", type: "checkbox", default: false },
 	],
 	...extra,
 });

@@ -87,9 +87,10 @@ const ProtocolTargetMenu = ({
 		e.preventDefault();
 		const problem = validateTarget({ name, description, levels, metrics });
 		if (problem) return showAlert(problem);
-		// The id stays, so the target's entries stay with it
-		const newTarget: Target = { id: target.id, name, levels, metrics, icon };
+		// The id stays, so the target's entries stay with it; the fields the menu doesn't edit (hidden) stay too
+		const newTarget: Target = { ...target, name, levels, metrics, icon };
 		if (description) newTarget.description = description;
+		else delete newTarget.description;
 		modifyProtocol(protocol, { targets: replaceTarget(protocol.targets, target.id, newTarget) });
 		closeModal();
 	};

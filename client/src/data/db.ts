@@ -96,6 +96,15 @@ export class AppDatabase extends Dexie {
 				await tx.table("outbox").clear();
 				await tx.table("meta").where("key").noneOf(["node", "clock"]).delete();
 			});
+		// Version 3 (ADR 0032): the shapes of entries, protocols and settings change (#161), so again nothing is carried
+		// over. The stores stay as version 2 declared them; `meta` keeps `node` and `clock`.
+		this.version(3).upgrade(async (tx) => {
+			await tx.table("protocols").clear();
+			await tx.table("entries").clear();
+			await tx.table("settings").clear();
+			await tx.table("outbox").clear();
+			await tx.table("meta").where("key").noneOf(["node", "clock"]).delete();
+		});
 	}
 
 	/**

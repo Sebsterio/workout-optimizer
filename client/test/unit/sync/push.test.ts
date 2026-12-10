@@ -15,7 +15,7 @@
 // The service talks to the API through `call(sync, { body: { cursor, changes } })` (client/src/api/call.ts).
 // Every test here uses an in-memory fake of POST /api/sync (support/fake-sync-server.ts).
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/log.ts";
+import { saveEntry } from "@/data/entries.ts";
 import { countPending } from "@/data/meta.ts";
 import { deleteProtocol, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
@@ -29,7 +29,7 @@ import {
 	ID_C,
 	TARGET_X,
 	days,
-	logData,
+	entryData,
 	protocolData,
 	shiftStamp,
 	target,
@@ -53,7 +53,7 @@ const bigProtocol = (name: string, character: string) =>
 
 describe("pushing the outbox", () => {
 	it("sends 101 changes in 2 requests: 100, then 1, each with cursor 0 before anything is pulled", async () => {
-		for (const date of days(101)) await saveEntry(date, TARGET_X, logData(date, TARGET_X));
+		for (const date of days(101)) await saveEntry(date, TARGET_X, entryData(date, TARGET_X));
 		harness.start();
 		await syncNow();
 		expect(fake.pushes().map((r) => r.changes.length)).toEqual([SYNC_LIMITS.pushMaxChanges, 1]);
@@ -65,8 +65,8 @@ describe("pushing the outbox", () => {
 	it("builds each change from the current record: { type, id, hlc, deleted, data? }, a tombstone without data", async () => {
 		await saveProtocol(ID_A, protocolData("Mine"));
 		await setCurrentProtocol(ID_A);
-		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
-		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, entryData("2026-12-04", TARGET_X));
+		await saveEntry("2026-12-03", TARGET_X, entryData("2026-12-03", TARGET_X));
 		await saveEntry("2026-12-03", TARGET_X, null);
 		harness.start();
 		await syncNow();
@@ -88,7 +88,7 @@ describe("pushing the outbox", () => {
 			id: `2026-12-04:${TARGET_X}`,
 			hlc: entry.hlc,
 			deleted: false,
-			data: logData("2026-12-04", TARGET_X),
+			data: entryData("2026-12-04", TARGET_X),
 		});
 		expect(changes).toContainEqual({
 			type: "entry",
@@ -126,8 +126,8 @@ describe("pushing the outbox", () => {
 		const huge = bigProtocol("Huge", "€"); // 3 bytes per character
 		expect(bytes(huge)).toBeGreaterThan(SYNC_LIMITS.pushMaxBytes);
 		await saveProtocol(ID_A, huge);
-		await saveEntry("2026-12-03", TARGET_X, logData("2026-12-03", TARGET_X));
-		await saveEntry("2026-12-04", TARGET_X, logData("2026-12-04", TARGET_X));
+		await saveEntry("2026-12-03", TARGET_X, entryData("2026-12-03", TARGET_X));
+		await saveEntry("2026-12-04", TARGET_X, entryData("2026-12-04", TARGET_X));
 		harness.start();
 		await syncNow();
 		const pushes = fake.pushes();

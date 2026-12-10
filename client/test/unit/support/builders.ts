@@ -1,16 +1,8 @@
-// Small builders for the data-layer and sync tests: valid ProtocolData and EntryData (they must pass the shared Zod
-// schemas, which the fake server checks), fixed ids and stamps.
+// Small builders for the data-layer and sync tests: valid ProtocolData and EntryData in the shapes of ADR 0032 (they must
+// pass the shared Zod schemas, which the fake server checks), fixed ids and stamps.
 import { formatHlc, parseHlc } from "@workout-optimizer/shared";
-import type { Hlc, ProtocolData } from "@workout-optimizer/shared";
+import type { EntryData, EntryLevel, Hlc, Line, ProtocolData } from "@workout-optimizer/shared";
 
-export type LogData = {
-	date: string;
-	targetId: string;
-	intensity: number;
-	recovery: number;
-	params: Record<string, number | boolean>;
-	notes?: string;
-};
 export type TargetData = ProtocolData["targets"][number];
 
 // Fixed ids that pass the contract's Uuid check (RFC 4122 v4 shape).
@@ -33,7 +25,7 @@ export function target(id: string, name = "Arms", overrides: Partial<TargetData>
 		],
 		metrics: [
 			{ id: "p-sets", label: "sets", type: "number", default: 3 },
-			{ id: "p-done", label: "done", type: "checkbox" },
+			{ id: "p-warm", label: "warm-up", type: "checkbox", default: false },
 		],
 		...overrides,
 	};
@@ -43,18 +35,26 @@ export function protocolData(
 	name = "My protocol",
 	targets: TargetData[] = [target(TARGET_X)]
 ): ProtocolData {
-	return { name, description: "A protocol", targets };
+	return { name, description: "A protocol", targets, sources: [] };
 }
 
-export function logData(date: string, targetId: string, overrides: Partial<LogData> = {}): LogData {
-	return {
-		date,
-		targetId,
-		intensity: 2,
-		recovery: 1,
-		params: { "p-sets": 3, "p-done": true },
-		...overrides,
-	};
+/** A level snapshot (M-21): a custom level unless `levelId` is given. Done by default. */
+export function entryLevel(intensity = 2, recovery = 1, done = true, levelId?: string): EntryLevel {
+	return { ...(levelId ? { levelId } : {}), intensity, recovery, done };
+}
+
+/** One line (a log by default) with a value for each of `target()`'s metrics. */
+export function line(done = true, values: Line["values"] = { "p-sets": 3, "p-warm": true }): Line {
+	return { values, done };
+}
+
+/** A valid entry: one log and a done level (intensity 2, recovery 1). */
+export function entryData(
+	date: string,
+	targetId: string,
+	overrides: Partial<EntryData> = {}
+): EntryData {
+	return { date, targetId, details: [line()], level: entryLevel(), ...overrides };
 }
 
 /** A stamp from another device, `msFromNow` after the current time. */

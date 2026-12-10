@@ -1,4 +1,4 @@
-import { getRecoveryLevel, recoveryTailDays } from "@/data/log-utils";
+import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@workout-optimizer/shared";
 
@@ -32,11 +32,11 @@ const Day = ({ targets, day, byCell, byTarget }: DayProps) => {
 						date={date}
 						target={target}
 						entry={entry}
-						recoveryLevel={
-							entry
-								? null
-								: getRecoveryLevel(date, targetEntries, recoveryTailDays(target, targetEntries))
-						}
+						recoveryLevel={getRecoveryLevel(
+							date,
+							targetEntries,
+							recoveryTailDays(target, targetEntries)
+						)}
 					/>
 				);
 			})}

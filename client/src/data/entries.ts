@@ -3,17 +3,42 @@ import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { recoveryTailDays } from "./log-utils.ts";
+import { recoveryTailDays } from "./entry-utils.ts";
 import type { Target } from "./protocol-targets.ts";
 import { putEntry, write } from "./write.ts";
 
-/** Saves the entry of one target on one local date (`YYYY-MM-DD`); `null` deletes it. */
+/** An entry with no lines, no level and no notes (M-22). Notes of only whitespace count as none. */
+const isEmpty = (data: EntryData) =>
+	data.details.length === 0 && data.level === null && !data.notes?.trim();
+
+/** The entry without whitespace-only notes (M-22); notes with text are kept as typed. */
+function withoutBlankNotes(data: EntryData): EntryData {
+	if (data.notes === undefined || data.notes.trim()) return data;
+	const rest = { ...data };
+	delete rest.notes;
+	return rest;
+}
+
+/**
+ * Saves the entry of one target on one local date (`YYYY-MM-DD`); `null` deletes it. An empty entry is never stored
+ * (M-22): saving one writes a tombstone when a live record exists, and nothing at all (no row, no outbox entry)
+ * otherwise. Whitespace-only notes are dropped first.
+ */
 export const saveEntry = (
 	date: string,
 	targetId: string,
 	data: EntryData | null,
 	database: AppDatabase = db
-) => write(database, () => putEntry(database, date, targetId, data));
+) =>
+	write(database, async () => {
+		const entry = data && withoutBlankNotes(data);
+		if (entry && isEmpty(entry)) {
+			const existing = await database.entries.get(`${date}:${targetId}`);
+			if (!existing || existing.deleted) return;
+			return putEntry(database, date, targetId, null);
+		}
+		return putEntry(database, date, targetId, entry);
+	});
 
 export async function getEntry(
 	date: string,
@@ -37,7 +62,7 @@ export async function listEntries(
 		.flatMap((row) => (row.data ? [row.data] : []));
 }
 
-/** The look-back for a target's recovery display: the longest recovery of its levels or of its entries (maxCustomRest is gone). */
+/** The look-back for a target's recovery display: the longest recovery of its levels or of its entries' level snapshots. */
 export async function getRecoveryTail(
 	target: Pick<Target, "id" | "levels">,
 	database: AppDatabase = db

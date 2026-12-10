@@ -89,6 +89,12 @@ describe("duplicateTarget", () => {
 		expect(targets).toEqual([a, b, c]);
 	});
 
+	it("P-5: a long name is cut to fit, and never at the middle of an emoji", () => {
+		const name = `${"a".repeat(42)}\u{1F600}${"b".repeat(6)}`; // 50 characters, the emoji across the cut at 43
+		const result = duplicateTarget([target("standard-a", name)], "standard-a");
+		expect(result[0]!.name).toBe(`${"a".repeat(42)} (copy)`);
+	});
+
 	it("two copies get different ids", () => {
 		const { targets } = make();
 		const once = duplicateTarget(targets, "standard-b");

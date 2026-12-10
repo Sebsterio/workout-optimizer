@@ -213,7 +213,7 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 		expect((await stored(NOW, SECRET.id)).notes).toBe("entry of secret");
 	});
 
-	it.fails("#161: P-22: duplicating a protocol keeps its hidden targets hidden", async () => {
+	it("P-22: duplicating a protocol keeps its hidden targets hidden", async () => {
 		await seed();
 		await renderApp("/protocols/private");
 		await userEvent.click(

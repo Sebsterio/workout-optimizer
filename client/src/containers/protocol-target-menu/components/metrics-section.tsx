@@ -5,7 +5,6 @@ import type { InputProps } from "@/components/input/input";
 
 import {
 	LIMITS,
-	getInjectedArray,
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
@@ -21,10 +20,10 @@ interface MetricsSectionProps {
 }
 
 export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => {
-	// Add a new metric before the "done" checkbox
+	// Add a new metric at the end (a target holds at most 3)
 	const addMetric = (e: MouseEvent) => {
 		e.preventDefault();
-		setMetrics(getInjectedArray(metrics, newMetric(metrics)));
+		setMetrics([...metrics, newMetric(metrics)]);
 	};
 
 	// Remove metrics item with corresponding index
@@ -72,9 +71,6 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 
 	const getTableRow = (metric: Metric, i: number) => {
 		const { label, type, default: defaultValue } = metric;
-
-		// Disable editing of 'done' metric
-		if (label === "done") return null;
 
 		return [
 			<Button text="-" handler={removeMetric} data={["index", i]} />,
