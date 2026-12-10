@@ -10,6 +10,10 @@ const schema = new mongoose.Schema(
 		// `required` would refuse "", which the contract allows.
 		description: { type: String, default: "" },
 		targets: { type: mongoose.Schema.Types.Mixed, required: true },
+		// The copies it was imported from (P-14), as sent. [] is valid, so no `required` here either.
+		sources: { type: mongoose.Schema.Types.Mixed, default: [] },
+		// The publisher's choice (P-32).
+		allowRepublish: { type: Boolean, required: true },
 		publishedAt: { type: Date, required: true },
 	},
 	{ strict: "throw", versionKey: false }
