@@ -75,7 +75,7 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".entry--recovery")).toHaveLength(2));
 	});
 
-	it("logs an exercise through the entry menu: the metrics' values on one line, and the target's defaults", async () => {
+	it("bridge until #162: logs an exercise through the entry menu: a line holds only the inputs the user changed", async () => {
 		await startLocal();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
@@ -100,7 +100,7 @@ describe("Tracker page", () => {
 			expect(await getEntry(today(), "standard-arms")).toEqual({
 				date: today(),
 				targetId: "standard-arms",
-				details: [{ values: { "arms-sets": 1, "arms-reps": 10, "arms-kg": 25 }, done: true }],
+				details: [{ values: { "arms-kg": 25 }, done: true }],
 				level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
 			})
 		);
@@ -127,7 +127,7 @@ describe("Tracker page", () => {
 		expect(await db.entries.count()).toBe(0);
 	});
 
-	it("M-4: saving an entry with lines replaces the first line's values and keeps the other lines and their states", async () => {
+	it("bridge until #162: the inputs edit the first line's values; the other lines and their states stay", async () => {
 		await startLocal();
 		const plan = { values: { "arms-sets": 2, "arms-reps": 6, "arms-kg": 30 }, done: false };
 		await saveEntry(today(), "standard-arms", {
@@ -174,6 +174,30 @@ describe("Tracker page", () => {
 			expect((await getEntry(today(), "standard-arms")).notes).toBe("kept!")
 		);
 		expect((await getEntry(today(), "standard-arms")).level).toEqual(level);
+	});
+
+	it("M-21: a metric added to the target later is not written to the entry by a level tap", async () => {
+		await startLocal();
+		// The entry was saved while the target had two metrics (sets, reps); the third (kg) was added afterwards
+		await saveEntry(today(), "standard-arms", {
+			date: today(),
+			targetId: "standard-arms",
+			details: [{ values: { "arms-sets": 3, "arms-reps": 10 }, done: true }],
+			level: null,
+		});
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await waitFor(() => expect(container.querySelector(".entry__details")).not.toBeNull());
+
+		await openArms(container);
+		expect(screen.getByLabelText("kg")).toHaveValue(null);
+		await userEvent.click(screen.getByRole("button", { name: /^Medium Recovery:/ }));
+
+		await waitFor(async () =>
+			expect((await getEntry(today(), "standard-arms")).level?.levelId).toBe("arms-level-2")
+		);
+		expect((await getEntry(today(), "standard-arms")).details).toEqual([
+			{ values: { "arms-sets": 3, "arms-reps": 10 }, done: true },
+		]);
 	});
 
 	it("M-22: whitespace-only notes are dropped, and an entry left with nothing is removed", async () => {

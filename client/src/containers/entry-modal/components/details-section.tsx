@@ -13,9 +13,9 @@ type Metric = Target["metrics"][number];
 
 interface DetailsSectionProps {
 	target: Target;
-	/** The first line's values, by metric id. */
-	values: Record<string, number | boolean>;
-	setValues: (values: Record<string, number | boolean>) => void;
+	/** The inputs' states, by metric id; undefined is an empty number box. */
+	values: Record<string, number | boolean | undefined>;
+	setValues: (values: Record<string, number | boolean | undefined>) => void;
 }
 
 export const DetailsSection = ({ target, values, setValues }: DetailsSectionProps) => {
@@ -36,7 +36,7 @@ export const DetailsSection = ({ target, values, setValues }: DetailsSectionProp
 					column
 					narrow
 					checked={metric.type === "checkbox" ? !!values[metric.id] : undefined}
-					value={values[metric.id]}
+					value={values[metric.id] ?? ""}
 					handler={(value, element) => update(metric, value, element)}
 				/>
 			))}

@@ -5,6 +5,7 @@ import type { MouseEvent } from "react";
 
 import { Button, Heading, Menu, Row, Separator, Stack, Text, TextInput } from "@/components";
 import { fromLocalDate } from "@/utils/date";
+import { truncate } from "@/utils/text";
 
 import { DetailsSection, LevelsSection } from "./components";
 
@@ -20,11 +21,18 @@ export interface EntryCell {
 	template?: EntryData;
 }
 
-type Values = Record<string, number | boolean>;
+/** The inputs' states by metric id; undefined is an empty number box. */
+type Values = Record<string, number | boolean | undefined>;
 
-// The metric inputs edit the entry's first line: they open on its values, else on the metrics' defaults.
-const startingValues = (target: Target, first: Line | undefined): Values =>
-	Object.fromEntries(target.metrics.map((m) => [m.id, first?.values[m.id] ?? m.default]));
+// The metric inputs edit the entry's first line. They open on its stored values; a metric the line has no value for
+// opens empty (a number) or unticked (a checkbox) (M-21). With no line, they open on the metrics' defaults.
+const openingValues = (target: Target, first: Line | undefined): Values =>
+	Object.fromEntries(
+		target.metrics.map((m) => [
+			m.id,
+			first ? (first.values[m.id] ?? (m.type === "checkbox" ? false : undefined)) : m.default,
+		])
+	);
 
 interface EntryModalProps {
 	cellData: EntryCell;
@@ -50,7 +58,8 @@ const EntryModal = ({
 	const lines = (source?.details ?? []).map((l) => (planCopy ? { ...l, done: false } : l));
 
 	const [notes, setNotes] = useState(source?.notes ?? "");
-	const [values, setValues] = useState<Values>(() => startingValues(target, lines[0]));
+	const [opening] = useState<Values>(() => openingValues(target, lines[0]));
+	const [values, setValues] = useState<Values>(opening);
 	// null is "no level". A level left untouched keeps its stored snapshot, its state included (M-21)
 	const [level, setLevel] = useState<EntryLevel | null>(() =>
 		source?.level && planCopy ? { ...source.level, done: false } : (source?.level ?? null)
@@ -62,12 +71,23 @@ const EntryModal = ({
 	const setCustom = (intensity: number, recovery: number) =>
 		setLevel(intensity === 0 && recovery === 0 ? null : { intensity, recovery, done: levelDone });
 
-	// The first line takes the inputs' values, the other lines stay. With no lines, one is written only if an input
-	// differs from its default.
+	// Save writes only the current metrics' values (M-21). The first line keeps its stored values for them, plus every
+	// input whose final state differs from how it opened: a value the user never entered is never written. With no
+	// lines, one is written only if an input changed, and holds only the changed inputs.
 	const buildDetails = (): Line[] => {
-		if (lines.length) return [{ ...lines[0], values }, ...lines.slice(1)];
-		const changed = target.metrics.some((m) => values[m.id] !== m.default);
-		return changed ? [{ values, done: levelDone }] : [];
+		const changed: Line["values"] = {};
+		for (const m of target.metrics) {
+			const value = values[m.id];
+			if (value !== undefined && value !== opening[m.id]) changed[m.id] = value;
+		}
+		const [first, ...rest] = lines;
+		if (!first) return Object.keys(changed).length ? [{ values: changed, done: levelDone }] : [];
+		const kept: Line["values"] = {};
+		for (const m of target.metrics) {
+			const stored = first.values[m.id];
+			if (stored !== undefined) kept[m.id] = stored;
+		}
+		return [{ ...first, values: { ...kept, ...changed } }, ...rest];
 	};
 
 	// A level button passes its own snapshot and saves at once; "Save" keeps the level as it is
@@ -120,7 +140,7 @@ const EntryModal = ({
 
 				<Row stretch>
 					{/* prettier-ignore */}
-					<TextInput name="notes"	placeholder="Notes"	value={notes}	handler={(text) => setNotes(text.slice(0, MAX_NOTES))}	/>
+					<TextInput name="notes"	placeholder="Notes"	value={notes}	handler={(text) => setNotes(truncate(text, MAX_NOTES))}	/>
 				</Row>
 
 				{!!target.metrics.length && (
