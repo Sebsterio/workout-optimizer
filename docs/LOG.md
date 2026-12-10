@@ -733,3 +733,10 @@ when the history of a past change matters.
   Prettier wraps an `it.fails(` whose title doesn't fit in 100 columns, so `"#<n>: …"` lands on the next line and the
   guard's one-line check calls it unlinked. Fixed by shortening the 61 titles. Lesson: keep expected-fail titles short
   enough to stay on the `it.fails(` line.
+- 2026-12-10: M4a run, step #161 (the entry model). Built in three phases by the migrator: shared schemas and server,
+  the Dexie data layer (version 3), then a minimal UI bridge so the current modal, cells and editor read and write the
+  new shapes until #162 and #163 (its rules are in the PR). Decisions beyond ADR 0032, all in the PR: the string rule
+  is checked before trimming; a protocol whose targets are all hidden publishes with no targets; Source names aren't
+  trimmed (they copy stored values); Dexie version 3 has only an upgrade and inherits version 2's stores. The T-7/T-9
+  tail precedence moved here from #162 in #160's review. `getDetailsString` became `formatLine`, one line at a time,
+  keeping today's format (T-8).
