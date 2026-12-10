@@ -1,10 +1,9 @@
 // The sync wire format (ADR 0020, addendum of 2026-12-04): one endpoint, POST /api/sync, that pushes the client's
 // outbox and pulls everything after its cursor. Step 9 builds the server side and step 10 the client.
 // Approved on #93 (2026-12-04). Steps 9 and 10 build on it.
-
 import { z } from "zod";
 
-import { endpoint, Uuid } from "./contract.ts";
+import { Uuid, endpoint } from "./contract.ts";
 
 // ------------------------------------------------------------------------------------------------------------------
 // Hybrid logical clock stamp
@@ -32,57 +31,173 @@ export const ProtocolId = z.union([Uuid, z.literal("standard")]);
 export const TargetId = z.union([Uuid, z.string().regex(/^standard-[a-z]{1,20}$/)]);
 /** Level and metric ids are local to their target. */
 const LocalId = z.string().regex(/^[A-Za-z0-9_-]{1,36}$/);
+export const LevelId = LocalId;
+export type LevelId = z.infer<typeof LevelId>;
+export const MetricId = LocalId;
+export type MetricId = z.infer<typeof MetricId>;
+
+// ------------------------------------------------------------------------------------------------------------------
+// The string rule (ADR 0032): a string is well formed (no lone surrogates) and holds no control characters
+// (U+0000 to U+001F), except line feed and tab in descriptions and notes. JSON escapes each of those as 6 bytes, so a
+// valid record could otherwise pass the body limit.
+
+const LONE_SURROGATE = /\p{Surrogate}/u; // in unicode mode, a surrogate pair is one code point, so only a lone one matches
+
+function hasControlCharacter(value: string, multiline: boolean): boolean {
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code < 0x20 && !(multiline && (code === 0x0a || code === 0x09))) return true;
+	}
+	return false;
+}
+
+/** Whether a string follows the rule. `multiline` (descriptions and notes) allows line feed and tab. */
+export function isCleanString(
+	value: string,
+	{ multiline = false }: { multiline?: boolean } = {}
+): boolean {
+	return !hasControlCharacter(value, multiline) && !LONE_SURROGATE.test(value);
+}
+
+/** The string rule as a Zod string schema, for the single-line strings (names, labels, the account's name). */
+export const cleanString = () =>
+	z.string().refine((value) => isCleanString(value), "Invalid characters");
+/** The string rule for descriptions and notes (line feed and tab allowed). */
+export const cleanText = () =>
+	z.string().refine((value) => isCleanString(value, { multiline: true }), "Invalid characters");
+
+const hasUniqueIds = (items: readonly { id: string }[]) =>
+	new Set(items.map((item) => item.id)).size === items.length;
+
+// ------------------------------------------------------------------------------------------------------------------
+// The protocol
 
 const Level = z.strictObject({
-	id: LocalId,
-	label: z.string().trim().min(1).max(30),
+	id: LevelId,
+	label: cleanString().trim().min(1).max(30),
 	intensity: z.int().min(0).max(10),
 	recovery: z.int().min(0).max(14), // days of recovery after this level
 });
-const Metric = z.strictObject({
-	id: LocalId,
-	label: z.string().trim().min(1).max(30),
-	type: z.enum(["number", "checkbox"]),
-	default: z.union([z.number(), z.boolean()]).optional(),
-});
-const Target = z.strictObject({
+
+const metricBase = { id: MetricId, label: cleanString().trim().min(1).max(30) };
+/** The default is required and matches the type (P-27). */
+const Metric = z.discriminatedUnion("type", [
+	z.strictObject({ ...metricBase, type: z.literal("number"), default: z.int().min(0).max(999) }),
+	z.strictObject({ ...metricBase, type: z.literal("checkbox"), default: z.boolean() }),
+]);
+
+const targetFields = {
 	id: TargetId,
-	name: z.string().trim().min(1).max(50),
-	description: z.string().max(1000).optional(),
+	name: cleanString().trim().min(1).max(50),
+	description: cleanText().max(1000).optional(),
 	/** An icon key from the client's icon set (e.g. "arms"), not a URL (today's stores a bundled asset URL). */
 	icon: z.string().regex(/^[a-z0-9-]{1,30}$/),
 	levels: z.array(Level).max(6),
-	metrics: z.array(Metric).max(4),
+	metrics: z.array(Metric).max(3),
+};
+/** The rules that need the whole target: P-29, and unique level and metric ids (entries refer to them by id). */
+type Checked = { levels: { id: string }[]; metrics: { id: string }[] };
+const hasLevelOrMetric = (t: Checked) => t.levels.length > 0 || t.metrics.length > 0;
+const hasUniqueLevels = (t: Checked) => hasUniqueIds(t.levels);
+const hasUniqueMetrics = (t: Checked) => hasUniqueIds(t.metrics);
+
+/** `hidden: true` marks a hidden target (P-22); absent means shown. */
+const Target = z
+	.strictObject({ ...targetFields, hidden: z.literal(true).optional() })
+	.refine(hasLevelOrMetric, { message: "A target needs a level or a metric", path: ["levels"] })
+	.refine(hasUniqueLevels, { message: "Level ids must be unique", path: ["levels"] })
+	.refine(hasUniqueMetrics, { message: "Metric ids must be unique", path: ["metrics"] });
+/** A target of a published copy: hidden targets aren't published (P-31), so it has no `hidden`. */
+const PublicTarget = z
+	.strictObject(targetFields)
+	.refine(hasLevelOrMetric, { message: "A target needs a level or a metric", path: ["levels"] })
+	.refine(hasUniqueLevels, { message: "Level ids must be unique", path: ["levels"] })
+	.refine(hasUniqueMetrics, { message: "Metric ids must be unique", path: ["metrics"] });
+
+/** A library copy a protocol was imported from (P-14). Sources are read-only. */
+const Source = z.strictObject({
+	id: Uuid,
+	name: cleanString().min(1).max(100),
+	author: cleanString().min(1).max(100),
+	/** The publisher's choice (P-32). */
+	allowRepublish: z.boolean(),
 });
 
-export const ProtocolData = z.strictObject({
-	name: z.string().trim().min(1).max(100),
-	description: z.string().max(2000),
-	targets: z.array(Target).max(30),
+const protocolFields = <T extends z.ZodType>(target: T) => ({
+	name: cleanString().trim().min(1).max(100),
+	description: cleanText().max(2000),
+	/** Hidden targets included (P-19). */
+	targets: z.array(target).max(30),
+	sources: z.array(Source).max(20),
 });
+const hasUniqueTargets = (p: { targets: { id: string }[] }) => hasUniqueIds(p.targets);
+const uniqueTargets = { message: "Target ids must be unique", path: ["targets"] };
+
+export const ProtocolData = z
+	.strictObject(protocolFields(Target))
+	.refine(hasUniqueTargets, uniqueTargets);
 export type ProtocolData = z.infer<typeof ProtocolData>;
 
-/** A published copy of a protocol: its own id, the author's display name and the publication time. */
-export const PublicProtocol = z.strictObject({
-	...ProtocolData.shape,
-	id: Uuid,
-	author: z.string(),
-	publishedAt: z.iso.datetime(),
-});
+/**
+ * A published copy of a protocol: its own id, the author's display name, the publication time and the publisher's
+ * republish choice (P-32). No hidden targets.
+ */
+export const PublicProtocol = z
+	.strictObject({
+		...protocolFields(PublicTarget),
+		id: Uuid,
+		author: cleanString().min(1).max(100),
+		publishedAt: z.iso.datetime(),
+		allowRepublish: z.boolean(),
+	})
+	.refine(hasUniqueTargets, uniqueTargets);
 export type PublicProtocol = z.infer<typeof PublicProtocol>;
+
+// ------------------------------------------------------------------------------------------------------------------
+// The entry (ADR 0032)
 
 /** An entry's date: the user's local calendar date. */
 export const LocalDate = z.iso.date(); // YYYY-MM-DD
 
-export const EntryData = z.strictObject({
-	date: LocalDate,
-	targetId: TargetId,
+/** One log or plan: values by metric id (at most 3, whole numbers 0 to 999 or booleans). */
+const Line = z.strictObject({
+	values: z
+		.record(MetricId, z.union([z.int().min(0).max(999), z.boolean()]))
+		.refine((values) => Object.keys(values).length <= 3, "A line holds at most 3 values"),
+	/** true: a log; false: a plan (M-4). */
+	done: z.boolean(),
+});
+export type Line = z.infer<typeof Line>;
+
+/** The level as a snapshot (M-21): copied when set, so editing a protocol's level changes no entry. */
+const EntryLevel = z.strictObject({
+	/** The target's level it was set from; absent for a custom level. */
+	levelId: LevelId.optional(),
 	intensity: z.int().min(0).max(10),
 	recovery: z.int().min(0).max(14),
-	/** Values by metric id. */
-	params: z.record(LocalId, z.union([z.number(), z.boolean()])),
-	notes: z.string().max(1000).optional(),
+	/** false: planned; true: done (M-11). */
+	done: z.boolean(),
 });
+export type EntryLevel = z.infer<typeof EntryLevel>;
+
+export const EntryData = z
+	.strictObject({
+		date: LocalDate,
+		targetId: TargetId,
+		details: z.array(Line).max(20),
+		/** null is "no level" (M-14); intensity 0 is a valid level. */
+		level: EntryLevel.nullable(),
+		notes: cleanText().min(1).max(1000).optional(),
+	})
+	// M-22: a live entry isn't empty. Notes of only whitespace count as none.
+	.refine(
+		(entry) =>
+			entry.details.length > 0 || entry.level !== null || (entry.notes ?? "").trim().length > 0,
+		{
+			message: "An entry can't be empty",
+			path: ["details"],
+		}
+	);
 export type EntryData = z.infer<typeof EntryData>;
 
 /** One per user, fixed id `settings`: only the current protocol (ADR 0020). */
@@ -96,8 +211,11 @@ export const EntryId = z.string().regex(/^\d{4}-\d{2}-\d{2}:[A-Za-z0-9-]{1,36}$/
 // Changes
 
 const stamp = { hlc: Hlc };
-const live = <T extends string, I extends z.ZodType, D extends z.ZodType>(type: T, id: I, data: D) =>
-	z.strictObject({ type: z.literal(type), id, ...stamp, deleted: z.literal(false), data });
+const live = <T extends string, I extends z.ZodType, D extends z.ZodType>(
+	type: T,
+	id: I,
+	data: D
+) => z.strictObject({ type: z.literal(type), id, ...stamp, deleted: z.literal(false), data });
 const tombstone = <T extends string, I extends z.ZodType>(type: T, id: I) =>
 	z.strictObject({ type: z.literal(type), id, ...stamp, deleted: z.literal(true) });
 
@@ -106,7 +224,10 @@ const tombstone = <T extends string, I extends z.ZodType>(type: T, id: I) =>
  * The server checks that an entry's id matches its date and targetId.
  */
 export const Change = z.discriminatedUnion("type", [
-	z.discriminatedUnion("deleted", [live("protocol", ProtocolId, ProtocolData), tombstone("protocol", ProtocolId)]),
+	z.discriminatedUnion("deleted", [
+		live("protocol", ProtocolId, ProtocolData),
+		tombstone("protocol", ProtocolId),
+	]),
 	z.discriminatedUnion("deleted", [live("entry", EntryId, EntryData), tombstone("entry", EntryId)]),
 	z.discriminatedUnion("deleted", [
 		live("settings", z.literal("settings"), SettingsData),
@@ -120,7 +241,11 @@ export const PulledChange = z.intersection(Change, z.object({ rev: z.int().min(1
 export type PulledChange = z.infer<typeof PulledChange>;
 
 /** Names a pushed change by its type, id and the stamp the client sent, so the client can clear it from its outbox. */
-export const ChangeRef = z.strictObject({ type: z.enum(["protocol", "entry", "settings"]), id: z.string(), hlc: Hlc });
+export const ChangeRef = z.strictObject({
+	type: z.enum(["protocol", "entry", "settings"]),
+	id: z.string(),
+	hlc: Hlc,
+});
 export type ChangeRef = z.infer<typeof ChangeRef>;
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -134,9 +259,8 @@ export const Cursor = z.int().min(0);
 
 export const SYNC_LIMITS = {
 	/**
-	 * The JSON body limit for POST /api/sync only; the rest of the API keeps step 6's 100 kb. The schemas cap one
-	 * protocol at about 72 kb of ASCII, and string limits count characters, so in a 3-byte script it reaches about
-	 * 215 kb. This keeps the largest valid change pushable.
+	 * The JSON body limit for POST /api/sync only; the rest of the API keeps step 6's 100 kb. The largest valid
+	 * protocol (ADR 0032) is about 76 kB in ASCII and about 167 kB in a 3-byte script. This keeps it pushable.
 	 */
 	serverBodyLimitBytes: 256_000,
 	/** Push: at most this many changes per request… */
