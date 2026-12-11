@@ -36,6 +36,7 @@ test("push: blocks pushes to main and force pushes", () => {
 		"git push origin feat/x:refs/heads/master",
 		"git push origin :main",
 		"git push origin --delete main",
+		'git push origin "+feat&x:main"',
 		"echo $(git push --force origin main)",
 		"git push --force origin feat/x",
 		"git push --force-with-lease origin feat/x",
@@ -92,7 +93,11 @@ test("merge: allows a green squash into main that touches no file the user merge
 	]) {
 		assert.equal(run(merge("--delete-branch"), fixture({ files })), 0, files.join(", "));
 	}
-	assert.equal(run(merge('--subject "fix: load .env"'), fixture()), 0, "a subject that mentions .env");
+	assert.equal(
+		run(merge('--subject "fix: load .env"'), fixture()),
+		0,
+		"a subject that mentions .env"
+	);
 	assert.equal(run(bash("gh pr merge 7 --disable-auto"), fixture()), 0, "--disable-auto alone");
 });
 
@@ -261,6 +266,8 @@ test("env: commands that read, print or change a .env file are blocked", () => {
 		"Get-Item .env | Get-Content",
 		"ls .env | xargs cat",
 		"Get-Item .env | Remove-Item",
+		"ls .env & cat .env",
+		"Test-Path .env & Get-Content .env",
 		"type server\\.env",
 		"Get-Content server\\.env",
 		"gc .env.local",

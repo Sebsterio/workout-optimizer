@@ -118,7 +118,8 @@ function segments(command, depth = 0) {
 }
 
 // Split on `;`, `|`, `||`, `&&` and newlines, but not inside quotes: `grep -E "a|b" f` is one command. Outside quotes,
-// `\` (bash) and a backtick before a quote (PowerShell) escape the next character. The insides of `$(…)` and backticks
+// `\` (bash) and a backtick before a quote (PowerShell) escape the next character. A lone `&` separates too (not in
+// `2>&1` or `&>`). The insides of `$(…)` and backticks
 // (outside single quotes) are returned as extra parts. Each part is { text, piped }, where piped means a single `|`
 // follows it. Used by the .env check, where a false split would block a harmless command.
 function splitOutsideQuotes(s, depth = 0) {
@@ -136,7 +137,12 @@ function splitOutsideQuotes(s, depth = 0) {
 		} else if (c === '"' || c === "'") {
 			quote = c;
 			cur += c;
-		} else if (c === ";" || c === "\n" || c === "|" || (c === "&" && s[i + 1] === "&")) {
+		} else if (
+			c === ";" ||
+			c === "\n" ||
+			c === "|" ||
+			(c === "&" && !/[<>]/.test(s[i - 1] || "") && s[i + 1] !== ">")
+		) {
 			const double = (c === "|" || c === "&") && s[i + 1] === c;
 			out.push({ text: cur, piped: c === "|" && !double });
 			cur = "";
@@ -252,7 +258,8 @@ function checkPush(tokens, branch) {
 	if (pushIdx < 0) return "";
 	const positional = [];
 	for (let i = pushIdx + 1; i < tokens.length; i++) {
-		const t = tokens[i];
+		// A quote left over from a split inside quotes (`"+feat&x:main"`) doesn't hide the ref.
+		const t = tokens[i].replace(/^["']+|["']+$/g, "");
 		if (PUSH_VALUE_FLAGS.has(t)) {
 			i++;
 			continue;
@@ -269,7 +276,8 @@ function checkPush(tokens, branch) {
 		if (spec.startsWith("+")) return `force refspec (${spec}) is not allowed`;
 		// "src:dst" pushes src to dst; ":dst" deletes dst; a bare ref pushes to the same name.
 		let dst = spec.includes(":") ? spec.slice(spec.indexOf(":") + 1) : spec;
-		if (dst === "HEAD") dst = branch;
+		// A substitution such as `$(git branch --show-current)` is taken to be the current branch.
+		if (dst === "HEAD" || /\$\(|`/.test(dst)) dst = branch;
 		if (isProtected(dst)) return `push to ${dst} is not allowed; open a PR instead`;
 	}
 	return "";
