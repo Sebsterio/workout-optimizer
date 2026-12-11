@@ -1,6 +1,6 @@
 ---
 name: long-task
-description: Run work that spans several PRs or sessions from one GitHub task issue, with handoff comments for resume. Use when the user starts a multi-step task or says "continue #N".
+description: 'Run work that spans several PRs or sessions from one GitHub task issue, with handoff comments for resume. Use when the user starts a multi-step task or says "continue #N".'
 ---
 
 # Long task

@@ -52,7 +52,8 @@ sync and data.
 ## Where knowledge goes
 In the repo, never in auto memory. When corrected or a lesson recurs, record it in the narrowest place that acts on it
 ([ADR 0015](docs/decisions/0015-knowledge-in-repo.md)). Keep this file under 100 lines. After substantial instruction
-or config changes, run `claude -p "/doctor prompt-audit"` and act on what it confirms.
+or config changes, run `claude -p "/doctor prompt-audit"` (Git Bash: prefix `MSYS_NO_PATHCONV=1`) and act
+on what it confirms.
 
 ## Repo layout
 npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS in `client/src`).
@@ -65,11 +66,10 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 ## Commands (more in the README)
 - `npm ci` (one root lockfile). `npm run dev`: API on :5000, Vite on :3000 (proxies `/api`).
 - `npm run lint` (ESLint in every workspace, then stylelint; fails on any warning) and `npm run typecheck`.
-- `npm test`: every Vitest project, no `.env` needed (more in `.claude/rules/tests.md`). End-to-end: `npm run
-  client-build`, then `npm run test:e2e` (see `test/e2e/CLAUDE.md`). Never run `test:e2e:ui`/`:debug` (user-only;
-  they block).
+- `npm test`: every Vitest project, no `.env` needed (more in `.claude/rules/tests.md`). End-to-end: see
+  `test/e2e/CLAUDE.md`; never run `test:e2e:ui`/`:debug` (user-only; they block).
 - Prettier: `npx prettier --config client/.prettierrc.js` on the code files you changed only (no root config). Never
-  on docs: they don't follow its markdown style.
+  on docs.
 
 ## Environment
 Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
