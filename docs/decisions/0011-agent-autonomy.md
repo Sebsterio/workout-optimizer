@@ -37,6 +37,6 @@ docs-and-tests merge rule above and retires the milestone runs of [0030](0030-mi
 - One local hook, `.claude/hooks/guard.mjs`, checks the merge (squash, `--match-head-commit`, `ci-pass`, the paths),
   blocks pushes to `main` and force pushes, blocks repo-admin, ruleset and secret commands, and blocks shell commands
   that read, print or change a `.env` file. It catches accidents; it is not enforcement. The `main` ruleset and the
-  user's review are. It also leaves the agent and secret-scan config (`.mcp.json`, `CLAUDE.local.md`, the gitleaks
+  user's review are. It also leaves the agent and secret-scan config (`.mcp.json`, the gitleaks
   files) and `.env` files to the user.
 - The guard can't see the reviewer's verdict: that condition rests on Claude's procedure, not on the hook.
