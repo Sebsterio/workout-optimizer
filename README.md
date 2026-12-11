@@ -126,8 +126,8 @@ npm run test:e2e:debug   # a visible browser that pauses before every step (Play
 ## Project docs
 - [docs/PRODUCT.md](docs/PRODUCT.md): what the product is for
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones
-- [docs/STATUS.md](docs/STATUS.md): current state
-- [docs/LOG.md](docs/LOG.md): project history
+- [docs/STATUS.md](docs/STATUS.md): the current milestone and its epic (live progress is on GitHub)
+- [docs/LOG.md](docs/LOG.md): project history through M4a (frozen; later milestones live in their epics)
 - [docs/decisions/](docs/decisions/README.md): architecture decision records
 
 ## License

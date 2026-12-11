@@ -1,5 +1,8 @@
 # Roadmap archive
 
+**History only, no new entries; closed milestones live in their epic.** Frozen on 2026-12-11, after M4a
+([ADR 0015](decisions/0015-knowledge-in-repo.md)).
+
 The detailed plans of closed milestones, moved here from [ROADMAP.md](ROADMAP.md) when each one closed. They are kept
 unchanged. Where they mention the STATUS log, that log now lives in [LOG.md](LOG.md); outcomes are recorded there.
 

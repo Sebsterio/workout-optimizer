@@ -1,18 +1,11 @@
 # Roadmap
 
 Every milestone has a verifiable done condition and a suggested execution mode. Open milestones are outlines, to be
-detailed here when each one starts. Track progress in [STATUS.md](STATUS.md).
-
-**Every milestone's done condition also includes:**
-- `/doctor prompt-audit` has been run (by the user; Claude can't invoke built-in commands) and Claude has audited the
-  instructions.
-- Stale or conflicting instructions are pruned from CLAUDE.md files, `.claude/rules`, skills and agents.
-- docs/STATUS.md is rewritten for the new state, and docs/LOG.md has the milestone's entries.
-- The milestone's detailed section moves to [ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md), leaving one line under "Closed
-  milestones".
+detailed in their epic when each one starts; the epic tracks progress. When a milestone closes, its section here
+becomes one line under "Closed milestones", linking the epic, and [STATUS.md](STATUS.md) points to the next one.
 
 **Standing rule:** a minimal version bump of any dependency is pre-approved when it clears a confirmed blocker (user
-decision, 2026-12-03). Log each one in LOG.md with its error. New packages still need approval.
+decision, 2026-12-03). Note each one, with its error, in the PR description. New packages still need approval.
 
 ## Execution modes
 Start simple: use a single session unless a mode below clearly fits better. On Max 5x, run at most 2–3 parallel tracks,
@@ -29,7 +22,8 @@ and use Opus only for judgment.
 | Scheduled cloud task | Recurring jobs, such as a weekly dependency digest | Per run | Keep the output small; it never merges anything |
 
 ## Closed milestones
-The detailed plans are in [ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md), and what happened is in [LOG.md](LOG.md).
+Each one's detail is in its closed epic. M0 to M4a also have their plans in the frozen
+[ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md) and their history in the frozen [LOG.md](LOG.md).
 - **M0: Safety net and guardrails**, closed 2026-12-03 ([plan](ROADMAP-ARCHIVE.md#m0-safety-net-and-guardrails)).
 - **M1: Install, build and run locally**, closed 2026-12-03
   ([plan](ROADMAP-ARCHIVE.md#m1-install-build-and-run-locally-no-optional-upgrades)).
@@ -58,6 +52,8 @@ survives a reload, and the axe contrast checks pass.
 - A Dockerfile, deployed to Cloud Run for production ([ADR 0009](decisions/0009-hosting-cloud-run.md)).
 - PR previews as tagged revisions, each with a throwaway database ([ADR 0010](decisions/0010-cicd-previews-no-staging.md)).
 - GitHub Actions authenticating to Google Cloud via OIDC, with no stored keys.
+- No deploy, previews included, while an issue labelled
+  [`security`](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) is open.
 - A $1 budget alert, Secret Manager, a health check, free-tier error tracking, and a backup plan.
 - Cache headers ([ADR 0031](decisions/0031-performance-no-ssr.md)): `/assets/*` gets `public, max-age=31536000,
   immutable`; `index.html`, `manifest.json` and later `sw.js` get `no-cache`. An API test checks them.
