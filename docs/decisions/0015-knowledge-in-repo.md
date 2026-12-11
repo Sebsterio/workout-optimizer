@@ -34,8 +34,9 @@ The workflow overhaul (#185, D10 in `docs/workflow-audit/REQUIREMENTS.md`) repla
   milestone's detail lives in its closed epic, and its ROADMAP section shrinks to one line.
 - Lessons go where they affect decisions: a nested `CLAUDE.md`, a path-scoped rule, a skill, an ADR, or the code
   itself (such as a comment at the job in `ci.yml`), never only in a history file.
-- The per-milestone prompt audit and pruning step is no longer required: Claude runs `/doctor prompt-audit` (headless)
-  after substantial instruction or config changes.
+- The per-milestone prompt audit and pruning step is no longer required: Claude runs `claude -p "/doctor prompt-audit"`
+  after substantial instruction or config changes (REQUIREMENTS.md; the headless run is first tried in the overhaul's
+  Phase 5).
 
 ## Consequences
 - No project facts go into auto memory.

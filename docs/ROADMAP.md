@@ -52,6 +52,8 @@ survives a reload, and the axe contrast checks pass.
 - A Dockerfile, deployed to Cloud Run for production ([ADR 0009](decisions/0009-hosting-cloud-run.md)).
 - PR previews as tagged revisions, each with a throwaway database ([ADR 0010](decisions/0010-cicd-previews-no-staging.md)).
 - GitHub Actions authenticating to Google Cloud via OIDC, with no stored keys.
+- No deploy, previews included, while an issue labelled
+  [`security`](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) is open.
 - A $1 budget alert, Secret Manager, a health check, free-tier error tracking, and a backup plan.
 - Cache headers ([ADR 0031](decisions/0031-performance-no-ssr.md)): `/assets/*` gets `public, max-age=31536000,
   immutable`; `index.html`, `manifest.json` and later `sw.js` get `no-cache`. An API test checks them.
@@ -61,9 +63,8 @@ survives a reload, and the axe contrast checks pass.
 - Done early (before M4): the `e2e` job runs in Playwright's container image, so apt no longer stalls it, and docs-only
   PRs skip the heavy jobs (`chore/ci-e2e-container`).
 
-**Done when:** merging to `main` deploys, every PR gets a preview URL that is cleaned up when it closes, the bill is
-$0, and no [security issue](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) is
-open before the first public deploy.
+**Done when:** merging to `main` deploys, every PR gets a preview URL that is cleaned up when it closes, and the bill
+is $0.
 
 **Mode:** an attended session for accounts and billing, then `/loop` for pipeline fixes.
 

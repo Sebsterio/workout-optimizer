@@ -46,7 +46,7 @@ sync, data isolation, security and whole-branch reviews; test-writer `high` for 
 - Never read, print or log `.env` values; refer to variables by name only.
 
 ## Where knowledge goes
-In the repo, never in auto memory; each lesson in the narrowest place that acts on it
+In the repo, never in auto memory. When corrected or a lesson recurs, record it in the narrowest place that acts on it
 ([ADR 0015](docs/decisions/0015-knowledge-in-repo.md)). Keep this file under 100 lines.
 
 ## Repo layout
@@ -63,7 +63,8 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
   proxies `/api` to it.
 - `npm run lint` (ESLint in every workspace, then stylelint; fails on any warning) and `npm run typecheck`.
 - `npm test`: every Vitest project, no `.env` needed (more in `.claude/rules/tests.md`). End-to-end: `npm run
-  client-build`, then `npm run test:e2e` (see `test/e2e/CLAUDE.md`).
+  client-build`, then `npm run test:e2e` (see `test/e2e/CLAUDE.md`). Never run `test:e2e:ui`/`:debug` (user-only;
+  they block).
 - Prettier: `npx prettier --config client/.prettierrc.js` on the code files you changed only (no root config). Never
   on docs: they don't follow its markdown style.
 
@@ -71,7 +72,8 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
 - Worktrees and other scratch folders go only in the project's parent folder, by hand (`../wo-<name>`; the Agent
   tool's `isolation: "worktree"` fails on the drive letter). Push from one with `git push origin <branch>` (the push
-  guard reads the main checkout's branch). Remove it with `git worktree remove ../wo-<name>`, then `git worktree prune`.
+  guard reads the session's directory, normally the main checkout). Remove it with `git worktree remove ../wo-<name>`,
+  then `git worktree prune`.
 - Background dev servers can leave node children on :3000/:5000/:5055 that also lock a worktree; end them by PID.
 
 ## Conventions
