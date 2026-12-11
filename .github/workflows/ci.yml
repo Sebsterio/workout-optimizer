@@ -252,8 +252,10 @@ jobs:
           removed=$(printf '%s\n' "$diff" | grep -E '^-[^-]' || true)
           skip='\b(describe|it|test|bench|suite)(\.[A-Za-z]+)*\.(skip|only|todo|fixme|skipIf|runIf)\b|\b(xit|xdescribe|fit|fdescribe)\(|\bskip:\s*true|\b(ctx|context|t|testInfo)\.(skip|fixme)\('
           bad=$(printf '%s\n' "$added" | grep -E "$skip" || true)
-          # The convention: an expected-fail test names its issue first, e.g. it.fails("#32: ...").
-          unlinked=$(printf '%s\n' "$added" | grep -E '\.fails\(' | grep -vE '\.fails\(\s*["'"'"'`]#[0-9]+' || true)
+          # The convention: an expected-fail test names its issue first, e.g. it.fails("#32: ..."). The added lines are
+          # joined first, so a title that Prettier wraps onto the next line still counts.
+          joined=$(printf '%s\n' "$added" | sed 's/^+//' | tr '\n' ' ')
+          unlinked=$(printf '%s\n' "$joined" | grep -oE '\.fails\(\s*.{0,8}' | grep -vE '\.fails\(\s*["'"'"'`]#[0-9]+' || true)
           if [ -n "$bad$unlinked" ]; then
             echo "::error::This PR adds skipped, focused or to-do tests, or an expected-fail test without its issue. Fix the test, or pin a known bug with it.fails(\"#<issue>: ...\") / test.fail() and its issue."
             printf '%s\n' "$bad" "$unlinked"
