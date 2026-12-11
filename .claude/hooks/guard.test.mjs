@@ -35,6 +35,8 @@ test("push: blocks pushes to main and force pushes", () => {
 		"git push origin HEAD:main",
 		"git push origin feat/x:refs/heads/master",
 		"git push origin :main",
+		"git push origin --delete main",
+		"echo $(git push --force origin main)",
 		"git push --force origin feat/x",
 		"git push --force-with-lease origin feat/x",
 		"git push -f origin feat/x",
@@ -90,6 +92,8 @@ test("merge: allows a green squash into main that touches no file the user merge
 	]) {
 		assert.equal(run(merge("--delete-branch"), fixture({ files })), 0, files.join(", "));
 	}
+	assert.equal(run(merge('--subject "fix: load .env"'), fixture()), 0, "a subject that mentions .env");
+	assert.equal(run(bash("gh pr merge 7 --disable-auto"), fixture()), 0, "--disable-auto alone");
 });
 
 test("merge: blocks PRs touching .claude, .github, CLAUDE.md, the spec, the ADRs or config", () => {
@@ -104,6 +108,11 @@ test("merge: blocks PRs touching .claude, .github, CLAUDE.md, the spec, the ADRs
 		".mcp.json",
 		".gitleaksignore",
 		".env",
+		"Docs/Spec/x.md",
+		"./docs/spec/x.md",
+		"CLAUDE.md.",
+		".GitHub/workflows/ci.yml",
+		"client\\.claude\\settings.json",
 	]) {
 		assert.equal(run(merge(), fixture({ files: ["client/src/a.ts", file] })), 2, file);
 	}
@@ -143,6 +152,10 @@ test("merge: bypasses are blocked", () => {
 			"cat <<'EOF' ; gh pr merge 5 --admin --squash\nx\nEOF",
 			"gh pr edit 7 --base main",
 			"gh pr edit 7 -B master",
+			"x=$(gh pr merge 8 --admin --merge)",
+			"echo $(gh pr merge 8 --squash)",
+			"gh pr merge 7 --disable-auto & gh pr merge 8 --admin --merge",
+			`gh pr merge 7 --squash --match-head-commit ${SHA} & gh pr merge 8 --squash`,
 		],
 		fixture()
 	);
@@ -242,6 +255,12 @@ test("env: commands that read, print or change a .env file are blocked", () => {
 	blocks([
 		"cat .env",
 		"cat -b .env",
+		"cat -t .env",
+		"Get-ChildItem -Filter .env* | Select-String MONGO_URI",
+		"gci .env | sls KEY",
+		"Get-Item .env | Get-Content",
+		"ls .env | xargs cat",
+		"Get-Item .env | Remove-Item",
 		"type server\\.env",
 		"Get-Content server\\.env",
 		"gc .env.local",
@@ -329,6 +348,9 @@ test("env: commands that only name a .env file are allowed", () => {
 		"git check-ignore -v .env",
 		"git ls-files .env",
 		"git log --oneline -- .env",
+		"ls .env || echo missing",
+		'git commit -am "fix: read .env"',
+		'gh pr comment 7 --subject "fix: load .env"',
 		'git commit -m "fix: load JWT_SECRET from .env in tests"',
 		'git commit -m "docs: mention .env and CLAUDE.md"',
 		'gh pr create --title "x" --body "Reads TRUST_PROXY_HOPS from .env"',

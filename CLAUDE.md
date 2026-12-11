@@ -28,7 +28,7 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
   installs (`npm ci`), builds and tests; start subagents.
 - You may squash-merge a PR into `main` yourself (`gh pr merge <n> --squash --match-head-commit <sha>`) once `ci-pass`
   is green and the reviewer approves, unless it touches `.claude/**`, `.github/**`, any `CLAUDE.md`, `docs/spec/**` or
-  `docs/decisions/**`: the user merges those. `.claude/hooks/guard.mjs` checks the paths and `ci-pass`.
+  `docs/decisions/**` (or the agent and secret-scan config): the user merges those. `.claude/hooks/guard.mjs` checks.
 - A new dependency still needs approval before you install it, unless an approved plan names it.
 
 ## Subagents: always pick the model, and say which one and why in one line

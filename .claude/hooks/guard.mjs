@@ -7,7 +7,7 @@
 // - gh pr merge is allowed only when all of these hold (anything else is the user's merge):
 //   - it is the whole command (nothing chained before or after it);
 //   - squash, with --match-head-commit <sha> equal to the PR's head, and no --admin or --auto;
-//   - the PR goes into main, is open and not a draft, and its `ci-pass` check succeeded;
+//   - the PR goes into main (or master), is open and not a draft, and its `ci-pass` check succeeded;
 //   - no changed file is one the user merges (userMerges: .claude/**, .github/**, any CLAUDE.md, docs/spec/**,
 //     docs/decisions/**, and the agent and secret-scan config).
 //   When the PR can't be read, the merge is blocked.
@@ -95,10 +95,12 @@ function withoutHeredocs(command) {
 
 // Split on separators and tokenize each part. A part that runs another shell (`bash -c '…'`, `cmd /c "…"`,
 // `Start-Process gh -ArgumentList '…'`) also yields the inner command's parts. The plain split errs towards checking
-// more, which suits the push and merge checks.
+// more, which suits the push and merge checks. A lone `&` (a background job) separates too, but not in `2>&1` or `&>`.
+// The commands inside `$(…)` and backticks are parts of their own, so a merge with a substitution is never "alone".
 function segments(command, depth = 0) {
 	const out = [];
-	for (const part of withoutHeredocs(command).split(/&&|\|\||[;|\n]/)) {
+	const plain = withoutHeredocs(command);
+	for (const part of plain.split(/&&|\|\||[;|\n]|(?<![<>&])&(?![>&])/)) {
 		const tokens = tokenize(part);
 		if (!tokens.length) continue;
 		out.push(tokens);
@@ -111,13 +113,14 @@ function segments(command, depth = 0) {
 			out.push(...segments(inner, depth + 1));
 		}
 	}
+	if (depth < 3) for (const inner of substitutions(plain)) out.push(...segments(inner, depth + 1));
 	return out;
 }
 
 // Split on `;`, `|`, `||`, `&&` and newlines, but not inside quotes: `grep -E "a|b" f` is one command. Outside quotes,
 // `\` (bash) and a backtick before a quote (PowerShell) escape the next character. The insides of `$(…)` and backticks
-// (outside single quotes) are returned as extra parts. Used by the .env check, where a false split would block a
-// harmless command.
+// (outside single quotes) are returned as extra parts. Each part is { text, piped }, where piped means a single `|`
+// follows it. Used by the .env check, where a false split would block a harmless command.
 function splitOutsideQuotes(s, depth = 0) {
 	const out = [];
 	let cur = "";
@@ -134,13 +137,14 @@ function splitOutsideQuotes(s, depth = 0) {
 			quote = c;
 			cur += c;
 		} else if (c === ";" || c === "\n" || c === "|" || (c === "&" && s[i + 1] === "&")) {
-			out.push(cur);
+			const double = (c === "|" || c === "&") && s[i + 1] === c;
+			out.push({ text: cur, piped: c === "|" && !double });
 			cur = "";
-			if ((c === "|" || c === "&") && s[i + 1] === c) i++;
+			if (double) i++;
 		} else cur += c;
 	}
-	out.push(cur);
-	const parts = out.filter((part) => part.trim());
+	out.push({ text: cur, piped: false });
+	const parts = out.filter((part) => part.text.trim());
 	if (depth < 3)
 		for (const inner of substitutions(s)) parts.push(...splitOutsideQuotes(inner, depth + 1));
 	return parts;
@@ -205,7 +209,12 @@ const USER_FILES = new Set([
 	".gitleaks.toml",
 ]);
 function userMerges(p) {
-	const parts = String(p).replace(/\\/g, "/").toLowerCase().split("/").map(windowsName);
+	const parts = String(p)
+		.replace(/\\/g, "/")
+		.toLowerCase()
+		.split("/")
+		.map(windowsName)
+		.filter((s) => s && s !== ".");
 	const path = parts.join("/");
 	return (
 		parts.includes(".claude") ||
@@ -333,13 +342,14 @@ function checkMerge(args, cwd) {
 	let repo = "";
 	let sha = "";
 	let squash = false;
+	let disableAuto = false;
 	for (let i = 0; i < args.length; i++) {
 		const t = args[i];
 		const [flag, inline] = splitFlag(t);
 		if (flag === "--admin") return "--admin bypasses the rules; the user merges this PR";
 		if (flag === "--auto")
 			return "--auto merges later without these checks; merge when ci-pass is green instead";
-		if (flag === "--disable-auto") return "";
+		if (flag === "--disable-auto") disableAuto = true;
 		if (flag === "-m" || flag === "--merge" || flag === "-r" || flag === "--rebase")
 			return "only squash merges are allowed (--squash)";
 		if (/^-[a-zA-Z]{2,}$/.test(t)) return `write short flags separately (${t})`;
@@ -352,6 +362,7 @@ function checkMerge(args, cwd) {
 		}
 		if (!t.startsWith("-") && !selector) selector = t;
 	}
+	if (disableAuto) return "";
 	if (!squash) return "merge with --squash";
 	if (!sha) return "pass --match-head-commit <head sha> so the merge is of the commit CI checked";
 
@@ -604,10 +615,10 @@ function withoutSearchPattern(tokens) {
 }
 
 // Message text is not a file operation: drop the message values of git commit/tag/notes/merge/stash (-m) and of gh
-// (-t, -b), so a commit message or issue comment that mentions `.env` doesn't block. Other flags stay
+// (-t, -b, --subject), so a commit message or issue comment that mentions `.env` doesn't block. Other flags stay
 // (`cat -b .env`, `git commit -t .env`, `gh issue comment -F .env`).
-const GIT_MESSAGE = /(^|\s)(-m|--message)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
-const GH_MESSAGE = /(^|\s)(-t|--title|-b|--body)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
+const GIT_MESSAGE = /(^|\s)(-[a-zA-Z]*m|--message)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
+const GH_MESSAGE = /(^|\s)(-t|--title|-b|--body|--subject)(=|\s+)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
 const gitSub = (tokens) => {
 	let i = 1;
 	while (i < tokens.length && tokens[i].startsWith("-"))
@@ -625,14 +636,17 @@ function withoutMessages(part) {
 }
 
 function checkEnv(full) {
-	for (const raw of splitOutsideQuotes(withoutHeredocs(full)).map(withoutMessages)) {
+	for (const part of splitOutsideQuotes(withoutHeredocs(full))) {
+		const raw = withoutMessages(part.text);
 		// A redirect from or into a .env file reads or writes it, whatever the command.
 		for (const r of raw.matchAll(/[<>]\s*["']?([^\s"'<>|;&()]+)/g)) {
 			if (namesEnv(r[1])) return `the command redirects ${r[1]}; ${SECRETS}`;
 		}
 		const tokens = tokenize(raw.trim());
 		const exe = exeName(tokens[0] || "");
-		if (NAMES_ONLY.has(exe) || (exe === "git" && GIT_NAMES_ONLY.has(gitSub(tokens)))) continue;
+		// Names-only, unless piped into the next command: `gci .env | sls KEY` reads it.
+		const namesOnly = NAMES_ONLY.has(exe) || (exe === "git" && GIT_NAMES_ONLY.has(gitSub(tokens)));
+		if (namesOnly && !part.piped) continue;
 		// A value glued to a short flag is still a file name: `-F.env` → `-F .env`.
 		const text = withoutSearchPattern(tokens)
 			.map((t) => t.replace(/^(-[A-Za-z])(?=\.)/, "$1 "))
