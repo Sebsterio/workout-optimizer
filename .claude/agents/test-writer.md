@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Write API, unit, component or e2e tests, characterization or test-first. Use whenever a change needs tests.
+description: Write API, unit, component or e2e tests, characterization or test-first. Use for a batch of tests that can be written apart from the change; write a few tests for your own change inline.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 effort: medium
