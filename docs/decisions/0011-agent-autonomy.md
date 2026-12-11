@@ -1,7 +1,7 @@
 # 0011. Agent autonomy and the low-risk merge policy
 
 - Date: 2026-12-02
-- Status: Accepted
+- Status: Accepted, amended 2026-12-11 (see Amendment)
 
 ## Context
 The user wants to learn long-running agent work while keeping control of risky changes. Agents act through the user's
@@ -25,3 +25,18 @@ Merges stay behind a permission prompt until a hook enforces this policy.
 - A later milestone can add a hook that checks which paths a PR changes before merging, which would allow low-risk
   merges with no one watching.
 - Claude still asks before spending money, creating accounts, adding new tools or rewriting history.
+
+## Amendment (2026-12-11): the path-based merge rule
+Decided in the workflow overhaul ([REQUIREMENTS.md](../workflow-audit/REQUIREMENTS.md) D1, D7). It replaces the
+docs-and-tests merge rule above and retires the milestone runs of [0030](0030-milestone-runs.md).
+
+- Claude may squash-merge any PR into `main` that has a green `ci-pass` and a reviewer "approve", unless it touches
+  `.claude/**`, `.github/**`, any `CLAUDE.md`, `docs/spec/**` or `docs/decisions/**`. The user merges those, and any
+  PR into another branch.
+- A new dependency still needs approval before it is installed, unless an approved plan names it.
+- One local hook, `.claude/hooks/guard.mjs`, checks the merge (squash, `--match-head-commit`, `ci-pass`, the paths),
+  blocks pushes to `main` and force pushes, blocks repo-admin, ruleset and secret commands, and blocks shell commands
+  that read, print or change a `.env` file. It catches accidents; it is not enforcement. The `main` ruleset and the
+  user's review are. It also leaves the agent and secret-scan config (`.mcp.json`, `CLAUDE.local.md`, the gitleaks
+  files) and `.env` files to the user.
+- The guard can't see the reviewer's verdict: that condition rests on Claude's procedure, not on the hook.

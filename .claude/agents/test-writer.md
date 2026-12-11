@@ -19,7 +19,8 @@ the area you test.
 - **Every test title starts with the spec ID it checks:** `it("M-6: …")`, or `it.fails("#<n>: M-6: …")` while it is
   expected to fail. If the behaviour has no spec ID, or the spec is silent on what to assert, stop and ask. Don't
   infer intent from the code.
-- When a test is tricky, validate it against a throwaway reference implementation, then delete that implementation.
+- When a test is tricky, validate it against a throwaway reference implementation, then delete that implementation:
+  a test that passes against the real code alone may pass for the wrong reason.
 - Follow the test stack in ADR 0019 and the milestone plan. Add no dependency that the milestone plan doesn't name.
 - Run the tests and report the command and its result.
 - Finish with a summary for the orchestrator: files added, what each covers, and anything you couldn't test.

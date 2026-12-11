@@ -1,7 +1,8 @@
 # 0028. M4 runs unattended on an integration branch
 
 - Date: 2026-12-03
-- Status: Superseded by [0030](0030-milestone-runs.md)
+- Status: Superseded by [0030](0030-milestone-runs.md), itself superseded on 2026-12-11; its hooks are now one
+  `.claude/hooks/guard.mjs` ([0011](0011-agent-autonomy.md))
 - Amends: [0011](0011-agent-autonomy.md) for the duration of M4
 
 ## Context

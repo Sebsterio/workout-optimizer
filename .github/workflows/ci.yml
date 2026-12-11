@@ -3,8 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    # run/** are the milestone-run integration branches (ADR 0030): each merged step gets a full run on the merge result.
-    branches: [main, "run/**"]
+    branches: [main]
 
 permissions:
   contents: read
@@ -44,7 +43,7 @@ jobs:
 
   # Decides whether the heavy jobs run, and reads the Playwright version for the e2e job's container image. A pull
   # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, lint and typecheck; pushes to
-  # main and run/** run them all.
+  # main run them all.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -267,7 +266,8 @@ jobs:
           fi
           echo "no skipped, focused or to-do tests added"
 
-  # Tests for the guard hooks in .claude/hooks (ADR 0030). Light, so it runs on every pull request and push.
+  # Tests for the guard hook .claude/hooks/guard.mjs (ADR 0011). Light, so it runs on every pull request and push. A
+  # missing test file fails the job, so the hook can't lose its tests silently.
   hooks:
     name: hooks
     runs-on: ubuntu-latest
@@ -279,8 +279,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Guard hook tests
         run: |
-          if ! ls .claude/hooks/*.test.mjs >/dev/null 2>&1; then echo "no hook tests yet"; exit 0; fi
-          node --test ".claude/hooks/*.test.mjs"
+          test -f .claude/hooks/guard.test.mjs || { echo "::error::.claude/hooks/guard.test.mjs is missing"; exit 1; }
+          node --test .claude/hooks/guard.test.mjs
 
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset. A job counts as passed
   # when it succeeded, or when it was skipped because the changes job found a docs-only pull request. Any failure,
