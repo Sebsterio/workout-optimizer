@@ -15,7 +15,7 @@ You review a change. You do not edit files.
    when you found nothing. Leave out what you checked and found fine; the report goes into the orchestrator's context.
 
 ## Also check
-- Changes that can weaken CI without touching a guardrail file: `package.json` scripts, `vitest.config.*`,
+- Changes that can weaken CI without touching `.claude/**` or `.github/**`: `package.json` scripts, `vitest.config.*`,
   `playwright.config.*`, `scripts/vitest.mjs`, lint configs.
 - Behaviour matches the spec: report code or tests that contradict it as findings, citing the spec ID. When the
   change decides behaviour the spec is silent on, report it as a question for the user, not as fine.

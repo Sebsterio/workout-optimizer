@@ -16,7 +16,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0008](0008-evolve-in-place-typescript.md) | Evolve in place, TypeScript first | Accepted (principle) |
 | [0009](0009-hosting-cloud-run.md) | Hosting direction: a container on Cloud Run | Accepted (direction) |
 | [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, auto-deploy, no staging | Accepted |
-| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted |
+| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11) |
 | [0012](0012-repo-housekeeping-and-secrets.md) | Repo housekeeping; rotate secrets, no history rewrite | Accepted |
 | [0013](0013-start-fresh-data.md) | Start fresh: no data migration | Accepted |
 | [0014](0014-local-dev-database.md) | Local dev database | Accepted |
@@ -33,8 +33,8 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0025](0025-react-router-8.md) | Router: React Router 8 in declarative mode | Accepted |
 | [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted |
 | [0027](0027-styling-plain-css-tokens-after-m4.md) | Styling: plain CSS custom properties, with the token work after M4 | Accepted |
-| [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Superseded by 0030 |
+| [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Superseded by 0030, then retired |
 | [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |
-| [0030](0030-milestone-runs.md) | Autonomous milestone runs | Accepted |
+| [0030](0030-milestone-runs.md) | Autonomous milestone runs | Superseded by 0011 (amended) |
 | [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted |
 | [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted |

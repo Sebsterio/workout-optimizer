@@ -17,7 +17,7 @@ Squashing `m4` into `main` would have collapsed 16 reviewed commits into one, lo
 - **Rebase** is reserved for large PRs whose branch is itself made of reviewed, squash-merged sub-PRs, such as an
   integration branch like `m4`. Each commit on such a branch is already one reviewed change, so it keeps its own
   commit on `main`.
-- Claude merges only by squash (`guard-merge.mjs`). Rebase-merges into `main` are the user's.
+- Claude merges only by squash (`guard.mjs`). Rebase-merges into `main` are the user's.
 
 ## Consequences
 - Ordinary history on `main` stays one commit per PR. An integration branch adds one commit per sub-PR.

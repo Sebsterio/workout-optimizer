@@ -1,7 +1,8 @@
 # 0030. Autonomous milestone runs
 
 - Date: 2026-12-05
-- Status: Accepted
+- Status: Superseded by [0011](0011-agent-autonomy.md) (amended 2026-12-11): runs, the marker, the installer and
+  the run-only guards are retired. Long tasks run on a GitHub issue instead (workflow overhaul, #185).
 - Supersedes: [0028](0028-m4-integration-branch.md)
 - Amends: [0011](0011-agent-autonomy.md) while a run is active
 

@@ -14,7 +14,7 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
 ## Standing rules
 - Never commit or push to `main`. All work goes through feature branches and PRs, squash-merged by default
   ([ADR 0029](docs/decisions/0029-merge-methods.md)). The `main` ruleset requires a PR and the `ci-pass` check, and
-  `.claude/hooks/guard-push.mjs` blocks pushes to `main` and `run/**` and force-pushes.
+  `.claude/hooks/guard.mjs` blocks pushes to `main` and force-pushes.
 - New CI jobs go under `needs` of `ci-pass` in `.github/workflows/ci.yml`, never into the ruleset.
 - Ask before spending money, creating accounts or hosted resources on outside services (cloud, hosting, SaaS), or
   rewriting git history. Issues, labels, milestones and comments in this repo are routine.
@@ -26,12 +26,10 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
 ## Autonomy ([ADR 0011](docs/decisions/0011-agent-autonomy.md))
 - Allowed without asking: create branches and worktrees, commit, push feature branches and open PRs; run project
   installs (`npm ci`), builds and tests; start subagents.
-- You may merge a PR yourself, by squash only, if every check is green and it touches nothing but docs (`*.md`,
-  `docs/**`), test files, or version bumps of existing devDependencies (with their lockfile changes).
-- Never self-merge any of these: app source, runtime dependencies, new packages, `.github/**`, `.claude/**`,
-  `CLAUDE.md`, rulesets. Everything else waits for the user to review and merge.
-- Unattended milestone runs follow [ADR 0030](docs/decisions/0030-milestone-runs.md) and the `milestone-run` skill,
-  which the user starts.
+- You may squash-merge a PR into `main` yourself (`gh pr merge <n> --squash --match-head-commit <sha>`) once `ci-pass`
+  is green and the reviewer approves, unless it touches `.claude/**`, `.github/**`, any `CLAUDE.md`, `docs/spec/**` or
+  `docs/decisions/**` (or the agent and secret-scan config): the user merges those. `.claude/hooks/guard.mjs` checks.
+- A new dependency still needs approval before you install it, unless an approved plan names it.
 
 ## Subagents: always pick the model, and say which one and why in one line
 - **haiku**: mechanical lookups and listings (versions, file inventories, counts).
