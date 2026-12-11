@@ -22,6 +22,7 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
   make a provisional choice, flag it on the task issue and in the PR, and continue.
 - Verify with commands before calling anything done. Live state goes on GitHub (epic, issues, PRs), not into docs;
   forced or surprising things go in the PR description.
+- Long tasks (several PRs or sessions, or "continue #N"): use the `long-task` skill.
 - Propose tools, platforms and automation with why they fit, their cost (tokens or money) and what to watch; start
   simple. Never enable the Artifact tool, claude.ai connectors or an external skill yourself. Before adding or bumping
   a package, read `.claude/rules/dependencies.md`.
@@ -37,7 +38,7 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
 Always pick the model, and say which and why in one line: **haiku** for mechanical lookups and listings; **sonnet**
 for reading and summarizing code, tests and mechanical migrations; **opus** only where
 judgment matters (architecture, security, conflicting evidence, final reviews). Prefer the project agents in
-`.claude/agents/`, which set their own model (pass `model: haiku` to explorer for plain lookups); never leave another
+`.claude/agents/`, which set their own model; never leave another
 subagent on the default (built-in Explore runs on Opus). Ask for findings with `path:line`, not file contents.
 Effort: reviewer `xhigh` for auth, sync, data isolation, security and whole-branch reviews; test-writer `high` for
 sync and data.
