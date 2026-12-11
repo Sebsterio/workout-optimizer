@@ -1,7 +1,6 @@
 # Status
 
 Last updated: 2026-12-11 (M4a close-out)
-
 A snapshot of the current state, at most 30 lines: rewrite it when the state changes, don't append to it. History,
 including the evidence behind each line, is in [LOG.md](LOG.md).
 
@@ -23,7 +22,7 @@ hidden; today's behaviour kept, see #161). To try the app, use guest mode; the u
 - Tooling: #131, #133, #136, #137, #151. M4b: #114 (colour contrast). Later: #157 (quick level), #168 (archived targets).
 
 ## Open decisions (the user's)
-- The `/doctor prompt-audit` finding from the M4a close-out (to be addressed).
+- The `/doctor prompt-audit` finding from the M4a close-out.
 
 ## Known issues
 Tracked on GitHub: [bugs](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Abug) and
