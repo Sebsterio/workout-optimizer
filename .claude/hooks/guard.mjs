@@ -209,7 +209,6 @@ function isEnvFile(p) {
 // secret-scan config and .env files. A predicate on a repo-relative path.
 const USER_FILES = new Set([
 	"claude.md",
-	"claude.local.md",
 	".mcp.json",
 	".gitleaksignore",
 	".gitleaks.toml",
