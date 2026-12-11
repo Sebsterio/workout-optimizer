@@ -5,23 +5,26 @@ description: Run work that spans several PRs or sessions from one GitHub task is
 
 # Long task
 
-One GitHub issue per long task holds its state. Keep state only there and in branches and PRs: no notes files, no
-plans in `~/.claude`, no auto memory.
+One GitHub issue per long task holds its state. Keep state only there and in branches and PRs: no notes files and no
+plans in `~/.claude`.
 
 ## Start
-- Find or create the task issue. Its body holds the plan as a checklist, one item per step (normally one PR each).
+- Find or create the task issue. For milestone work it is the milestone's epic. Its body holds the plan as a
+  checklist, one item per step (normally one PR each).
 - The branch shape (one PR per step into `main`, or a task branch with a final PR) is still open as D6 in
   `docs/workflow-audit/REQUIREMENTS.md`. Use the shape the plan names; if it names none, pick one as a provisional choice.
 
 ## Resume ("continue #N")
-1. Read the issue body and its latest handoff comment, then check the state it names: `gh pr view`/`gh pr checks` for
-   the PRs on the list, and `git status` in the worktree it names.
-2. If the state still matches, do the handoff's next action. If it doesn't (a PR merged or closed since, CI broke),
-   take the first unticked item whose prerequisites are met.
+1. Read the issue body and its latest handoff comment. `git fetch`, then check the state it names: `gh pr view` and
+   `gh pr checks` for every linked PR not yet merged, and `git status` in the worktree it names (if the worktree is
+   gone, recreate it from the pushed branch).
+2. Repair ticked items first: fix a red PR; untick an item whose PR was closed unmerged, and say so in the next handoff.
+3. If the state still matches, do the handoff's next action. If not, take the first unticked item whose prerequisites
+   are merged (or, on a task branch, committed to it).
 
 ## While working
 - Tick an item and link its PR once the PR is open and `ci-pass` is green. Merging follows CLAUDE.md's Autonomy section.
-- Record each provisional choice (CLAUDE.md, Standing rules) in a comment on the task issue as well as in the PR.
+- Flag provisional choices as CLAUDE.md's Standing rules say.
 - When a step hits CLAUDE.md's stop list, ask on the issue, then go on with unticked items that don't depend on it.
   Stop only when none remain.
 
@@ -39,4 +42,5 @@ Use the PushNotification tool only when the task is done or when you are blocked
 with what the user must act on, such as "#N blocked: needs approval for package X". Not for routine progress.
 
 ## Done
-All items ticked: post a final handoff (what's left is only merges by the user), and notify.
+All items ticked, and every linked PR merged or open and green: post a final handoff (what's left is only merges by
+the user), and notify.

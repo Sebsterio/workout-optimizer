@@ -36,10 +36,10 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
 
 ## Subagents
 Always pick the model, and say which and why in one line: **haiku** for mechanical lookups and listings; **sonnet**
-for reading and summarizing code, tests and mechanical migrations; **opus** only where
-judgment matters (architecture, security, conflicting evidence, final reviews). Prefer the project agents in
-`.claude/agents/`, which set their own model; never leave another
-subagent on the default (built-in Explore runs on Opus). Ask for findings with `path:line`, not file contents.
+for reading and summarizing code, tests and mechanical migrations; **opus** only where judgment matters
+(architecture, security, conflicting evidence, final reviews). Prefer the project agents in `.claude/agents/`, which
+set their own model; never leave another subagent on the default (built-in Explore runs on Opus). Ask for findings
+with `path:line`, not file contents.
 Effort: reviewer `xhigh` for auth, sync, data isolation, security and whole-branch reviews; test-writer `high` for
 sync and data.
 
