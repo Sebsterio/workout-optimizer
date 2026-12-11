@@ -4,8 +4,7 @@ Every milestone has a verifiable done condition and a suggested execution mode. 
 detailed in their epic when each one starts; the epic tracks progress. When a milestone closes, its section here
 becomes one line under "Closed milestones", linking the epic, and [STATUS.md](STATUS.md) points to the next one.
 
-**Standing rule:** a minimal version bump of any dependency is pre-approved when it clears a confirmed blocker (user
-decision, 2026-12-03). Note each one, with its error, in the PR description. New packages still need approval.
+**Dependencies:** the rule is in [.claude/rules/dependencies.md](../.claude/rules/dependencies.md).
 
 ## Execution modes
 Start simple: use a single session unless a mode below clearly fits better. On Max 5x, run at most 2–3 parallel tracks,

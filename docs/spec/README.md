@@ -2,7 +2,7 @@
 
 What the app does, from the user's point of view, split by area. The user is the source of intent. For agents, this
 spec is the source of truth: when code, tests or other docs disagree with it, the spec wins, and where it is silent,
-ask the user.
+make a provisional choice, flagged on the task issue and in the PR (see CLAUDE.md).
 
 | Area | File | IDs |
 |---|---|---|

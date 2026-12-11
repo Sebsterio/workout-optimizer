@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Review a PR or diff for correctness, security and fit with the spec and the ADRs. Use on every app-source PR.
+description: Review a PR or diff for correctness, security and fit with the spec and the ADRs. Use on every PR before it is merged.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
