@@ -1,8 +1,10 @@
 # Log
 
-The project's history: what was done, decided, forced or surprising, with dates. It is append-only. The current state
-is in [STATUS.md](STATUS.md), and the detailed plans of closed milestones are in
-[ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md).
+**History only, no new entries; closed milestones live in their epic.** Frozen on 2026-12-11, after M4a
+([ADR 0015](decisions/0015-knowledge-in-repo.md)).
+
+The project's history through M4a: what was done, decided, forced or surprising, with dates. The detailed plans of
+those milestones are in [ROADMAP-ARCHIVE.md](ROADMAP-ARCHIVE.md).
 
 **Don't read this file at session start.** Search it (`Grep` for an issue number, a package or a milestone heading)
 when the history of a past change matters.

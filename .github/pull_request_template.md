@@ -10,5 +10,5 @@
 
 ## Checklist
 - [ ] One concern per PR; Conventional Commit title
-- [ ] docs/STATUS.md updated if the state or next step changed; docs/LOG.md if something was decided, forced or surprising
+- [ ] Anything decided, forced or surprising is in this description; open questions are on an issue labelled `needs-decision`
 - [ ] No secrets, `.env` values or personal data in the diff
