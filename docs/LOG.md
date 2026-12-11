@@ -766,3 +766,6 @@ when the history of a past change matters.
   user's edits (P-13); `putEntry` refuses data that doesn't match its key; #159's rename had turned the retired
   `/api/programs/public` in a test into a path that never existed, and "field" (a form field) into "target" in four
   titles. The rest went to a follow-up issue (spec questions and clean-ups).
+- 2026-12-11: M4a closed. `run/m4a` was rebase-merged as #182 (after #181, the whole-branch review fixes); the run
+  was ended (`run.mjs end`: marker, user-level guards and notes gone), the M4a plan moved to ROADMAP-ARCHIVE.md, #170
+  (no guardrail changes were needed) and the milestone closed. #176, #178 and #180 stay open as the user's spec questions.
