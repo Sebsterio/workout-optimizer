@@ -1,7 +1,7 @@
 # Workout Optimizer
 
-Local-first workout tracker PWA (Express + MongoDB API, React single-page app, TypeScript), revived from a 2020
-prototype into a production-quality, open-source (MIT) portfolio product. One developer; Claude orchestrates.
+Local-first workout tracker PWA (Express + MongoDB API, React SPA, TypeScript), revived from a 2020
+prototype as an open-source (MIT) portfolio product. One developer; Claude orchestrates.
 
 ## Start every session
 1. [docs/STATUS.md](docs/STATUS.md) names the current milestone and its epic, whose issue holds the plan, progress
@@ -9,20 +9,22 @@ prototype into a production-quality, open-source (MIT) portfolio product. One de
    outline is in [docs/ROADMAP.md](docs/ROADMAP.md) (`grep -n '^## '`, then Read with an offset).
 2. Read the [docs/spec/](docs/spec/README.md) file for the area you touch (requirement IDs; domain terms in `general.md`).
 3. As needed: [docs/PRODUCT.md](docs/PRODUCT.md) (intent, scope), [docs/decisions/](docs/decisions/README.md) (ADRs).
-   `docs/LOG.md` and `docs/ROADMAP-ARCHIVE.md` are frozen history: grep them only when a past change matters.
+   `docs/LOG.md` and `docs/ROADMAP-ARCHIVE.md` are frozen history; grep them only when needed.
 
-The user is the source of intent, recorded in docs/spec/. When code, tests or docs disagree with the spec, the spec wins. When it is silent, ask the user; don't infer intent from code, which shows only what exists.
+The user is the source of intent, recorded in docs/spec/. When code, tests or docs disagree with the spec, the spec wins. When it is silent, make a provisional choice (below); don't infer intent from code, which shows only what exists.
 
 ## Standing rules
 - Never commit or push to `main`: work goes through feature branches and PRs, squash-merged
   ([ADR 0029](docs/decisions/0029-merge-methods.md)). The `main` ruleset requires a PR and `ci-pass`;
   `.claude/hooks/guard.mjs` blocks pushes to `main` and force-pushes.
-- Ask before spending money, creating accounts or hosted resources on outside services (cloud, hosting, SaaS), or
-  rewriting git history. Issues, labels, milestones and comments in this repo are routine.
+- Stop and ask only for money, accounts or hosted resources on outside services, secrets, data loss, new permissions,
+  a tool or package no approved plan names, and anything irreversible (such as rewriting git history). Any other open question (a spec gap, a design choice):
+  make a provisional choice, flag it on the task issue and in the PR, and continue.
 - Verify with commands before calling anything done. Live state goes on GitHub (epic, issues, PRs), not into docs;
   forced or surprising things go in the PR description.
-- Propose automation techniques, tools and platforms with why they fit, their cost (tokens or money) and what to
-  watch. Start simple. Install nothing without approval (an approved plan that names a dependency counts).
+- Propose tools, platforms and automation with why they fit, their cost (tokens or money) and what to watch; start
+  simple. Never enable the Artifact tool, claude.ai connectors or an external skill yourself. Before adding or bumping
+  a package, read `.claude/rules/dependencies.md`.
 
 ## Autonomy ([ADR 0011](docs/decisions/0011-agent-autonomy.md))
 - Allowed without asking: branches, worktrees, commits, pushing feature branches, PRs; `npm ci`, builds, tests;
@@ -33,34 +35,34 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
 
 ## Subagents
 Always pick the model, and say which and why in one line: **haiku** for mechanical lookups and listings; **sonnet**
-for reading and summarizing code (the default for surveys), tests and mechanical migrations; **opus** only where
+for reading and summarizing code, tests and mechanical migrations; **opus** only where
 judgment matters (architecture, security, conflicting evidence, final reviews). Prefer the project agents in
-`.claude/agents/`, which set their own model; never leave another subagent on the default (built-in Explore would run
-on Opus). Ask for findings with `path:line`, not file contents. Effort: reviewer `high` by default, `xhigh` for auth,
-sync, data isolation, security and whole-branch reviews; test-writer `high` for sync and data.
+`.claude/agents/`, which set their own model (pass `model: haiku` to explorer for plain lookups); never leave another
+subagent on the default (built-in Explore runs on Opus). Ask for findings with `path:line`, not file contents.
+Effort: reviewer `xhigh` for auth, sync, data isolation, security and whole-branch reviews; test-writer `high` for
+sync and data.
 
 ## Token discipline
-- Skip `node_modules/`, lockfiles (note versions only), `client/dist/` and assets. Read narrowly: tree, manifests,
-  entry points, then targeted files.
-- Git history was mined once (2026-12-02) into PRODUCT.md and the ADRs; don't mine it again unless asked.
+- Skip `node_modules/`, lockfiles (note versions only), `client/dist/` and assets. Read narrowly: manifests and
+  entry points first.
+- Git history was mined once into PRODUCT.md and the ADRs; don't mine it again unless asked.
 - Never read, print or log `.env` values; refer to variables by name only.
 
 ## Where knowledge goes
 In the repo, never in auto memory. When corrected or a lesson recurs, record it in the narrowest place that acts on it
-([ADR 0015](docs/decisions/0015-knowledge-in-repo.md)). Keep this file under 100 lines.
+([ADR 0015](docs/decisions/0015-knowledge-in-repo.md)). Keep this file under 100 lines. After substantial instruction
+or config changes, run `claude -p "/doctor prompt-audit"` and act on what it confirms.
 
 ## Repo layout
 npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS in `client/src`).
 - Shared (`shared/src/`): the Zod API contract (`contract.ts`, `endpoints.ts`), sync schemas (`sync.ts`), the HLC (`hlc.ts`).
 - Server (`server/`): Express API; its layout, `.env` variables and run modes are in `.claude/rules/server.md`.
-- Client (`client/src/`, Vite + React): `data/` Dexie layer (the only code touching IndexedDB); `sync/`; `api/`
-  contract and auth clients; `contexts/`; `containers/*` pages (`*.container.tsx` + a presentational component);
-  `components/*` shared UI; `style/` SCSS.
+- Client (`client/src/`, Vite + React): `data/` Dexie layer (the only code touching IndexedDB), `sync/`, `api/`,
+  `contexts/`, `containers/*` pages (`*.container.tsx` + a presentational component), `components/*`, `style/`.
 - Tests: `test/api`, `test/e2e`, `shared/test`, `client/test/unit` (incl. `data/`, `sync/`), `client/test/component`.
 
-## Commands (see README "Getting started" and "Testing")
-- `npm ci` (one root lockfile). `npm run dev`: API on :5000 (`node --watch`) and the Vite dev server on :3000, which
-  proxies `/api` to it.
+## Commands (more in the README)
+- `npm ci` (one root lockfile). `npm run dev`: API on :5000, Vite on :3000 (proxies `/api`).
 - `npm run lint` (ESLint in every workspace, then stylelint; fails on any warning) and `npm run typecheck`.
 - `npm test`: every Vitest project, no `.env` needed (more in `.claude/rules/tests.md`). End-to-end: `npm run
   client-build`, then `npm run test:e2e` (see `test/e2e/CLAUDE.md`). Never run `test:e2e:ui`/`:debug` (user-only;
@@ -72,11 +74,10 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 Windows with PowerShell 5.1 (no `&&`) and Git Bash. Node 26.14, npm 11, gh 2.106. No Docker.
 - Worktrees and other scratch folders go only in the project's parent folder, by hand (`../wo-<name>`; the Agent
   tool's `isolation: "worktree"` fails on the drive letter). Push from one with `git push origin <branch>` (the push
-  guard reads the session's directory, normally the main checkout). Remove it with `git worktree remove ../wo-<name>`,
-  then `git worktree prune`.
+  guard reads the session's directory, normally the main checkout).
 - Background dev servers can leave node children on :3000/:5000/:5055 that also lock a worktree; end them by PID.
 
 ## Conventions
-- Branches `feat/`, `fix/`, `chore/`, `docs/`, `test/` plus a short kebab-case name; one concern per PR. Conventional
-  Commits. Rebase-merge only for an integration branch of reviewed sub-PRs, and only by the user (ADR 0029).
+- Branches `feat/`, `fix/`, `chore/`, `docs/`, `test/` plus a short kebab-case name; one concern per PR.
+  Conventional Commits.
 - Every PR description says what changed, why, and how it was verified (commands and results).
