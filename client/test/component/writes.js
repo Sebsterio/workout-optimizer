@@ -1,7 +1,8 @@
-// Control over the local writes of a component test: hold them, fail them or count them. They act on the real (fake-indexeddb)
-// database, so the code under test is the one the app runs.
+// Control over the local writes of a component test: hold them, fail them or count them. They act on the real
+// (fake-indexeddb) database, so the code under test is the one the app runs. Each ends with its test, also a failed one.
 import { db } from "@/data/db.ts";
 import Dexie from "dexie";
+import { onTestFinished } from "vitest";
 
 /**
  * Plays another tab's write that commits just before the next one here: runs `change` in a transaction and keeps it
@@ -17,10 +18,12 @@ export const holdWrites = async (change = async () => {}) => {
 		await Dexie.waitFor(released.promise);
 	});
 	await Promise.race([started.promise, done]);
-	return async () => {
+	const release = async () => {
 		released.resolve();
 		await done;
 	};
+	onTestFinished(release);
+	return release;
 };
 
 /** Every write fails with "disk full" until the returned function is called. */
@@ -30,8 +33,19 @@ export const failWrites = () => {
 	};
 	db.outbox.hook("creating", fail);
 	db.outbox.hook("updating", fail);
-	return () => {
+	const recover = () => {
 		db.outbox.hook("creating").unsubscribe(fail);
 		db.outbox.hook("updating").unsubscribe(fail);
 	};
+	onTestFinished(recover);
+	return recover;
+};
+
+/** The updates of protocol records from here on, one item each. */
+export const countProtocolWrites = () => {
+	const writes = [];
+	const count = (changes) => void writes.push(changes);
+	db.protocols.hook("updating", count);
+	onTestFinished(() => db.protocols.hook("updating").unsubscribe(count));
+	return writes;
 };

@@ -184,7 +184,7 @@ describe("a deleted protocol or target", () => {
 		await seed();
 		await deleteTargetFrom(ID_A, TARGET_X);
 		const before = await everything();
-		await expect(edit()).rejects.toThrow("This target was deleted");
+		await expect(edit()).rejects.toThrow("This target was removed");
 		expect(await everything()).toEqual(before);
 	});
 

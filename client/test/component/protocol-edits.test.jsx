@@ -16,20 +16,20 @@ import { describe, expect, it } from "vitest";
 
 import { NOW, seedEntry, stored } from "./entry-support.js";
 import { renderApp } from "./render.jsx";
-import { startGuest, target, withProtocol } from "./seed.js";
-import { failWrites, holdWrites } from "./writes.js";
+import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
+import { countProtocolWrites, failWrites, holdWrites } from "./writes.js";
 
 const P = "00000000-0000-4000-8000-0000000000c1";
 const ARMS = target("00000000-0000-4000-8000-0000000000c2", "arms");
 const BACK = target("00000000-0000-4000-8000-0000000000c3", "back");
 
 const PROTOCOL_GONE = /This protocol was deleted in another tab or on another device/;
-const TARGET_GONE = /This target was deleted in another tab or on another device/;
+const TARGET_GONE = /This target was removed in another tab or on another device/;
 
-const openEditor = async (targets = [ARMS, BACK]) => {
-	await startGuest();
+const openEditor = async (targets = [ARMS, BACK], { signedIn = false } = {}) => {
+	await (signedIn ? startAccount() : startGuest());
 	await withProtocol(P, { name: "Mine", description: "Old text", targets });
-	await renderApp(`/protocols/${P}/edit`);
+	await renderApp(`/protocols/${P}/edit`, { user: signedIn ? user : null });
 	await screen.findByRole("heading", { name: "Edit Protocol" });
 };
 const saved = () => getProtocol(P);
@@ -116,22 +116,25 @@ describe("The protocol editor's Save (P-15)", () => {
 		expect(await screen.findByText(PROTOCOL_GONE)).toBeVisible();
 		expect(nameField()).toHaveValue("Mine v2");
 		expect(await record()).toMatchObject({ deleted: true });
-
-		// The page knows by now; another try says the same
-		await userEvent.click(button("Save"));
-		expect(nameField()).toHaveValue("Mine v2");
-		expect(await record()).toMatchObject({ deleted: true });
 	});
 
-	it("#213: without a draft, a protocol deleted elsewhere leaves the not-found view, also after Cancel", async () => {
-		await openEditor();
+	it("#213: once the page has seen the deletion, the draft is still there; without it, the page is not found", async () => {
+		await openEditor(undefined, { signedIn: true });
 		await userEvent.type(nameField(), " v2");
+		expect(button("Publish")).toBeVisible();
 		await deleteProtocol(P);
-		await waitFor(() => expect(nameField()).toHaveValue("Mine v2"));
+		// Publish goes when the page learns that the protocol is gone
+		await waitFor(() => expect(screen.queryByRole("button", { name: "Publish" })).toBeNull());
+		expect(nameField()).toHaveValue("Mine v2");
+
+		await userEvent.click(button("Save"));
+		expect(await screen.findByText(PROTOCOL_GONE)).toBeVisible();
+		expect(nameField()).toHaveValue("Mine v2");
+		expect(await record()).toMatchObject({ deleted: true });
+
 		await userEvent.click(button("Cancel"));
-		await waitFor(() =>
-			expect(screen.queryByRole("heading", { name: "Edit Protocol" })).toBeNull()
-		);
+		expect(screen.queryByRole("heading", { name: "Edit Protocol" })).toBeNull();
+		expect(screen.getByRole("heading", { name: /not found/i })).toBeVisible();
 	});
 
 	it("#213: a failed write keeps the draft and shows the reason, and Save works again", async () => {
@@ -155,8 +158,7 @@ describe("The protocol editor's Save (P-15)", () => {
 		await openEditor();
 		await userEvent.type(nameField(), " v2");
 		const release = await holdWrites();
-		const commits = [];
-		db.protocols.hook("updating", (changes) => void commits.push(changes));
+		const commits = countProtocolWrites();
 		await userEvent.dblClick(button("Save"));
 
 		expect(nameField()).toBeDisabled();

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import "./fieldset.scss";
@@ -14,21 +14,23 @@ interface FieldsetProps {
 }
 
 export const Fieldset = ({ disabled, children }: FieldsetProps) => {
-	const focused = useRef<Element | null>(null);
+	const focused = useRef<HTMLElement | null>(null);
 
-	useLayoutEffect(() => {
-		if (disabled) {
-			focused.current = document.activeElement;
-			return;
-		}
+	useEffect(() => {
 		// Only when nothing else took the focus meanwhile
-		if (focused.current instanceof HTMLElement && document.activeElement === document.body)
-			focused.current.focus();
-		focused.current = null;
+		if (!disabled && document.activeElement === document.body) focused.current?.focus();
 	}, [disabled]);
 
 	return (
-		<fieldset className="fieldset" disabled={disabled}>
+		<fieldset
+			className="fieldset"
+			disabled={disabled}
+			onFocus={(e) => (focused.current = e.target)}
+			onBlur={(e) => {
+				// Not when disabling the fieldset is what took the focus away
+				if (!e.currentTarget.disabled) focused.current = null;
+			}}
+		>
 			{children}
 		</fieldset>
 	);

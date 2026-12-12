@@ -27,13 +27,13 @@ export type ProtocolChanges = Partial<Pick<ProtocolData, "name" | "description">
 /** What the target editor's Save can change; an empty description removes it. */
 export type TargetChanges = Partial<Omit<Target, "id" | "hidden">>;
 
-const gone = (what: string) =>
-	new Error(`This ${what} was deleted in another tab or on another device. Nothing was changed.`);
+const gone = (what: "protocol was deleted" | "target was removed") =>
+	new Error(`This ${what} in another tab or on another device. Nothing was changed.`);
 
 /** The protocol as it is now. Only inside `write`. */
 async function currentProtocol(database: AppDatabase, protocolId: string): Promise<SavedProtocol> {
 	const protocol = await getProtocol(protocolId, database);
-	if (!protocol) throw gone("protocol");
+	if (!protocol) throw gone("protocol was deleted");
 	return protocol;
 }
 
@@ -60,7 +60,7 @@ const putTarget = (
 ) =>
 	putTargets(database, protocolId, (targets) => {
 		const target = targets.find((t) => t.id === targetId);
-		if (!target) throw gone("target");
+		if (!target) throw gone("target was removed");
 		return edit(targets, target);
 	});
 
