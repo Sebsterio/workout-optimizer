@@ -32,6 +32,16 @@ export class AccountPage {
 		await expect(this.page.getByRole("button", { name: "Register", exact: true })).toBeVisible();
 	}
 
+	// The label of a form field, found by the id of the field it points at (#66).
+	labelFor(id) {
+		return this.page.locator(`label[for="${id}"]`);
+	}
+
+	// The submit button of the login form.
+	get loginSubmit() {
+		return this.page.getByRole("button", { name: "Login", exact: true });
+	}
+
 	// A form field, found the way a screen reader would: by its label (#66).
 	field(label) {
 		return this.page.getByLabel(label, { exact: true });
@@ -63,7 +73,7 @@ export class AccountPage {
 		await this.logIn.click();
 		await this.field("Email").fill(email);
 		await this.field("Password").fill(password);
-		await this.page.getByRole("button", { name: "Login", exact: true }).click();
+		await this.loginSubmit.click();
 	}
 
 	async expectWelcome(name) {
