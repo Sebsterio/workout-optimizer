@@ -82,7 +82,7 @@ Level:
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, and
   Save writes them. Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If one
   of the two inputs is left empty, Save writes it as 0 (user, 2026-12-12); with both empty, Save keeps the stored
-  level. *(the second part is today)* Clear level (M-14) is how to remove a level.
+  level. *(the second part is today)* Clear level (M-14) is how to remove a level. *(today)*
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
@@ -104,8 +104,8 @@ Buttons:
 ## Duplicate
 - **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked, in any row, is the
   destination. Pick mode shows a banner ("Pick a day to copy to") with **Cancel**; Escape also cancels. Either way, the
-  source's modal returns. Leaving the Tracker also cancels pick mode, and then the source's modal doesn't return (user,
-  2026-12-12; the source's edits are already saved, D-5). Row headers do nothing in pick mode (T-5).
+  source's modal returns. Leaving the Tracker also cancels pick mode (user, 2026-12-12), and then the source's modal
+  doesn't return. *(derived; the source's edits are already saved, D-5)* Row headers do nothing in pick mode (T-5).
 - **D-2** The modal reopens on the destination, prefilled with a copy of the source's lines, level (with its state) and
   notes. Nothing is written until Save; Cancel leaves the destination as it was. In another target's row, each value goes
   to the destination's metric with the same label (case-insensitive) and type, and values with no such metric are

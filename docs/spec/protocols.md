@@ -23,8 +23,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 - **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
   starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
-  "Reset"; when it is the starter, Delete is disabled. *(today)* Reset opens P-6's choices under its own title, "Reset
-  <name>?", which says that the starter protocol replaces it (user, 2026-12-12). Deleting a protocol that isn't current
+  "Reset"; when it is the starter, Delete is disabled. *(today)* Reset has its own dialog, "Reset <name>?", which says
+  that the starter protocol replaces it (user, 2026-12-12). It offers P-6's choices, worded for a reset. *(derived)* Deleting a protocol that isn't current
   leaves the current one as it is. *(today)*
 
 ## Starter protocol

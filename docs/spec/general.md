@@ -74,11 +74,13 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   leads to the Private list (P-1). *(today)*
 - **A-4** An unexpected error shows a message with **Try again** instead of a blank page. Going to another page clears
   it. *(today)*
-- **A-5** When the saved settings name no saved protocol (none is set, or it was deleted), the current protocol is the
-  starter protocol if it is saved, and otherwise the first saved protocol by name. With no protocol saved there is no
+- **A-5** When the saved settings name no saved protocol (none is set, or it was deleted without P-7 choosing the next
+  one, for example on another device), the current protocol is the starter protocol if it is saved, and otherwise the
+  first saved protocol by name. With no protocol saved there is no
   current one until the starter is saved again (P-8). *(today)*
-- **A-6** In guest mode, the data survives a reload and nothing is sent to the server. *(today)*
+- **A-6** In guest mode, the user's data stays on the device: it survives a reload, and no sync request is made. *(today)*
 - **A-7** A scrollable area, such as the tracker's grid or a preview's details, can be reached with the keyboard and
   has a name. *(derived from the WCAG 2.2 AA target)*
-- **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it. Escape closes the
-  dialog, as its Cancel does. (user, 2026-12-12)
+- **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it (user, 2026-12-12).
+  Escape closes the dialog, as its Cancel does. *(today for the confirmation dialogs; the user decided it for the Entry
+  modal, M-19)*
