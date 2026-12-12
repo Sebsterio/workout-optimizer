@@ -35,17 +35,32 @@ export async function startServer({ database, env = {}, waitForDatabase = true }
 	child = spawn(process.execPath, ["server/server.ts"], {
 		cwd: root,
 		// LOG_LEVEL info: the startup lines below are pino log lines (the API project sets it to silent).
-		env: { ...inherited, MONGO_URI: mongoUri, PORT: String(port), NODE_ENV: "test", LOG_LEVEL: "info", ...env },
+		env: {
+			...inherited,
+			MONGO_URI: mongoUri,
+			PORT: String(port),
+			NODE_ENV: "test",
+			LOG_LEVEL: "info",
+			...env,
+		},
 		stdio: ["ignore", "pipe", "pipe"],
 	});
-	const exited = new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
+	const exited = new Promise((resolve) =>
+		child.once("exit", (code, signal) => resolve({ code, signal }))
+	);
 	child.stdout.on("data", (d) => (output += d));
 	child.stderr.on("data", (d) => (output += d));
 
 	const ready = new Promise((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error(`server did not start. Output:\n${output}`)), 30_000);
+		const timer = setTimeout(
+			() => reject(new Error(`server did not start. Output:\n${output}`)),
+			30_000
+		);
 		const check = setInterval(() => {
-			if (output.includes("Server started") && (!waitForDatabase || output.includes("MongoDB connected"))) {
+			if (
+				output.includes("Server started") &&
+				(!waitForDatabase || output.includes("MongoDB connected"))
+			) {
 				clearTimeout(timer);
 				clearInterval(check);
 				resolve();

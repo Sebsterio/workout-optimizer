@@ -6,9 +6,10 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { errorHandler } from "../../server/middleware/errors.ts";
 import { AUTH_PATHS } from "../../server/auth.ts";
+import { errorHandler } from "../../server/middleware/errors.ts";
 import { createRoute } from "../../server/route.ts";
+
 import { ORIGIN, api, authed, listRoutes, mongoose, registerUser, useDatabase } from "./helpers.js";
 import { LIBRARY, SYNC, protocolData, publishBody } from "./sync-helpers.js";
 
@@ -29,7 +30,10 @@ describe("Origin check (CSRF)", () => {
 	});
 
 	it("refuses an unsafe request from another origin", async () => {
-		const res = await api().post(SYNC).set("Origin", "https://evil.example").send({ cursor: 0, changes: [] });
+		const res = await api()
+			.post(SYNC)
+			.set("Origin", "https://evil.example")
+			.send({ cursor: 0, changes: [] });
 		expect(res.status).toBe(403);
 		expect(res.body).toEqual(FORBIDDEN);
 	});
@@ -56,9 +60,14 @@ describe("Origin check (CSRF)", () => {
 describe("validation", () => {
 	it("names the failing path and never the value that was sent", async () => {
 		const user = await registerUser();
-		const res = await authed("post", SYNC, user.token).send({ cursor: "secret-cursor-value", changes: [] });
+		const res = await authed("post", SYNC, user.token).send({
+			cursor: "secret-cursor-value",
+			changes: [],
+		});
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: cursor", fields: ["cursor"] } });
+		expect(res.body).toEqual({
+			error: { code: "bad_request", message: "Invalid fields: cursor", fields: ["cursor"] },
+		});
 		expect(JSON.stringify(res.body)).not.toContain("secret-cursor-value");
 	});
 
@@ -87,7 +96,9 @@ describe("validation", () => {
 
 	it("names a non-object body as body", async () => {
 		const user = await registerUser();
-		const res = await authed("post", SYNC, user.token).set("Content-Type", "application/json").send("[1]");
+		const res = await authed("post", SYNC, user.token)
+			.set("Content-Type", "application/json")
+			.send("[1]");
 		expect(res.status).toBe(400);
 		expect(res.body.error.fields).toEqual(["body"]);
 	});
@@ -97,7 +108,9 @@ describe("an endpoint without a body schema", () => {
 	it("rejects a non-empty body: 400 fields [body]", async () => {
 		const res = await api().get("/api/library").send({ x: 1 });
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: body", fields: ["body"] } });
+		expect(res.body).toEqual({
+			error: { code: "bad_request", message: "Invalid fields: body", fields: ["body"] },
+		});
 	});
 
 	it("accepts {} or no body", async () => {
@@ -108,14 +121,20 @@ describe("an endpoint without a body schema", () => {
 
 describe('auth: "none"', () => {
 	it("ignores a session cookie and the old token header: a bad one does not matter", async () => {
-		const pub = await api().get(LIBRARY).set("Cookie", "better-auth.session_token=forged.value").set("x-auth-token", "not-a-jwt");
+		const pub = await api()
+			.get(LIBRARY)
+			.set("Cookie", "better-auth.session_token=forged.value")
+			.set("x-auth-token", "not-a-jwt");
 		expect(pub.status).toBe(200);
 		expect(pub.body).toEqual([]);
 	});
 
 	it("ignores a valid session too: the answer is the same with and without it", async () => {
 		const user = await registerUser();
-		expect((await authed("post", LIBRARY, user.token).send(publishBody(protocolData({ name: "Open" })))).status).toBe(201);
+		expect(
+			(await authed("post", LIBRARY, user.token).send(publishBody(protocolData({ name: "Open" }))))
+				.status
+		).toBe(201);
 		const anonymous = await api().get(LIBRARY);
 		const signedIn = await authed("get", LIBRARY, user.token);
 		expect(signedIn.status).toBe(200);
@@ -140,9 +159,18 @@ describe("route inventory", () => {
 	it("includes the step 9 endpoints: POST /api/sync, GET /api/library and POST /api/library", () => {
 		const mounted = listRoutes();
 		expect(shared.sync).toMatchObject({ method: "POST", path: "/api/sync", auth: "required" });
-		expect(shared.endpoints.listLibrary).toMatchObject({ method: "GET", path: "/api/library", auth: "none" });
-		expect(shared.endpoints.publishToLibrary).toMatchObject({ method: "POST", path: "/api/library", auth: "required" });
-		for (const route of ["POST /api/sync", "GET /api/library", "POST /api/library"]) expect(mounted).toContain(route);
+		expect(shared.endpoints.listLibrary).toMatchObject({
+			method: "GET",
+			path: "/api/library",
+			auth: "none",
+		});
+		expect(shared.endpoints.publishToLibrary).toMatchObject({
+			method: "POST",
+			path: "/api/library",
+			auth: "required",
+		});
+		for (const route of ["POST /api/sync", "GET /api/library", "POST /api/library"])
+			expect(mounted).toContain(route);
 	});
 });
 
@@ -151,12 +179,17 @@ describe("field paths never echo client-sent keys", () => {
 		method: "POST",
 		path: "/api/test-record",
 		auth: "none",
-		request: { body: z.strictObject({ p: z.record(z.string().regex(/^[a-z]{1,5}$/), z.number()) }) },
+		request: {
+			body: z.strictObject({ p: z.record(z.string().regex(/^[a-z]{1,5}$/), z.number()) }),
+		},
 		response: { status: 200, body: null },
 	});
 	const app = express();
 	app.use(express.json());
-	createRoute(app, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(withRecord, () => undefined);
+	createRoute(app, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(
+		withRecord,
+		() => undefined
+	);
 	app.use(errorHandler);
 
 	it("a rejected record key is named `*`; a valid key with a bad value is named as is", async () => {
@@ -180,10 +213,16 @@ describe("field paths never echo client-sent keys", () => {
 		});
 		const app2 = express();
 		app2.use(express.json());
-		createRoute(app2, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(deep, () => undefined);
+		createRoute(app2, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(
+			deep,
+			() => undefined
+		);
 		app2.use(errorHandler);
 		const longKey = key + "Z".repeat(60);
-		const res = await request(app2).post("/api/test-long").set("Origin", ORIGIN).send({ m: { [longKey]: "x" } });
+		const res = await request(app2)
+			.post("/api/test-long")
+			.set("Origin", ORIGIN)
+			.send({ m: { [longKey]: "x" } });
 		expect(res.status).toBe(400);
 		expect(res.body.error.fields).toEqual([`m.${longKey.slice(0, 40)}…`]);
 	});

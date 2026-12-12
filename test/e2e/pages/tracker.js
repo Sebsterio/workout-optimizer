@@ -24,10 +24,15 @@ export class TrackerPage {
 
 	// The cell for a target in today's column. Rows line up by index across the side column and day columns.
 	async todayCell(target) {
-		const names = await this.page.locator(".tracker-column--side .tracker-target").allTextContents();
+		const names = await this.page
+			.locator(".tracker-column--side .tracker-target")
+			.allTextContents();
 		const row = names.indexOf(target);
 		if (row < 0) throw new Error(`No target "${target}" in: ${names.join(", ")}`);
-		return this.page.locator(".tracker-column--today .tracker-column__cell").nth(row).locator(".entry");
+		return this.page
+			.locator(".tracker-column--today .tracker-column__cell")
+			.nth(row)
+			.locator(".entry");
 	}
 
 	// Opens the Entry modal ("Add entry", M-1) on today's cell and picks a level (which saves and closes, M-12)
@@ -53,7 +58,12 @@ export class TrackerPage {
 	}
 
 	async expectSync(state) {
-		const alt = { disabled: "Sync disabled", synced: "Log synced", syncing: "Log syncing", notSynced: "Log not synced" }[state];
+		const alt = {
+			disabled: "Sync disabled",
+			synced: "Log synced",
+			syncing: "Log syncing",
+			notSynced: "Log not synced",
+		}[state];
 		await expect(this.syncIcon).toHaveAttribute("alt", alt);
 	}
 

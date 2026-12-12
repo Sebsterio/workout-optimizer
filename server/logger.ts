@@ -1,6 +1,5 @@
 // The pino logger: JSON lines on stdout. Secrets never reach the log: credentials in headers and any password field are
 // redacted, and request bodies are not logged at all.
-
 import pino, { type DestinationStream } from "pino";
 
 const REDACT_PATHS = [
@@ -24,6 +23,9 @@ export function serializeRequest(req: { url?: string; [key: string]: unknown }) 
 }
 
 /** Creates a logger. `stream` is for tests that capture the output; the default is stdout. */
-export function createLogger({ level = process.env.LOG_LEVEL || "info", stream }: { level?: string; stream?: DestinationStream } = {}) {
+export function createLogger({
+	level = process.env.LOG_LEVEL || "info",
+	stream,
+}: { level?: string; stream?: DestinationStream } = {}) {
 	return pino({ level, redact: { paths: REDACT_PATHS, censor: "[Redacted]" } }, stream);
 }

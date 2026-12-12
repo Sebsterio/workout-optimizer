@@ -4,7 +4,6 @@
 //
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
-
 import { cleanString } from "@workout-optimizer/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
@@ -32,7 +31,13 @@ export const CLIENT_IP_HEADER = "x-workout-optimizer-client-ip";
  * The Better Auth endpoints the app uses. app.ts forwards only these to Better Auth: every request it sees writes a
  * rate-limit row keyed by IP and path, so unknown paths (and endpoints we don't use) go to the JSON 404 instead.
  */
-export const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/sign-out", "/get-session", "/delete-user"] as const;
+export const AUTH_PATHS = [
+	"/sign-up/email",
+	"/sign-in/email",
+	"/sign-out",
+	"/get-session",
+	"/delete-user",
+] as const;
 
 /** The one method the app uses on each of them. Any other method is answered with the JSON 404 before Better Auth sees it. */
 export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
@@ -100,7 +105,10 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				// client would show a failed deletion and lose the cookie-clearing answer).
 				afterDelete: async (user) => {
 					await deleteUserData(user.id).catch((err: unknown) =>
-						logger.error({ err, component: "better-auth" }, "afterDelete: clearing user data again failed")
+						logger.error(
+							{ err, component: "better-auth" },
+							"afterDelete: clearing user data again failed"
+						)
 					);
 				},
 			},
@@ -129,7 +137,9 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
 					if (typeof password !== "string" || password.length === 0) {
-						throw new APIError("BAD_REQUEST", { message: "Password is required to delete the account" });
+						throw new APIError("BAD_REQUEST", {
+							message: "Password is required to delete the account",
+						});
 					}
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a

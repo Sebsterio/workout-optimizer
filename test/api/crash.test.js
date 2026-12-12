@@ -34,12 +34,18 @@ describe("POST /api/sync with an empty body", () => {
 		expect(res.status).toBe(400);
 		const body = await res.json();
 		expect(body).toEqual({
-			error: { code: "bad_request", message: "Invalid fields: changes, cursor", fields: ["changes", "cursor"] },
+			error: {
+				code: "bad_request",
+				message: "Invalid fields: changes, cursor",
+				fields: ["changes", "cursor"],
+			},
 		});
 		const after = await fetch(`${base}/api/library`, { signal: AbortSignal.timeout(5_000) });
 		expect(after.status).toBe(200);
 		expect(await after.json()).toEqual([]);
-		expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])).toBe("running");
+		expect(
+			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
+		).toBe("running");
 	}, 60_000);
 });
 
@@ -62,11 +68,19 @@ describe("before MongoDB has connected", () => {
 			});
 		const res = await signIn(JSON.stringify({ email: "a@example.test", password: "password-123" }));
 		expect(res.status).toBe(503);
-		expect(await res.json()).toEqual({ error: { code: "unavailable", message: "Database unavailable" } });
+		expect(await res.json()).toEqual({
+			error: { code: "unavailable", message: "Database unavailable" },
+		});
 		// Twice, and a body-less request too: none of them ends the process.
-		expect((await signIn(JSON.stringify({ email: "b@example.test", password: "password-123" }))).status).toBe(503);
-		const session = await fetch(`${base}/api/auth/get-session`, { signal: AbortSignal.timeout(10_000) });
+		expect(
+			(await signIn(JSON.stringify({ email: "b@example.test", password: "password-123" }))).status
+		).toBe(503);
+		const session = await fetch(`${base}/api/auth/get-session`, {
+			signal: AbortSignal.timeout(10_000),
+		});
 		expect(session.status).toBe(503);
-		expect(await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])).toBe("running");
+		expect(
+			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
+		).toBe("running");
 	}, 60_000);
 });
