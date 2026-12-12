@@ -105,7 +105,7 @@ describe("Opening a cell", () => {
 		expect(notesOf(await screen.findByRole("dialog"))).toHaveValue("far ahead");
 	});
 
-	it("#212: a second click while the first is read opens one modal, which the first can't reset", async () => {
+	it("#212: a second click while the first is read opens one modal; the first can't reopen it", async () => {
 		const { container, user } = await setupTracker([source]);
 		const cell = cellButton(container, NOW, ROW.squats);
 		const first = holdCellRead();
@@ -113,10 +113,10 @@ describe("Opening a cell", () => {
 		await user.click(cell);
 
 		const dialog = await screen.findByRole("dialog"); // the second click's
-		await user.type(notesOf(dialog), ", edited");
-		await first.release();
 		expect(screen.getAllByRole("dialog")).toEqual([dialog]);
-		expect(notesOf(dialog)).toHaveValue("source, edited");
+		await user.click(button(dialog, "Cancel"));
+		await first.release();
+		nothingOpen();
 	});
 
 	it("#212: the last cell clicked opens; an earlier cell's late result or failure is ignored", async () => {
