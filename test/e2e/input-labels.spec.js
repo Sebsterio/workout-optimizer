@@ -14,7 +14,7 @@ test("#66: each label of the register form points at its field's id", async ({ p
 		await expect(control).toBeVisible();
 		const id = await control.getAttribute("id");
 		expect(id).toBeTruthy();
-		await expect(page.locator(`label[for="${id}"]`)).toHaveText(label);
+		await expect(account.labelFor(id)).toHaveText(label);
 	}
 });
 
