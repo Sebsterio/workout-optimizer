@@ -22,8 +22,7 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 	// Delete (or Reset, P-7) asks first (P-6)
 	const [asking, setAsking] = useState(false);
 
-	// Keep data: the protocol goes and its targets are archived, entries kept. And data: their entries go too, except
-	// those of targets another saved protocol still holds (the data layer checks) (P-6)
+	// Keep data: the protocol goes and its targets are archived, entries kept. And data: their entries go too (P-6)
 	const remove = (deleteData: boolean) => {
 		setAsking(false);
 		report(() => deleteProtocol(protocol.id, undefined, { deleteData }));
@@ -49,7 +48,7 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 					]}
 				>
 					<p>Keep data keeps the entries of its targets, for statistics.</p>
-					<p>And data deletes them, except where another protocol still holds the target.</p>
+					<p>And data deletes them.</p>
 				</AskDialog>
 			)}
 		</>

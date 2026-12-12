@@ -19,6 +19,8 @@
 //   left, the starter protocol is written again and becomes current.
 //   Current protocol = settings.currentProtocolId; if that is unset, missing or deleted, the `standard` protocol.
 import { db } from "@/data/db.ts";
+import { getEntry, saveEntry } from "@/data/entries.ts";
+import { importedTargetId, uuidV5 } from "@/data/ids.ts";
 import {
 	deleteProtocol,
 	duplicateProtocol,
@@ -35,7 +37,16 @@ import { ProtocolData } from "@workout-optimizer/shared";
 import type { PublicProtocol } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
-import { ID_A, ID_B, ID_C, TARGET_X, TARGET_Y, protocolData, target } from "../support/builders.ts";
+import {
+	ID_A,
+	ID_B,
+	ID_C,
+	TARGET_X,
+	TARGET_Y,
+	entryData,
+	protocolData,
+	target,
+} from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
@@ -172,7 +183,7 @@ describe("removing a protocol", () => {
 });
 
 describe("duplicating a protocol", () => {
-	it("P-5: makes a new protocol with a new id, the name plus ' (copy)' and the same target ids", async () => {
+	it("P-5: makes a new protocol with a new id, the name plus ' (copy)' and new target ids", async () => {
 		const targets = [target(TARGET_X, "Arms"), target(TARGET_Y, "Legs")];
 		await saveProtocol(ID_A, protocolData("Alpha", targets));
 		const copyId = await duplicateProtocol(ID_A);
@@ -181,8 +192,26 @@ describe("duplicating a protocol", () => {
 		const copy = (await getProtocol(copyId))!;
 		expect(copy.name).toBe("Alpha (copy)");
 		expect(copy.description).toBe("A protocol");
-		expect(copy.targets).toEqual(targets); // ADR 0021: the same exercise keeps one history
-		expect(copy.targets.map((f) => f.id)).toEqual([TARGET_X, TARGET_Y]);
+		// ADR 0033: each protocol's targets are its own; everything but the id is copied
+		const ids = copy.targets.map((t) => t.id);
+		expect(ids).not.toContain(TARGET_X);
+		expect(ids).not.toContain(TARGET_Y);
+		expect(new Set(ids).size).toBe(2);
+		expect(copy.targets.map(({ id: _id, ...rest }) => rest)).toEqual(
+			targets.map(({ id: _id, ...rest }) => rest)
+		);
+	});
+
+	it("P-5: an entry logged on the copy's target isn't the original's, and the reverse", async () => {
+		await saveProtocol(ID_A, protocolData("Alpha", [target(TARGET_X, "Arms")]));
+		const copy = (await getProtocol(await duplicateProtocol(ID_A)))!;
+		const copyTarget = copy.targets[0]!.id;
+		await saveEntry("2026-12-04", copyTarget, entryData("2026-12-04", copyTarget));
+		await saveEntry("2026-12-05", TARGET_X, entryData("2026-12-05", TARGET_X));
+
+		expect(await getEntry("2026-12-04", TARGET_X)).toBeUndefined();
+		expect(await getEntry("2026-12-05", copyTarget)).toBeUndefined();
+		expect(await getEntry("2026-12-04", copyTarget)).toBeDefined();
 	});
 
 	it("P-5: a long name is cut to fit, and never at the middle of an emoji", async () => {
@@ -211,6 +240,41 @@ describe("duplicating a protocol", () => {
 	});
 });
 
+describe("imported target ids (P-13, ADR 0033)", () => {
+	it("ADR 0033: uuidV5 matches RFC 9562's name-based test vector", async () => {
+		// The DNS namespace and "www.example.com", as in RFC 9562's appendix A.4
+		expect(await uuidV5("6ba7b810-9dad-11d1-80b4-00c04fd430c8", "www.example.com")).toBe(
+			"2ed6657d-e927-568b-95e1-2665a8aea6a2"
+		);
+	});
+
+	it("ADR 0033: the namespace and the name format never change, or every import's history would split", async () => {
+		// Computed independently: Python's uuid.uuid5(UUID(IMPORT_NAMESPACE), f"{ID_C}/{TARGET_X}")
+		expect(await importedTargetId(ID_C, TARGET_X)).toBe("becf110f-3f06-54b2-a4f8-6f3f37d5ae10");
+	});
+
+	it("P-13: the same library copy gives the same ids on every device; another copy gives other ids", async () => {
+		const id = await importedTargetId(ID_C, TARGET_X);
+		expect(await importedTargetId(ID_C, TARGET_X)).toBe(id);
+		expect(await importedTargetId(ID_B, TARGET_X)).not.toBe(id);
+		expect(await importedTargetId(ID_C, TARGET_Y)).not.toBe(id);
+	});
+
+	it("P-13: two library copies that hold the same target ids are imported as separate targets", async () => {
+		const copy = (id: string): PublicProtocol => ({
+			...protocolData(`Copy ${id}`, [target(TARGET_X, "Arms")]),
+			id,
+			author: "Sam",
+			publishedAt: "2026-12-01T10:00:00.000Z",
+			allowRepublish: true,
+		});
+		await saveLibraryProtocol(copy(ID_B));
+		await saveLibraryProtocol(copy(ID_C));
+		const [b, c] = [(await getProtocol(ID_B))!, (await getProtocol(ID_C))!];
+		expect(b.targets[0]!.id).not.toBe(c.targets[0]!.id);
+	});
+});
+
 describe("saving a library protocol", () => {
 	const published: PublicProtocol = {
 		...protocolData("Shared", [target(TARGET_X, "Arms")]),
@@ -235,10 +299,14 @@ describe("saving a library protocol", () => {
 		expect(await db.outbox.get(`protocol:${ID_C}`)).toBeDefined();
 	});
 
-	it("P-13: keeps the target ids and stores only the protocol data (no id, author or publication time)", async () => {
+	it("P-13: gives the targets new ids and stores only the protocol data (no id, author or publication time)", async () => {
 		await saveLibraryProtocol(published);
 		const data = (await db.protocols.get(ID_C))!.data!;
-		expect(data.targets.map((f) => f.id)).toEqual([TARGET_X]);
+		expect(data.targets).toHaveLength(1);
+		// ADR 0033: derived from the library copy's id and the published target's id, never the published id itself
+		expect(data.targets[0]!.id).toBe(await importedTargetId(ID_C, TARGET_X));
+		expect(data.targets[0]!.id).not.toBe(TARGET_X);
+		expect(data.targets[0]).toMatchObject({ name: "Arms" });
 		expect(Object.keys(data).sort()).toEqual(["description", "name", "sources", "targets"]);
 		expect(ProtocolData.safeParse(data).success).toBe(true);
 	});
@@ -270,6 +338,17 @@ describe("saving a library protocol", () => {
 		expect(await getProtocol(ID_C)).toBeUndefined();
 		await saveLibraryProtocol(published);
 		expect(await getProtocol(ID_C)).toMatchObject({ id: ID_C, name: "Shared" });
+	});
+
+	it("P-13, P-21: re-importing a library protocol deleted with its data kept brings its entries back", async () => {
+		await saveLibraryProtocol(published);
+		const targetId = (await getProtocol(ID_C))!.targets[0]!.id;
+		await saveEntry("2026-12-04", targetId, entryData("2026-12-04", targetId));
+		await deleteProtocol(ID_C); // keep data: the target is archived
+		await saveLibraryProtocol(published);
+
+		expect((await getProtocol(ID_C))!.targets[0]!.id).toBe(targetId);
+		expect(await getEntry("2026-12-04", targetId)).toBeDefined();
 	});
 
 	it("P-14: the new protocol's only source is the copy, with its id, name, author and republish permission", async () => {
@@ -315,7 +394,7 @@ describe("saving a library protocol", () => {
 		const stray = { ...target(TARGET_Y, "Legs"), hidden: true } as never;
 		await saveLibraryProtocol({ ...published, targets: [target(TARGET_X, "Arms"), stray] });
 		const targets = (await getProtocol(ID_C))!.targets;
-		expect(targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
+		expect(targets.map((t) => t.name)).toEqual(["Arms", "Legs"]);
 		expect(targets.some((t) => "hidden" in t)).toBe(false);
 	});
 });

@@ -50,14 +50,14 @@ describe("Protocol preview", () => {
 		expect(screen.getByRole("button", { name: "Activate" })).toBeEnabled();
 	});
 
-	it("P-12, P-13: saves the protocol under the library copy's id, and shows it as saved", async () => {
+	it("P-12, P-13: saves the protocol under the library copy's id, with new target ids", async () => {
 		await renderPreview();
 
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(async () => expect((await getProtocol(LIBRARY_ID))?.name).toBe("Strength 5x5"));
-		expect((await getProtocol(LIBRARY_ID)).targets.map((f) => f.id)).toEqual([
-			protocol.targets[0].id,
-		]);
+		const targets = (await getProtocol(LIBRARY_ID)).targets;
+		expect(targets.map((t) => t.name)).toEqual([protocol.targets[0].name]);
+		expect(targets[0].id).not.toBe(protocol.targets[0].id);
 	});
 
 	it("P-12: shows 'Saved' (disabled) for a protocol that is already saved", async () => {

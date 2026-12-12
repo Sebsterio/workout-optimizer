@@ -79,8 +79,7 @@ const ProtocolMenu = ({
 	const editTarget = (target: Target, isNew = false) =>
 		openModal({ mode: "protocol-target", data: { protocolId: protocol.id, target, isNew } });
 
-	// P-21: Hide keeps the target in place, hidden; Archive removes it and keeps its entries; Delete also deletes them,
-	// except those of a target another saved protocol holds (the data layer checks)
+	// P-21: Hide keeps the target in place, hidden; Archive removes it and keeps its entries; Delete also deletes them
 	const removeTarget = (target: Target, how: "hide" | "archive" | "delete") => {
 		setDeleting(null);
 		if (how === "hide") return modify(protocol, { targets: hideTarget(targets, target.id) });
@@ -217,9 +216,7 @@ const ProtocolMenu = ({
 				>
 					<p>Hide keeps it in the protocol, out of the tracker, with its entries.</p>
 					<p>Archive removes it from the protocol and keeps its entries.</p>
-					<p>
-						Delete removes it and deletes its entries, except where another protocol still holds it.
-					</p>
+					<p>Delete removes it and deletes its entries.</p>
 				</AskDialog>
 			)}
 		</Page>
