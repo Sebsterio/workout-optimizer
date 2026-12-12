@@ -156,17 +156,21 @@ export const setupTracker = async (entries = [], targets = TARGETS) => {
 export const holdCellRead = () => {
 	const read = db.entries.get.bind(db.entries);
 	let settle;
+	let held;
 	const gate = new Promise((resolve) => (settle = resolve));
-	vi.spyOn(db.entries, "get").mockImplementationOnce(async (id) => {
+	const readAndWait = async (id) => {
 		const row = await read(id);
 		const error = await gate;
 		if (error) throw error;
 		return row;
-	});
+	};
+	vi.spyOn(db.entries, "get").mockImplementationOnce((id) => (held = readAndWait(id)));
 	const deliver = (error) =>
 		act(async () => {
 			settle(error);
-			// The value is already read, so everything left runs in microtasks, before the next task
+			// The database may still be reading. Once the held read is over, the app handles its result in microtasks, so
+			// before the next task
+			await Promise.allSettled([held]);
 			await new Promise((resolve) => setTimeout(resolve, 0));
 		});
 	return { release: () => deliver(), fail: (message) => deliver(new Error(message)) };
