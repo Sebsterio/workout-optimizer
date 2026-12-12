@@ -10,7 +10,7 @@ import {
 	updateTarget,
 } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -36,6 +36,7 @@ const saved = () => getProtocol(P);
 const names = async () => (await saved()).targets.map((t) => t.name);
 const record = () => db.protocols.get(P);
 const nameField = () => screen.getByLabelText("Protocol Name:");
+const descriptionField = () => screen.getByLabelText("Description:");
 const button = (name) => screen.getByRole("button", { name });
 const rowOf = (text) => within(screen.getByText(text).closest(".snippet"));
 const pressOn = (text, name) => userEvent.click(rowOf(text).getByRole("button", { name }));
@@ -83,6 +84,29 @@ describe("The protocol editor's Save (P-15)", () => {
 		expect(button("Save")).toBeDisabled();
 		expect(button("Cancel")).toBeDisabled();
 	});
+
+	it.each([
+		["a space added", "", " "],
+		["another name typed and taken back", "x", "{Backspace}"],
+	])(
+		"P-15: %s isn't an edit, so Save keeps a rename made elsewhere",
+		async (_what, before, after) => {
+			await openEditor();
+			await userEvent.type(nameField(), before || after);
+			// The untouched description shows when the page has seen the other tab's write
+			await updateProtocol(P, { name: "Theirs", description: "Their text" });
+			await waitFor(() => expect(descriptionField()).toHaveValue("Their text"));
+			if (before) await userEvent.type(nameField(), after);
+			expect(nameField().value.trim()).toBe("Mine"); // what is typed stays on screen until Save
+			await userEvent.type(descriptionField(), ", and mine");
+			await userEvent.click(button("Save"));
+
+			await waitFor(async () => expect((await saved()).description).toBe("Their text, and mine"));
+			expect((await saved()).name).toBe("Theirs");
+			await waitFor(() => expect(nameField()).toHaveValue("Theirs"));
+			expect(button("Save")).toBeDisabled();
+		}
+	);
 
 	it("P-15: after saving a name that gets trimmed, the field shows it and the form is clean", async () => {
 		await openEditor();
@@ -235,6 +259,47 @@ describe("The target editor's Save (P-30)", () => {
 			metrics,
 			description: "Curls",
 		});
+	});
+
+	it("P-28: a space typed after a level's label isn't an edit, so a level added meanwhile stays", async () => {
+		await openEditor();
+		await openTarget();
+		await pressInMenu("Levels");
+		const levels = [...ARMS.levels, { id: "l-max", label: "Max", intensity: 5, recovery: 3 }];
+		await updateTarget(P, ARMS.id, { levels });
+		await userEvent.type(menu().getByDisplayValue("Light"), " ");
+		await pressInMenu("Save");
+		await menuClosed();
+		expect((await saved()).targets[0].levels).toEqual(levels);
+	});
+
+	it("P-27: a metric saved with another type gets a new id", async () => {
+		await openEditor();
+		await openTarget();
+		await pressInMenu("Metrics");
+		await userEvent.selectOptions(menu().getAllByRole("combobox")[0], "checkbox");
+		await pressInMenu("Save");
+		await menuClosed();
+
+		const [sets, warm] = (await saved()).targets[0].metrics;
+		expect(sets).toMatchObject({ label: "sets", type: "checkbox", default: false });
+		expect(sets.id).not.toBe(ARMS.metrics[0].id);
+		expect(warm).toEqual(ARMS.metrics[1]);
+	});
+
+	it("#213: the icons are blocked until the write commits, too", async () => {
+		await openEditor();
+		await openTarget();
+		await pressInMenu("Icon");
+		const selected = () =>
+			within(globalThis.document.querySelector(".icon-picker__icon--selected")).getByRole("img");
+		expect(selected()).toHaveAttribute("alt", "arms");
+		const release = await holdWrites();
+		await pressInMenu("Save");
+		await userEvent.click(menu().getByAltText("back"));
+		expect(selected()).toHaveAttribute("alt", "arms");
+		await release();
+		await menuClosed();
 	});
 
 	it.each([
@@ -396,6 +461,19 @@ describe("The target's delete dialog (P-21)", () => {
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect(await names()).toEqual(["back"]);
 		expect(await stored(NOW, ARMS.id)).toBeFalsy();
+		expect(screen.queryByText(TARGET_GONE)).toBeNull(); // a second Delete would have said so
+	});
+
+	it("#213: a second click before the next render does nothing", async () => {
+		const ask = await openAsk();
+		const remove = ask.getByRole("button", { name: "Delete" });
+		// In one act, so React renders only after both
+		await act(async () => {
+			remove.click();
+			remove.click();
+		});
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(await names()).toEqual(["back"]);
 		expect(screen.queryByText(TARGET_GONE)).toBeNull(); // a second Delete would have said so
 	});
 

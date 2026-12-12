@@ -106,7 +106,7 @@ type Draft = Required<TargetChanges>;
 
 /**
  * The fields whose draft differs from the target the menu started from, so Save leaves the others as they are by then.
- * Names are compared as the records store them (trimmed).
+ * Names and labels are compared as the records store them (trimmed).
  */
 export function changedFields(before: Target, draft: Draft): TargetChanges {
 	const changes: TargetChanges = {};
@@ -119,4 +119,6 @@ export function changedFields(before: Target, draft: Draft): TargetChanges {
 }
 
 // Plain data whose keys stay in the schema's order, so equal lists give equal text
-const isSame = (a: object[], b: object[]) => JSON.stringify(a) === JSON.stringify(b);
+const asText = (items: (Level | Metric)[]) =>
+	JSON.stringify(items.map((item) => ({ ...item, label: item.label.trim() })));
+const isSame = (a: (Level | Metric)[], b: (Level | Metric)[]) => asText(a) === asText(b);

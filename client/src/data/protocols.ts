@@ -54,10 +54,6 @@ export async function deleteEntriesOf(database: AppDatabase, targetIds: Iterable
 	}
 }
 
-/** Writes a whole protocol, whatever the record holds now. To change part of a saved one, use `protocol-edits.ts`. */
-export const saveProtocol = (id: string, data: ProtocolData, database: AppDatabase = db) =>
-	write(database, () => putProtocol(database, id, data));
-
 export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
 	write(database, () => putSettings(database, { currentProtocolId: id }));
 

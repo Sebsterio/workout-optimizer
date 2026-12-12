@@ -11,11 +11,12 @@ import {
 	updateProtocol,
 	updateTarget,
 } from "@/data/protocol-edits.ts";
-import { deleteProtocol, getProtocol, saveProtocol } from "@/data/protocols.ts";
+import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, TARGET_Y, protocolData, target } from "../support/builders.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 
@@ -142,11 +143,27 @@ describe("the list of targets", () => {
 		["P-16: Up on the first target", () => moveTargetIn(ID_A, TARGET_X, "up")],
 		["P-20: Show on a target that is already shown", () => showTargetIn(ID_A, TARGET_X)],
 		["P-21: Hide on a target that is already hidden", () => hideTargetIn(ID_A, NEW)],
+		["P-15: the saved name with spaces", () => updateProtocol(ID_A, { name: " Mine " })],
+		["P-25: the saved name of a target", () => updateTarget(ID_A, TARGET_X, { name: "Arms " })],
+		[
+			"P-28: the saved levels, with spaces and their keys in another order",
+			() =>
+				updateTarget(ID_A, TARGET_X, {
+					levels: X.levels.map(({ id, label, intensity, recovery }) => ({
+						recovery,
+						intensity,
+						label: `${label} `,
+						id,
+					})),
+				}),
+		],
 	])("%s writes nothing", async (_what, edit) => {
 		await seed([X, Y, target(NEW, "Legs", { hidden: true })]);
+		await db.outbox.clear(); // as after a sync
 		const record = await db.protocols.get(ID_A);
 		await edit();
 		expect(await db.protocols.get(ID_A)).toEqual(record);
+		expect(await db.outbox.count()).toBe(0);
 	});
 });
 

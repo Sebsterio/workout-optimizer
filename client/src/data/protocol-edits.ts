@@ -2,7 +2,7 @@
 // transaction, so a change made since the screen was drawn (another tab, a sync) stays, and whatever depends on the
 // record (the 30 targets, unique names) is decided against it as it is now. When the protocol or target is gone, an
 // edit throws and writes nothing: it never brings a deleted record back.
-import type { ProtocolData } from "@workout-optimizer/shared";
+import { ProtocolData } from "@workout-optimizer/shared";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
@@ -37,18 +37,35 @@ async function currentProtocol(database: AppDatabase, protocolId: string): Promi
 	return protocol;
 }
 
+/** The data as it would be stored (trimmed, its keys in the schema's order), as text; null when it isn't valid. */
+function storedForm(data: ProtocolData): string | null {
+	const result = ProtocolData.safeParse(data);
+	return result.success ? JSON.stringify(result.data) : null;
+}
+
+/**
+ * Writes the current protocol with the given changes. When that stores the same data, it writes nothing: a new stamp
+ * would only beat other devices' changes. Only inside `write`.
+ */
+async function putChanges(
+	database: AppDatabase,
+	{ id, ...data }: SavedProtocol,
+	changes: Partial<ProtocolData>
+) {
+	const changed = { ...data, ...changes };
+	const form = storedForm(changed);
+	// Invalid data goes on to putProtocol, which refuses it with the reason
+	if (form === null || form !== storedForm(data)) await putProtocol(database, id, changed);
+}
+
 /** Replaces the target list, and nothing else, with what `edit` makes of the current one. Only inside `write`. */
 async function putTargets(
 	database: AppDatabase,
 	protocolId: string,
 	edit: (targets: Target[]) => Target[]
 ) {
-	const { id, ...data } = await currentProtocol(database, protocolId);
-	const targets = edit(data.targets);
-	// Nothing to write (a move at the end of the list): a new stamp would only beat other devices' changes
-	const isSame =
-		targets.length === data.targets.length && targets.every((t, i) => t === data.targets[i]);
-	if (!isSame) await putProtocol(database, id, { ...data, targets });
+	const protocol = await currentProtocol(database, protocolId);
+	await putChanges(database, protocol, { targets: edit(protocol.targets) });
 }
 
 /** `putTargets` for an edit of one target, which must still be in the protocol. Only inside `write`. */
@@ -90,9 +107,8 @@ export const updateProtocol = (
 	database: AppDatabase = db
 ): Promise<SavedProtocol> =>
 	write(database, async () => {
-		const { id, ...data } = await currentProtocol(database, protocolId);
-		if (Object.keys(changes).length) await putProtocol(database, id, { ...data, ...changes });
-		return currentProtocol(database, id);
+		await putChanges(database, await currentProtocol(database, protocolId), changes);
+		return currentProtocol(database, protocolId);
 	});
 
 /** Adds a new target at the end of the list (P-17), unless the protocol is full by now (P-19). */
@@ -116,7 +132,7 @@ export const updateTarget = (
 		putTarget(database, protocolId, targetId, (targets, target) => {
 			const updated = withoutEmptyDescription({ ...target, ...changes });
 			refuseInvalid(targets, updated);
-			return Object.keys(changes).length ? replaceTarget(targets, targetId, updated) : targets;
+			return replaceTarget(targets, targetId, updated);
 		})
 	);
 
@@ -147,9 +163,7 @@ export const moveTargetIn = (
 /** Hide (P-21): the target stays in its place, hidden. A target hidden meanwhile stays as it is. */
 export const hideTargetIn = (protocolId: string, targetId: string, database: AppDatabase = db) =>
 	write(database, () =>
-		putTarget(database, protocolId, targetId, (targets, target) =>
-			target.hidden ? targets : hideTarget(targets, targetId)
-		)
+		putTarget(database, protocolId, targetId, (targets) => hideTarget(targets, targetId))
 	);
 
 /** Show (P-20): the target returns to the end of the list. A target shown meanwhile stays where it is. */

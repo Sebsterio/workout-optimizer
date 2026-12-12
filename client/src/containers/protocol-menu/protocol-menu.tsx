@@ -32,6 +32,13 @@ import { HiddenTargetSnippet, ProtocolTargetSnippet } from "./components";
 const MAX_NAME = 100;
 const MAX_DESCRIPTION = 2000;
 
+type Field = "name" | "description";
+/** An edited field: its text, and the saved value the edit started from. */
+interface Edit {
+	text: string;
+	from: string;
+}
+
 interface ProtocolMenuProps {
 	protocol: SavedProtocol;
 	/** The protocol was deleted elsewhere; `protocol` is what it held before that. */
@@ -80,9 +87,9 @@ const ProtocolMenu = ({
 		setSaved(protocol);
 	}
 	// Only the fields the user edited; the others show the saved values, and Save leaves them alone
-	const [draft, setDraft] = useState<ProtocolChanges>({});
-	const name = draft.name ?? saved.name;
-	const description = draft.description ?? saved.description;
+	const [draft, setDraft] = useState<Partial<Record<Field, Edit>>>({});
+	const name = draft.name?.text ?? saved.name;
+	const description = draft.description?.text ?? saved.description;
 	const isDirty = name !== saved.name || description !== saved.description;
 
 	// The target whose Delete asks Hide, Archive or Delete (P-21), and whether the Hidden section is open (P-20)
@@ -110,9 +117,12 @@ const ProtocolMenu = ({
 			return showAlert(`The protocol name must be 1 to ${MAX_NAME} characters.`);
 		if (description.length > MAX_DESCRIPTION)
 			return showAlert(`The description can be up to ${MAX_DESCRIPTION} characters.`);
+		// Against the value the edit started from, not the live one: a field whose text is back at that value (or has only
+		// spaces added to the name) wasn't edited, so a change made elsewhere stays
 		const changes: ProtocolChanges = {};
-		if (name.trim() !== saved.name) changes.name = name;
-		if (description !== saved.description) changes.description = description;
+		if (draft.name && name.trim() !== draft.name.from) changes.name = name;
+		if (draft.description && description !== draft.description.from)
+			changes.description = description;
 		commit(async () => {
 			setSaved(await updateProtocol(changes));
 			setDraft({});
@@ -120,9 +130,10 @@ const ProtocolMenu = ({
 	};
 
 	// Typing the saved value again leaves the field unedited
-	const handleEdit = (field: keyof ProtocolChanges, text: string) => {
-		const { [field]: _previous, ...others } = draft;
-		setDraft(text === saved[field] ? others : { ...others, [field]: text });
+	const handleEdit = (field: Field, text: string) => {
+		const { [field]: previous, ...others } = draft;
+		const from = previous?.from ?? saved[field];
+		setDraft(text === saved[field] ? others : { ...others, [field]: { text, from } });
 	};
 
 	// With no in-app history to go back to (a deep link or reload), go to the protocols list

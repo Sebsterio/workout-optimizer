@@ -42,6 +42,8 @@ describe("changedFields", () => {
 			{}
 		);
 		expect(changedFields(before, { ...untouched, name: "arms " })).toEqual({});
+		const spaced = { levels: [{ ...level, label: "Hard " }], metrics: [{ ...kg, label: " kg" }] };
+		expect(changedFields(before, { ...untouched, ...spaced })).toEqual({});
 	});
 
 	it.each([
