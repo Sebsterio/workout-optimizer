@@ -1,11 +1,12 @@
 import { useReport } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import { saveEntry } from "@/data/entries";
+import { isEmptyEntry } from "@/data/entry-utils";
 import type { EntryData } from "@workout-optimizer/shared";
 
 import EntryModal from "./entry-modal";
 import type { EntryCell } from "./entry-modal";
-import { deletedSummary, isEmptyEntry } from "./entry-modal.utils";
+import { deletedSummary } from "./entry-modal.utils";
 
 // The modal saves through the data layer, one entry per target and date. Delete shows a toast that can undo it (M-17),
 // and Duplicate saves the edits first, then copies what it saved (D-5).

@@ -90,31 +90,54 @@ export const cleanText = () =>
 const hasUniqueIds = (items: readonly { id: string }[]) =>
 	new Set(items.map((item) => item.id)).size === items.length;
 
+/** The caps the schemas enforce (docs/spec), exported so that the client's checks use the same numbers. */
+export const DATA_LIMITS = {
+	protocolName: 100,
+	protocolDescription: 2000,
+	targets: 30, // P-19, hidden ones included
+	sources: 20, // P-14
+	author: 100,
+	targetName: 50, // P-25
+	targetDescription: 1000,
+	label: 30, // P-27, P-28
+	levels: 6, // P-28
+	metrics: 3, // P-27
+	intensity: 10,
+	recovery: 14, // days
+	value: 999, // M-4, P-27
+	lines: 20, // M-4
+	notes: 1000, // M-3
+} as const;
+
 // ------------------------------------------------------------------------------------------------------------------
 // The protocol
 
 const Level = z.strictObject({
 	id: LevelId,
-	label: cleanString().trim().min(1).max(30),
-	intensity: z.int().min(0).max(10),
-	recovery: z.int().min(0).max(14), // days of recovery after this level
+	label: cleanString().trim().min(1).max(DATA_LIMITS.label),
+	intensity: z.int().min(0).max(DATA_LIMITS.intensity),
+	recovery: z.int().min(0).max(DATA_LIMITS.recovery), // days of recovery after this level
 });
 
-const metricBase = { id: MetricId, label: cleanString().trim().min(1).max(30) };
+const metricBase = { id: MetricId, label: cleanString().trim().min(1).max(DATA_LIMITS.label) };
 /** The default is required and matches the type (P-27). */
 const Metric = z.discriminatedUnion("type", [
-	z.strictObject({ ...metricBase, type: z.literal("number"), default: z.int().min(0).max(999) }),
+	z.strictObject({
+		...metricBase,
+		type: z.literal("number"),
+		default: z.int().min(0).max(DATA_LIMITS.value),
+	}),
 	z.strictObject({ ...metricBase, type: z.literal("checkbox"), default: z.boolean() }),
 ]);
 
 const targetFields = {
 	id: TargetId,
-	name: cleanString().trim().min(1).max(50),
-	description: cleanText().max(1000).optional(),
+	name: cleanString().trim().min(1).max(DATA_LIMITS.targetName),
+	description: cleanText().max(DATA_LIMITS.targetDescription).optional(),
 	/** An icon key from the client's icon set (e.g. "arms"), not a URL (today's stores a bundled asset URL). */
 	icon: z.string().regex(/^[a-z0-9-]{1,30}$/),
-	levels: z.array(Level).max(6),
-	metrics: z.array(Metric).max(3),
+	levels: z.array(Level).max(DATA_LIMITS.levels),
+	metrics: z.array(Metric).max(DATA_LIMITS.metrics),
 };
 /** The rules that need the whole target: P-29, and unique level and metric ids (entries refer to them by id). */
 type Checked = { levels: { id: string }[]; metrics: { id: string }[] };
@@ -138,18 +161,18 @@ const PublicTarget = z
 /** A library copy a protocol was imported from (P-14). Sources are read-only. */
 const Source = z.strictObject({
 	id: Uuid,
-	name: cleanString().min(1).max(100),
-	author: cleanString().min(1).max(100),
+	name: cleanString().min(1).max(DATA_LIMITS.protocolName),
+	author: cleanString().min(1).max(DATA_LIMITS.author),
 	/** The publisher's choice (P-32). */
 	allowRepublish: z.boolean(),
 });
 
 const protocolFields = <T extends z.ZodType>(target: T) => ({
-	name: cleanString().trim().min(1).max(100),
-	description: cleanText().max(2000),
+	name: cleanString().trim().min(1).max(DATA_LIMITS.protocolName),
+	description: cleanText().max(DATA_LIMITS.protocolDescription),
 	/** Hidden targets included (P-19). */
-	targets: z.array(target).max(30),
-	sources: z.array(Source).max(20),
+	targets: z.array(target).max(DATA_LIMITS.targets),
+	sources: z.array(Source).max(DATA_LIMITS.sources),
 });
 const hasUniqueTargets = (p: { targets: { id: string }[] }) => hasUniqueIds(p.targets);
 const uniqueTargets = { message: "Target ids must be unique", path: ["targets"] };
@@ -167,7 +190,7 @@ export const PublicProtocol = z
 	.strictObject({
 		...protocolFields(PublicTarget),
 		id: Uuid,
-		author: cleanString().min(1).max(100),
+		author: cleanString().min(1).max(DATA_LIMITS.author),
 		publishedAt: z.iso.datetime(),
 		allowRepublish: z.boolean(),
 	})
@@ -183,8 +206,11 @@ export const LocalDate = z.iso.date(); // YYYY-MM-DD
 /** One log or plan: values by metric id (at most 3, whole numbers 0 to 999 or booleans). */
 const Line = z.strictObject({
 	values: z
-		.record(MetricId, z.union([z.int().min(0).max(999), z.boolean()]))
-		.refine((values) => Object.keys(values).length <= 3, "A line holds at most 3 values"),
+		.record(MetricId, z.union([z.int().min(0).max(DATA_LIMITS.value), z.boolean()]))
+		.refine(
+			(values) => Object.keys(values).length <= DATA_LIMITS.metrics,
+			`A line holds at most ${DATA_LIMITS.metrics} values`
+		),
 	/** true: a log; false: a plan (M-4). */
 	done: z.boolean(),
 });
@@ -194,8 +220,8 @@ export type Line = z.infer<typeof Line>;
 const EntryLevel = z.strictObject({
 	/** The target's level it was set from; absent for a custom level. */
 	levelId: LevelId.optional(),
-	intensity: z.int().min(0).max(10),
-	recovery: z.int().min(0).max(14),
+	intensity: z.int().min(0).max(DATA_LIMITS.intensity),
+	recovery: z.int().min(0).max(DATA_LIMITS.recovery),
 	/** false: planned; true: done (M-11). */
 	done: z.boolean(),
 });
@@ -205,13 +231,13 @@ export const EntryData = z
 	.strictObject({
 		date: LocalDate,
 		targetId: TargetId,
-		details: z.array(Line).max(20),
+		details: z.array(Line).max(DATA_LIMITS.lines),
 		/** null is "no level" (M-14); intensity 0 is a valid level. */
 		level: EntryLevel.nullable(),
 		/** 1 to 1000 characters, not only whitespace (M-3, M-22): the data layer drops notes of only whitespace. */
 		notes: cleanText()
 			.min(1)
-			.max(1000)
+			.max(DATA_LIMITS.notes)
 			.refine((notes) => notes.trim().length > 0, "Notes can't be only whitespace")
 			.optional(),
 	})
