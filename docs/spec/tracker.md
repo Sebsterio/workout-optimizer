@@ -55,7 +55,7 @@ Level:
   more than 3 (P-27). A metric added later has no value in existing lines: the modal shows an empty box (or an
   unticked checkbox), and Save stores a value only for an input the user changed: one whose final state differs from
   how it opened. *(the meaning of changed is derived)* When the target no longer has the
-  entry's level (deleted, or missing from this protocol's copy of the target), the modal shows it as Custom, prefilled
+  entry's level (it was deleted), the modal shows it as Custom, prefilled
   with its intensity and recovery, and saving it unchanged keeps it as it was.
 - **M-11** An entry has at most one level, either planned or done. The selected level's button shows which:
   half-selected for planned, fully selected for done. The level has no Done box.
@@ -120,5 +120,5 @@ Sets a level from the grid without opening the modal.
 
 ## Open questions
 - None for v1. *(later)* T-8's value format, in another epic.
-- Settled elsewhere: switching protocols keeps every entry, and protocols that share a target share its history
+- Settled elsewhere: switching protocols keeps every entry, and each protocol's targets have their own history
   ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.

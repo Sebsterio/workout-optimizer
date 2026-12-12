@@ -38,3 +38,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0030](0030-milestone-runs.md) | Autonomous milestone runs | Superseded by 0011 (amended) |
 | [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted |
 | [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted |
+| [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
