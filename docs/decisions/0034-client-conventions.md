@@ -39,7 +39,7 @@ imports between these folders, type imports included. It doesn't cover styleshee
   transaction commits. Applying pulled records and updating the outbox don't go through `write()`, so sync can't
   trigger itself.
 - Clearing the device has to pause sync first (ADR 0022's addendum). One function in `sync/` does both, and it is the
-  only way to clear the device.
+  only way to clear the device: only `sync/` may import the `data/` function that empties the tables.
 - `components/` are generic: they get everything through props.
 
 The audit advised against a new notification layer. This is a single callback that replaces an import: without it the
@@ -58,9 +58,9 @@ Four imports break the table today, and step 12 fixes them: `data/` to `sync/` (
   current one, inside one transaction.
 - A target that isn't saved yet (Add target, P-17) has no id to name. Its payload is the protocol id and "new", and
   the editor creates the blank draft.
-- Three things carry data, because no stored record holds it:
+- Three things carry data, because no stored record is a stand-in for it:
   - Undo: the state it restores (which can be an empty cell, D-6) and the stamp it expects to find;
-  - Duplicate: the copy that prefills the destination (D-2);
+  - Duplicate: the draft for the destination's cell, built from the saved source (D-2, D-5);
   - a library protocol, which can't change and may not be saved on the device.
 
 **Enforced by** the typed modal payload (step 8), the tests of #212 and #213, and review.
@@ -78,8 +78,9 @@ Four imports break the table today, and step 12 fixes them: `data/` to `sync/` (
 ### 4. Wait for the local commit, never for the cloud
 - When the next step depends on a write (closing an editor or a confirmation dialog, starting Duplicate's pick,
   removing the Undo toast, navigating), it awaits the `data/` function first.
-- While that is pending, the whole editor, dialog or toast is blocked: its inputs, its buttons and Escape. A local
-  commit takes milliseconds, and this way no input or second action can get lost.
+- While that is pending, the whole editor, dialog or toast is blocked: its inputs, its buttons, and every way to
+  close it (Escape, a click outside, the toast's timer). A local commit takes milliseconds, and this way no input or
+  second action can get lost.
 - If the write fails, the draft or toast stays, and the user sees the failure.
 - Nothing in the UI waits for sync.
 - `useReport` is only for a write that nothing waits on, such as Activate in the Private list.
