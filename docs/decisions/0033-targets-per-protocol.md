@@ -29,12 +29,30 @@ targets in different protocols (tags or categories, for statistics) come after v
   that share a target id from before this change.
 
 ## Consequences
-- An archived target (P-21) never returns: a later import of the same library protocol gives its targets new ids. Its
-  entries stay, for statistics (#168 decides how they are labelled).
+- An archived target (P-21) stays out of every protocol, and its entries stay, for statistics (#168 decides how they
+  are labelled). The exceptions are the same library copy imported again and the starter protocol (see the amendment).
+  *(This item first said that an archived target never returns; the amendment changed that.)*
 - The starter protocol keeps its fixed id and target ids (P-8). When it is saved again after a "Delete protocol, keep
   data", it shows its old entries again. That is the same protocol coming back, not two protocols sharing a target.
 - Simpler code: the "held by another saved protocol" set in the data layer goes, with its tests and its UI wording.
 - Data from before this change can still have two protocols sharing a target id. On those devices, "Delete protocol
-  and data" on one also deletes the other's entries for the shared targets. Clearing local data removes the risk.
+  and data" on one also deletes the other's entries for the shared targets. On a guest device, clearing local data
+  removes the risk. A signed-in device pulls the protocols back from the server, so there, delete one of the two with
+  "keep data" instead, or delete the development account.
 - ADR 0032's level rule stays as it was: saving a level the target no longer has keeps it as recorded, `levelId`
   included. Only the reason changes: the level was deleted, not missing from another protocol's copy.
+
+## Amendment (2026-12-12): imported target ids are derived, not random
+The review of #202 found a sync problem with random ids on import. The same library copy can be imported on two
+devices before they sync, or by a guest who later signs in (ADR 0020's merge). Only one protocol record survives,
+because the protocol id is the same, but each device gave the targets different random ids. The other device's entries
+would then sit on ids that no protocol holds, and drop out of the tracker.
+
+Decision (user, 2026-12-12, on #200): an imported target's id is a **UUIDv5** (RFC 9562) of a fixed app namespace and
+`<library copy id>/<published target id>`, computed with the browser's Web Crypto (`crypto.subtle`, SHA-1; no package).
+- The same copy gives the same ids on every device, so the entries of two imports of it merge.
+- Different library copies give different ids, even when they hold the same published target ids (a republished
+  copy, or the user's own published protocol). So protocols still share no history.
+- Duplicate (P-5) still uses random ids: a duplicate is a new protocol on one device.
+- Consequence: when a library protocol is deleted with its data kept and the same copy is imported again, its archived
+  targets come back with their entries (P-21). The namespace can never change, or every import's history would split.
