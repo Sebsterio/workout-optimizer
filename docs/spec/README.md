@@ -6,7 +6,7 @@ make a provisional choice, flagged on the task issue and in the PR (see CLAUDE.m
 
 | Area | File | IDs |
 |---|---|---|
-| Purpose, concepts, scope | [general.md](general.md) | G |
+| Purpose, concepts, scope, app-wide behaviour | [general.md](general.md) | G, A |
 | Tracker | [tracker.md](tracker.md) | T, M, D, Q |
 | Protocols | [protocols.md](protocols.md) | P |
 | Statistics | [statistics.md](statistics.md) | S |
