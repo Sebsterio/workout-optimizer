@@ -45,7 +45,7 @@ describe("Protocols page, private list", () => {
 		expect(getPath()).toBe("/protocols/private");
 	});
 
-	it("opens the protocol's editor at /protocols/<id>/edit when Edit is clicked", async () => {
+	it("A-3: opens the protocol's editor at /protocols/<id>/edit when Edit is clicked", async () => {
 		await startGuest();
 		await renderApp("/protocols/private");
 		await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
@@ -53,7 +53,7 @@ describe("Protocols page, private list", () => {
 		expect(await screen.findByRole("heading", { name: "Edit Protocol" })).toBeVisible();
 	});
 
-	it("shows the not-found view for a list that doesn't exist", async () => {
+	it("A-2: shows the not-found view for a list that doesn't exist", async () => {
 		await startGuest();
 		await renderApp("/protocols/shared");
 		expect(screen.getByRole("heading", { name: "Page not found" })).toBeVisible();

@@ -3,7 +3,7 @@ import { AccountPage } from "./pages/account.js";
 import { ApiLog } from "./pages/network.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("guest: an entry survives a reload and no sync request is made", async ({ page }) => {
+test("A-6: guest: an entry survives a reload and no sync request is made", async ({ page }) => {
 	const api = new ApiLog(page);
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);

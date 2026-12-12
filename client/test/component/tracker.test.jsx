@@ -29,7 +29,7 @@ describe("Tracker page", () => {
 		}
 	});
 
-	it("renders exactly one column for today and no logged entries", async () => {
+	it("T-2: renders exactly one column for today and no logged entries", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
@@ -229,7 +229,7 @@ describe("Tracker sync indicator", () => {
 });
 
 describe("Tracker table keyboard access (#115)", () => {
-	it("exposes the scrollable table as a focusable, named region", async () => {
+	it("A-7: exposes the scrollable table as a focusable, named region", async () => {
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 

@@ -93,7 +93,7 @@ describe("Protocol editor", () => {
 		);
 	});
 
-	it("keeps unsaved input in the name field when a target is edited", async () => {
+	it("P-15: keeps unsaved input in the name field when a target is edited", async () => {
 		await renderEditor();
 		await userEvent.type(screen.getByLabelText("Protocol Name:"), " draft");
 		const arm = screen.getByText("arms").closest(".snippet");
@@ -128,7 +128,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(received.protocol.targets.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
 	});
 
-	it("shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
+	it("P-31: shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
 		server.use(
 			http.post("*/api/library", () =>
 				HttpResponse.json(

@@ -257,7 +257,7 @@ describe("POST /api/library", () => {
 
 // Review of #127.
 describe("POST /api/library: what a synced protocol may hold, it may publish", () => {
-	it("publishes a protocol with an empty description", async () => {
+	it("P-31: publishes a protocol with an empty description", async () => {
 		const user = await registerUser();
 		const res = await authed("post", LIBRARY, user.token).send(publishBody(protocolData({ description: "" })));
 		expect(res.status).toBe(201);

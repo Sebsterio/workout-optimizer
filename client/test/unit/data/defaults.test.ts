@@ -75,7 +75,7 @@ describe("the default records' floor stamp", () => {
 });
 
 describe("getCurrentProtocol, last fallback", () => {
-	it("is the first saved protocol by name when the settings name a missing protocol and there is no starter", async () => {
+	it("A-5: is the first saved protocol by name when the settings name a missing protocol and there is no starter", async () => {
 		await saveProtocol(ID_B, protocolData("Beta", [target(TARGET_X)]));
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		await setCurrentProtocol(ID_B);

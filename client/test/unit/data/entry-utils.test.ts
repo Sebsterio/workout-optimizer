@@ -109,7 +109,7 @@ describe("getRecoveryLevel", () => {
 		});
 	});
 
-	it("on a tie the most recent entry wins", () => {
+	it("T-9: on a tie the most recent entry wins", () => {
 		const entries = [entry("2026-12-03", 2), entry("2026-12-02", 3)]; // both leave 2
 		expect(getRecoveryLevel("2026-12-04", entries, 3)).toEqual({
 			today: 2,
