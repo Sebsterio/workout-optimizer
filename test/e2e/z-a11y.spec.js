@@ -51,7 +51,7 @@ test("Account page, login form", async ({ page }) => {
 	const account = new AccountPage(page);
 	await account.goto();
 	await account.logIn.click();
-	await expect(page.getByRole("button", { name: "Login", exact: true })).toBeVisible();
+	await expect(account.loginSubmit).toBeVisible();
 	expect(await violatedRules(page, "account-login")).toEqual([COLOR_CONTRAST]);
 });
 

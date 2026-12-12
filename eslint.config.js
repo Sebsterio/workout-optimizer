@@ -11,6 +11,23 @@ const unusedVarsOptions = {
 	caughtErrorsIgnorePattern: "^_",
 };
 
+// #34 / ADR 0023: a RegExp built from a variable is how user input became a pattern. Only a literal string is allowed.
+const baseRestrictedSyntax = [
+	{
+		selector: "NewExpression[callee.name='RegExp'][arguments.0.type!='Literal']",
+		message: "new RegExp(x) with a non-literal pattern is forbidden (#34, ADR 0023).",
+	},
+	{
+		selector: "CallExpression[callee.name='RegExp'][arguments.0.type!='Literal']",
+		message: "RegExp(x) with a non-literal pattern is forbidden (#34, ADR 0023).",
+	},
+	{
+		selector:
+			"Property[key.name='$regex'][value.type!='Literal'], Property[key.value='$regex'][value.type!='Literal']",
+		message: "A MongoDB $regex built from a variable is forbidden (#34, ADR 0023).",
+	},
+];
+
 export default defineConfig([
 	globalIgnores([
 		"**/node_modules/**",
@@ -28,23 +45,7 @@ export default defineConfig([
 		linterOptions: { reportUnusedDisableDirectives: "error" },
 		rules: {
 			"no-sequences": "off",
-			// #34 / ADR 0023: a RegExp built from a variable is how user input became a pattern. Only a literal string is allowed.
-			"no-restricted-syntax": [
-				"error",
-				{
-					selector: "NewExpression[callee.name='RegExp'][arguments.0.type!='Literal']",
-					message: "new RegExp(x) with a non-literal pattern is forbidden (#34, ADR 0023).",
-				},
-				{
-					selector: "CallExpression[callee.name='RegExp'][arguments.0.type!='Literal']",
-					message: "RegExp(x) with a non-literal pattern is forbidden (#34, ADR 0023).",
-				},
-				{
-					selector:
-						"Property[key.name='$regex'][value.type!='Literal'], Property[key.value='$regex'][value.type!='Literal']",
-					message: "A MongoDB $regex built from a variable is forbidden (#34, ADR 0023).",
-				},
-			],
+			"no-restricted-syntax": ["error", ...baseRestrictedSyntax],
 			"no-unused-vars": ["warn", unusedVarsOptions],
 		},
 	},
@@ -85,5 +86,21 @@ export default defineConfig([
 	{
 		files: ["client/test/**", "test/api/**", "**/*.test.{js,jsx,ts,tsx}"],
 		languageOptions: { globals: globals.vitest },
+	},
+
+	// Selectors live only in the page objects (test/e2e/CLAUDE.md). This block's list replaces the base one, so it repeats it.
+	{
+		files: ["test/e2e/**/*.spec.js"],
+		rules: {
+			"no-restricted-syntax": [
+				"error",
+				...baseRestrictedSyntax,
+				{
+					selector:
+						"CallExpression[callee.property.name=/^(locator|getByRole|getByText|getByLabel|getByTestId|getByPlaceholder|getByAltText|getByTitle)$/]",
+					message: "Selectors belong in a page object (test/e2e/pages/), not in a spec.",
+				},
+			],
+		},
 	},
 ]);
