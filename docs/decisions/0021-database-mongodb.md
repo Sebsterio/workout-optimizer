@@ -2,7 +2,8 @@
 
 - Date: 2026-12-03
 - Status: Accepted. Superseded in part by [0032](0032-entry-model.md): the collection names, and the `programs`,
-  `logEntries` and `publicPrograms` rows.
+  `logEntries` and `publicPrograms` rows. Superseded in part by [0033](0033-targets-per-protocol.md): field (target)
+  ids are no longer kept when a program is copied or downloaded, so programs don't share a history.
 
 ## Context
 Today the database is MongoDB on Atlas, used through Mongoose 6:
@@ -53,7 +54,8 @@ MongoDB with transactions.
   - **Ids** are UUIDs created on the client, except where a fixed id is noted:
     - **Field ids** are created with the field, and kept when a program is copied, downloaded or published. Log
       entries refer to fields by id, so renaming a field keeps its history, and the same exercise keeps one history
-      across programs, as today's keying by name does.
+      across programs, as today's keying by name does. *(Superseded by [0033](0033-targets-per-protocol.md): copies
+      and downloads get new target ids, and each protocol keeps its own history.)*
     - **The starter program** has the fixed program id `standard` and fixed field ids.
     - **A published copy** gets a new `id`, so two users who publish their copy of the same program don't collide.
   - **Log entry dates** are the user's local calendar date, `YYYY-MM-DD`.
