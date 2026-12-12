@@ -99,13 +99,13 @@ describe("the current protocol", () => {
 		expect((await getCurrentProtocol())?.id).toBe(ID_A);
 	});
 
-	it("falls back to the standard protocol when none is set", async () => {
+	it("A-5: falls back to the standard protocol when none is set", async () => {
 		await saveProtocol("standard", protocolData("Standard protocol"));
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		expect((await getCurrentProtocol())?.id).toBe("standard");
 	});
 
-	it("falls back to the standard protocol when the current one has been deleted", async () => {
+	it("A-5: falls back to the standard protocol when the current one has been deleted", async () => {
 		await saveProtocol("standard", protocolData("Standard protocol"));
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		await setCurrentProtocol(ID_A);
@@ -113,13 +113,13 @@ describe("the current protocol", () => {
 		expect((await getCurrentProtocol())?.id).toBe("standard");
 	});
 
-	it("is undefined when nothing is saved", async () => {
+	it("A-5: is undefined when nothing is saved", async () => {
 		expect(await getCurrentProtocol()).toBeUndefined();
 	});
 });
 
 describe("removing a protocol", () => {
-	it("a protocol that isn't current: the settings stay as they are", async () => {
+	it("P-7: a protocol that isn't current: the settings stay as they are", async () => {
 		await ensureStarter();
 		await saveProtocol(ID_A, protocolData("Alpha"));
 		const settings = await db.settings.get("settings");

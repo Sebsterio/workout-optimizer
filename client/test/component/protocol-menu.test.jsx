@@ -128,7 +128,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(received.protocol.targets.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
 	});
 
-	it("shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
+	it("P-31: shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
 		server.use(
 			http.post("*/api/library", () =>
 				HttpResponse.json(

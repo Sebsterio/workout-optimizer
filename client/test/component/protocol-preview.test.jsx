@@ -66,7 +66,7 @@ describe("Protocol preview", () => {
 		expect(await screen.findByRole("button", { name: "Saved" })).toBeDisabled();
 	});
 
-	it("exposes the scrollable details as a focusable, named region (#115)", async () => {
+	it("A-7: exposes the scrollable details as a focusable, named region (#115)", async () => {
 		await renderPreview();
 
 		const region = screen.getByRole("region", { name: "Protocol details" });

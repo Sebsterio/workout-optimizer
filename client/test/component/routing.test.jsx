@@ -18,21 +18,21 @@ const withMyProtocol = async () => {
 };
 
 describe("Route table", () => {
-	it("shows the not-found view, with a link home, for an unknown URL", async () => {
+	it("A-2: shows the not-found view, with a link home, for an unknown URL", async () => {
 		await withMyProtocol();
 		await renderApp("/nowhere");
 		expect(notFound()).toBeVisible();
 		expect(screen.getByRole("link", { name: "Go to the tracker" })).toHaveAttribute("href", "/");
 	});
 
-	it("shows the not-found view for a protocol id that isn't saved (no crash)", async () => {
+	it("A-2: shows the not-found view for a protocol id that isn't saved (no crash)", async () => {
 		await withMyProtocol();
 		await renderApp("/protocols/does-not-exist/edit");
 		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Edit Protocol" })).toBeNull();
 	});
 
-	it("opens the editor for a saved protocol id", async () => {
+	it("A-3: opens the editor for a saved protocol id", async () => {
 		await withMyProtocol();
 		await renderApp("/protocols/p1/edit");
 		expect(await screen.findByLabelText("Protocol Name:")).toHaveValue("My protocol");
@@ -44,7 +44,7 @@ describe("Route table", () => {
 		expect(getPath()).toBe("/protocols/private");
 	});
 
-	it("redirects the old /edit-program URL to the private protocols list", async () => {
+	it("A-3: redirects the old /edit-program URL to the private protocols list", async () => {
 		await withMyProtocol();
 		await renderApp("/edit-program");
 		expect(getPath()).toBe("/protocols/private");
@@ -73,13 +73,13 @@ describe("Route table", () => {
 });
 
 describe("Start guard", () => {
-	it("shows the start page, at any URL, until the user signs in or chooses guest mode", async () => {
+	it("A-1: shows the start page, at any URL, until the user signs in or chooses guest mode", async () => {
 		await renderApp("/protocols/private");
 		expect(screen.getByRole("button", { name: /guest/i })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
 	});
 
-	it("opens the app once guest mode is chosen", async () => {
+	it("A-1: opens the app once guest mode is chosen", async () => {
 		await renderApp("/protocols/private");
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
@@ -127,7 +127,7 @@ describe("Error boundary", () => {
 		return <p>All fine</p>;
 	};
 
-	it("shows a recoverable message instead of a blank page, and Try again re-renders", async () => {
+	it("A-4: shows a recoverable message instead of a blank page, and Try again re-renders", async () => {
 		globalThis.expectedConsole.push(/boom|The above error occurred/);
 		const explode = { current: true };
 		await renderAt(() => (
@@ -143,7 +143,7 @@ describe("Error boundary", () => {
 		expect(screen.getByText("All fine")).toBeVisible();
 	});
 
-	it("resets when the location changes", async () => {
+	it("A-4: resets when the location changes", async () => {
 		globalThis.expectedConsole.push(/boom|The above error occurred/);
 		const Page = () => {
 			const { pathname } = useLocation();
