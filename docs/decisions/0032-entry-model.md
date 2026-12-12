@@ -130,7 +130,7 @@ PublicProtocol = ProtocolData, with no `hidden` on its targets, plus { id, autho
 
 `LevelId` and `MetricId` are today's `LocalId` (`[A-Za-z0-9_-]{1,36}`), local to their target. They can't be names
 every object inherits (`constructor`, `__proto__`, `toString` and the rest of `Object.prototype`'s, as a fixed list):
-a line's values are keyed by metric id *(derived; added by the whole-branch review of M4a)*.
+a line's values are keyed by metric id *(added by the whole-branch review of M4a; confirmed by the user, 2026-12-12)*.
 
 - **Metric defaults** are required and match the metric's type (P-27). No metric is reserved: Done belongs to the
   line.
@@ -163,7 +163,7 @@ device and on the server.
 | A target has a level or a metric (P-29) | schema | the same |
 | Strings are well formed (no lone surrogates) and hold no control characters (U+0000 to U+001F), except line feed and tab in descriptions and notes *(derived)* | schema; for account names, Better Auth's sign-up hook (#161) | JSON escapes each as 6 bytes, so a valid protocol could pass the 256 kB body limit (below). An author's name becomes a source's, so it follows the same rule |
 | Target ids are unique in a protocol, level and metric ids in a target *(derived)* | schema | entries and lines refer to them by id (M-21) |
-| Level and metric ids aren't names every object inherits *(derived)* | schema | a line's values are keyed by metric id |
+| Level and metric ids aren't names every object inherits *(user, 2026-12-12)* | schema | a line's values are keyed by metric id |
 | An entry's id matches its date and target | server; the data layer refuses a mismatch | as today |
 | Hidden targets aren't published (P-31) | server, at publish | |
 | No publishing when a source disallows it (P-32) | the publish request's schema; the UI disables Publish (M6) | |

@@ -63,3 +63,22 @@ Decided by the user on 2026-12-05.
   - "rest", "program", "catalog", and "offline", "incognito" or "local" for guest mode.
 - Duplicate's chosen cell is its *destination*, since "target" names a protocol item.
 - In code, `event.target` is unrelated; domain code uses `Target`, `targetId` and `targets`.
+
+## App-wide
+Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (see the
+[README](README.md)).
+- **A-1** Until the user chooses guest mode or signs in, every URL shows the start page. *(today)*
+- **A-2** An unknown URL shows a not-found view with a link home. So does a protocol URL whose id isn't saved, and a
+  protocol list that doesn't exist. *(today)*
+- **A-3** Each saved protocol's editor has its own URL, `/protocols/<id>/edit`. The 2020 app's `/edit-program` URL
+  leads to the Private list (P-1). *(today)*
+- **A-4** An unexpected error shows a message with **Try again** instead of a blank page. Going to another page clears
+  it. *(today)*
+- **A-5** When the saved settings name no saved protocol (none is set, or it was deleted), the current protocol is the
+  starter protocol if it is saved, and otherwise the first saved protocol by name. With no protocol saved there is no
+  current one until the starter is saved again (P-8). *(today)*
+- **A-6** In guest mode, the data survives a reload and nothing is sent to the server. *(today)*
+- **A-7** A scrollable area, such as the tracker's grid or a preview's details, can be reached with the keyboard and
+  has a name. *(derived from the WCAG 2.2 AA target)*
+- **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it. Escape closes the
+  dialog, as its Cancel does. (user, 2026-12-12)

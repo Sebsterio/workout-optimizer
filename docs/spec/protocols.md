@@ -23,7 +23,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 - **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
   starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
-  "Reset"; when it is the starter, Delete is disabled. *(today)*
+  "Reset"; when it is the starter, Delete is disabled. *(today)* Reset opens P-6's choices under its own title, "Reset
+  <name>?", which says that the starter protocol replaces it (user, 2026-12-12). Deleting a protocol that isn't current
+  leaves the current one as it is. *(today)*
 
 ## Starter protocol
 - **P-8** On first start, and after local data is cleared, the app saves the starter protocol (id `standard`) and makes
@@ -58,9 +60,10 @@ publishing. Everything here works in guest mode except publishing (P-31).
 ## Protocol editor
 - **P-15** The editor has a name (1 to 100 characters, trimmed) and a description (up to 2000), with Cancel and Save,
   which are enabled once something changes. Cancel restores the saved values. **Done** goes back, or to the Private
-  list. *(today)*
+  list. *(today)* Unsaved name and description input survives opening a target's editor and coming back. *(today)*
 - **P-16** The target list shows each target's icon and name, with Edit, Duplicate, Up, Down and Delete. Up and Down
-  swap a target with its neighbour, and do nothing at either end. *(today; the 2024 app wrapped around)*
+  swap a target with its neighbour, and do nothing at either end. *(today; the 2024 app wrapped around)* They step over
+  hidden targets, which keep their places, so every move visibly changes the list (user, 2026-12-12).
 - **P-17** **Add target** adds a blank target at the end of the list and opens its target editor. Cancel in that editor
   discards the new target. *(the discard is derived)*
 - **P-18** Duplicate inserts a copy before the original, named "<name> (copy)", with a new id, so the copy has its own
@@ -68,7 +71,10 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-19** A protocol holds at most 30 targets, hidden ones included. At 30, Add target and Duplicate are disabled.
   *(today; counting hidden targets is derived)*
 - **P-20** Hidden targets (P-22) are listed in a collapsed **Hidden** section under the target list, each with **Show**,
-  which returns it to the end of the list. *(the position is derived)*
+  **Edit** and **Delete** (user, 2026-12-12). Show returns the target to the end of the list. *(the position is
+  derived)* Edit opens its target editor, and the target stays hidden. *(derived)* Delete opens P-21's choices without
+  Hide. Each Show button is named for its target ("Show Squats"), and so are Edit and Delete. *(the last two are
+  derived)*
 
 ## Deleting a target
 - **P-21** Delete asks for confirmation, with four choices:
@@ -93,7 +99,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   to 30 characters, unique within the target), a type (number or checkbox) and a default value. A new number metric
   defaults to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole numbers
   from 0 to 999. Done is built into every line (M-4), so it isn't a metric, and the label "done" is no longer
-  reserved. *(derived)*
+  reserved. *(derived)* Changing a metric's type gives it a new identity, so the values stored under the old type count
+  as a removed metric's (M-21) (user, 2026-12-12).
 - **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
   a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with
   intensity 1 and recovery 1. The order here is the order in the Entry modal (M-10). *(today; the order is derived)*
@@ -105,7 +112,10 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-31** The protocol editor shows **Publish** to signed-in users only. Publishing copies the name, the description,
   the visible targets (not hidden ones) and the sources to the library, as a new copy with the user's name as author.
   The copy can't be changed afterwards: each Publish makes another copy, and v1 has no update and no unpublish. The
-  button reads "Published" until the page reloads. *(today, except the hidden targets and the sources)*
+  button reads "Published" until the page reloads. *(today, except the hidden targets and the sources)* The description
+  may be empty. *(today)* A protocol with no visible target can't be published: the server refuses it (user,
+  2026-12-12), and the editor disables Publish, with the reason (M6). When publishing fails, the editor shows the
+  server's message as an alert and offers Publish again. *(today)*
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
   imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).

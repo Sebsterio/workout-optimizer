@@ -2,11 +2,12 @@
 
 ## Grid
 - **T-1** The timeline: columns are days, the past to the left, the future to the right.
-- **T-2** On opening, today's column is in the middle.
+- **T-2** On opening, today's column is in the middle. Exactly one column is today's. *(the last part is today)*
 - **T-3** The timeline scrolls horizontally without end, in both directions.
 - **T-4** Rows are the current protocol's targets, in protocol order, except hidden ones (P-22). Each row header shows
   the target's icon and name. *(derived)*
-- **T-5** Clicking a row header opens that target's editor. *(today)*
+- **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
+  nothing (user, 2026-12-12).
 
 ## Cells
 - **T-6** The cell's style (colour, elevation…) shows its level's intensity. A planned level and a done level look
@@ -20,7 +21,8 @@
   plans. At most 3 lines show; when there are more, "…" is appended. *(revisit after v1)* An entry with no lines
   shows no text. *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
-  between tails in the same state, the one with the most recovery left wins.
+  between tails in the same state, the one with the most recovery left wins. On a tie, the most recent entry's tail wins.
+  *(the tie is today)*
 
 ## Entry modal
 Clicking a cell opens the Entry modal for that target and day.
@@ -40,7 +42,8 @@ Details:
 - **M-6** Under the list, **Add log** shows on today and past days, and **Add plan** on today and future days. A new
   line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
   *(the position is derived)*
-- **M-7** Each line can be removed. *(derived from the 2020 app)*
+- **M-7** Each line can be removed. *(derived from the 2020 app)* Each Remove button is named for its line ("Remove
+  line 2"), so assistive technology can tell them apart (user, 2026-12-12).
 - **M-8** On a future day, Done can't be ticked.
 - **M-9** Plans don't expire: on a past day, plans stay plans, and the user can tick them done later.
 
@@ -70,13 +73,16 @@ Level:
 
   Levels can't be planned for the past or done in the future. A level planned earlier stays planned after its day
   passes, like plans in the details; tapping a level then logs it as done. *(the last part is derived)* A Save that
-  leaves the level untouched keeps its state, for a custom level too. *(derived)*
+  leaves the level untouched keeps its state, for a custom level too. *(derived)* For a planned level that has no
+  button to tap, see M-23.
 - **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
   modal opens. *(the starting position is derived)*
 - **M-14** When the entry has a level, a **Clear level** button removes it, saves and closes the modal. If the entry
   then holds nothing (no lines, no notes), it is deleted. *(the deletion is derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, and
-  Save writes them. Their state follows M-12: past done, future planned, today as the switch says. *(derived)*
+  Save writes them. Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If one
+  of the two inputs is left empty, Save writes it as 0 (user, 2026-12-12); with both empty, Save keeps the stored
+  level. *(the second part is today)* Clear level (M-14) is how to remove a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
@@ -86,23 +92,32 @@ Buttons:
   restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is derived: 10 seconds, or until
   dismissed)*
 - **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
-- **M-19** **Cancel** closes the modal and discards the edits.
+- **M-19** **Cancel** closes the modal and discards the edits. Escape does the same (user, 2026-12-12).
 - **M-20** **Save** saves the edits and closes the modal.
 - **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
   saving an entry that has become empty deletes it. Lines that hold only values of removed metrics (M-21) still count,
   so such an entry can be deleted even when its cell shows no text. *(derived)*
+- **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
+  target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
+  intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal. *(derived)*
 
 ## Duplicate
-- **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked is the destination. Pick mode
-  shows a banner ("Pick a day to copy to") with **Cancel**; Escape also cancels. Either way, the source's modal
-  returns.
+- **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked, in any row, is the
+  destination. Pick mode shows a banner ("Pick a day to copy to") with **Cancel**; Escape also cancels. Either way, the
+  source's modal returns. Leaving the Tracker also cancels pick mode, and then the source's modal doesn't return (user,
+  2026-12-12; the source's edits are already saved, D-5). Row headers do nothing in pick mode (T-5).
 - **D-2** The modal reopens on the destination, prefilled with a copy of the source's lines, level (with its state) and
-  notes. Nothing is written until Save; Cancel leaves the destination as it was.
+  notes. Nothing is written until Save; Cancel leaves the destination as it was. In another target's row, each value goes
+  to the destination's metric with the same label (case-insensitive) and type, and values with no such metric are
+  skipped (user, 2026-12-12). The level is copied as recorded (M-21), so it may open as Custom there.
 - **D-3** If the destination already holds an entry, the app asks for confirmation; saving replaces it.
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
   planned. *(derived)*
 - **D-5** Duplicate first saves the source's unsaved edits, then copies the saved entry, so the copy matches what was on
   screen. (Today it copies the last saved entry and loses the edits.)
+- **D-6** When the copy skipped values (D-2), Save shows a toast like M-17's: it says what was skipped, **Undo**
+  restores the destination as it was before the copy, and **Dismiss** closes it (user, 2026-12-12). *(showing it on
+  Save, so Undo has something to undo, is derived)*
 
 ## Quick level *(later)*
 Sets a level from the grid without opening the modal.
