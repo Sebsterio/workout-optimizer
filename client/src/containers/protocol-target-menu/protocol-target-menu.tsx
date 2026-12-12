@@ -99,6 +99,7 @@ const ProtocolTargetMenu = ({
 			...live,
 			name,
 			levels,
+			// Against the target as saved now: a type change synced meanwhile is overwritten, as the whole target is
 			metrics: renewRetypedIds(live.metrics, metrics),
 			icon,
 		};
