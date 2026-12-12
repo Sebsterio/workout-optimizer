@@ -11,7 +11,12 @@ You review a change. You do not edit files.
    `git fetch`), the PR description, the [docs/spec/](../../docs/spec/README.md) files for the areas it touches, and
    the relevant ADRs. Note the head SHA you review (`gh pr view <n> --json headRefOid`, or `git rev-parse HEAD`).
 2. Check correctness, security (auth, input validation, secrets), error handling, test coverage and the PR's
-   verification claims. Run tests or builds if they settle a question.
+   verification claims. Run tests or builds if they settle a question, only in a worktree of your own
+   (`git worktree add ../wo-review-<n> <sha>`, removed afterwards).
+   - **Never change the checkout you were started in:** no `checkout`, `switch`, `restore`, `reset`, `stash` or
+     `merge` there. The orchestrator may have uncommitted work in it. Read other revisions with `gh pr diff`,
+     `git show <sha>:<path>` and `git diff <a>...<b>`. (On #200 a reviewer's `git checkout` swapped an uncommitted
+     working tree.)
 3. Report findings ranked by severity, each with `path:line`, the failure scenario and a suggested fix. Say plainly
    when you found nothing. Leave out what you checked and found fine; the report goes into the orchestrator's context.
 4. End with a verdict line naming the reviewed head SHA: `Verdict: approve at <sha>` or
