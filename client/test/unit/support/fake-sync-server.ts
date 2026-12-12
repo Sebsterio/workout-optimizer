@@ -105,7 +105,7 @@ export class FakeSyncServer {
 export function fakeSyncServer() {
 	const fake = new FakeSyncServer();
 	const msw = setupServer(http.post("*/api/sync", fake.handle));
-	beforeAll(() => msw.listen({ onUnhandledRequest: "error" }));
+	beforeAll(() => msw.listen({ onUnhandledFrame: "error" }));
 	beforeEach(() => fake.reset());
 	afterEach(() => msw.resetHandlers());
 	afterAll(() => msw.close());
