@@ -1,5 +1,6 @@
 // M4a acceptance tests (#160) for the data layer's rules on the entry model (ADR 0032, docs/spec): empty entries
-// (M-22), the level snapshot (M-21), the recovery tail's precedence (T-7, T-9) and the deletion of data (P-6, P-21).
+// (M-22), the level snapshot (M-21), the recovery tail's precedence (T-7, T-9) and the deletion of data (P-6, P-21;
+// each protocol's targets are its own, ADR 0033).
 // They were expected-fail (#160) until #161 landed the data layer's rules; now they pass and are ordinary tests.
 //
 // The data layer functions are called with the arguments ADR 0032 and the brief for #160 give them
@@ -18,6 +19,7 @@ import { freshDatabasePerTest } from "../support/fresh-db.ts";
 freshDatabasePerTest();
 
 const TARGET_Z = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const TARGET_W = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const DAY = "2026-12-05";
 const NEXT_DAY = "2026-12-06";
 
@@ -320,12 +322,12 @@ describe("T-7 and T-9: the recovery tail", () => {
 	});
 });
 
-// -- P-6, P-21: deleting data keeps the entries of targets another protocol holds ----------------------------------
+// -- P-6, P-21: deleting data deletes the entries of the protocol's own targets --------------------------------------
 
 describe("P-6 and P-21: which entries data deletion removes", () => {
 	/**
-	 * Protocol A holds targets X and Y; protocol B holds only X. Entries on two days for X, Y and Z (Z is in no
-	 * protocol: its entries outlive its target).
+	 * Protocol A holds targets X and Y; protocol B holds W. Entries on two days for X, Y, W and Z (Z is in no
+	 * protocol: its entries outlive its target). Each protocol's targets are its own (ADR 0033).
 	 */
 	async function seed() {
 		await saveProtocol(
@@ -333,12 +335,12 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 			protocolOf("Alpha", [targetOf(TARGET_X), targetOf(TARGET_Y, { name: "Legs" })]),
 			db
 		);
-		await saveProtocol(ID_B, protocolOf("Beta", [targetOf(TARGET_X)]), db);
-		for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z]) {
+		await saveProtocol(ID_B, protocolOf("Beta", [targetOf(TARGET_W)]), db);
+		for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z, TARGET_W]) {
 			for (const date of [DAY, NEXT_DAY])
 				await saveEntry(date, targetId, entryOf(date, targetId), db);
 		}
-		for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z]) {
+		for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z, TARGET_W]) {
 			expect(await getEntry(DAY, targetId, db)).toBeDefined();
 		}
 	}
@@ -348,38 +350,24 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 	];
 
 	describe("P-6: Delete protocol", () => {
-		it("P-6: Delete and data deletes entries no other protocol holds", async () => {
+		it("P-6: Delete and data deletes every entry of the protocol's targets", async () => {
 			await seed();
 			await deleteProtocol(ID_A, db, { deleteData: true });
 
 			expect(await getProtocol(ID_A, db)).toBeUndefined();
+			expect(await live(TARGET_X)).toEqual([false, false]);
 			expect(await live(TARGET_Y)).toEqual([false, false]);
 			expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
 			expect(await isTombstone(NEXT_DAY, TARGET_Y)).toBe(true);
 		});
 
-		it("P-6: Delete and data keeps entries another protocol holds", async () => {
+		it("P-6: Delete and data leaves other protocols' entries and entries of no protocol alone", async () => {
 			await seed();
 			await deleteProtocol(ID_A, db, { deleteData: true });
 
-			expect(await live(TARGET_X)).toEqual([true, true]);
-		});
-
-		it("P-6: Delete and data leaves entries of unheld targets alone", async () => {
-			await seed();
-			await deleteProtocol(ID_A, db, { deleteData: true });
-
+			expect(await live(TARGET_W)).toEqual([true, true]);
 			expect(await live(TARGET_Z)).toEqual([true, true]);
 			// ...and the deletion did happen (the control)
-			expect(await live(TARGET_Y)).toEqual([false, false]);
-		});
-
-		it("P-6: a target held only by a deleted protocol isn't held", async () => {
-			await seed();
-			await deleteProtocol(ID_B, db);
-			await deleteProtocol(ID_A, db, { deleteData: true });
-
-			expect(await live(TARGET_X)).toEqual([false, false]);
 			expect(await live(TARGET_Y)).toEqual([false, false]);
 		});
 
@@ -389,7 +377,7 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 
 			expect(await getProtocol(ID_A, db)).toBeUndefined();
 			expect(await getProtocol(ID_B, db)).toBeDefined();
-			for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z])
+			for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z, TARGET_W])
 				expect(await live(targetId)).toEqual([true, true]);
 			expect(await rowOf(DAY, TARGET_Y)).toMatchObject({ deleted: false });
 		});
@@ -399,13 +387,28 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 			await deleteProtocol(ID_A, db, { deleteData: false });
 
 			expect(await getProtocol(ID_A, db)).toBeUndefined();
-			for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z])
+			for (const targetId of [TARGET_X, TARGET_Y, TARGET_Z, TARGET_W])
 				expect(await live(targetId)).toEqual([true, true]);
+		});
+
+		it("P-6: Delete and data deletes the entries of the protocol's hidden targets too", async () => {
+			await seed();
+			await saveProtocol(
+				ID_A,
+				protocolOf("Alpha", [
+					targetOf(TARGET_X),
+					targetOf(TARGET_Y, { name: "Legs", hidden: true }),
+				]),
+				db
+			);
+			await deleteProtocol(ID_A, db, { deleteData: true });
+
+			expect(await live(TARGET_Y)).toEqual([false, false]);
 		});
 	});
 
 	describe("P-21: deleting a target", () => {
-		it("P-21: Delete tombstones entries no other protocol holds", async () => {
+		it("P-21: Delete tombstones the target's entries and no others", async () => {
 			await seed();
 			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db, {
 				deleteEntriesOf: [TARGET_Y],
@@ -415,19 +418,8 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 			expect(await live(TARGET_Y)).toEqual([false, false]);
 			expect(await isTombstone(DAY, TARGET_Y)).toBe(true);
 			expect(await live(TARGET_X)).toEqual([true, true]);
+			expect(await live(TARGET_W)).toEqual([true, true]);
 			expect(await live(TARGET_Z)).toEqual([true, true]);
-		});
-
-		it("P-21: Delete keeps entries another protocol holds", async () => {
-			await seed();
-			// Protocol A drops X, which B still holds; Y goes too (the control that the option works)
-			await saveProtocol(ID_A, protocolOf("Alpha", []), db, {
-				deleteEntriesOf: [TARGET_X, TARGET_Y],
-			});
-
-			expect((await getProtocol(ID_A, db))?.targets).toEqual([]);
-			expect(await live(TARGET_X)).toEqual([true, true]);
-			expect(await live(TARGET_Y)).toEqual([false, false]);
 		});
 
 		it("P-21: deleteEntriesOf naming a target the saved data still holds deletes nothing", async () => {
@@ -465,55 +457,6 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 			expect(targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
 			expect(targets[1]).toMatchObject({ id: TARGET_Y, hidden: true });
 			expect(await live(TARGET_Y)).toEqual([true, true]);
-		});
-	});
-
-	describe("a hidden target counts as held (P-6, P-21)", () => {
-		/** Protocol B keeps X, and holds Y hidden. */
-		const holdYHidden = () =>
-			saveProtocol(
-				ID_B,
-				protocolOf("Beta", [
-					targetOf(TARGET_X),
-					targetOf(TARGET_Y, { name: "Legs", hidden: true }),
-				]),
-				db
-			);
-
-		it("P-6: Delete and data keeps the entries of a target another protocol holds hidden", async () => {
-			await seed();
-			await holdYHidden();
-			await deleteProtocol(ID_A, db, { deleteData: true });
-
-			expect(await getProtocol(ID_A, db)).toBeUndefined();
-			expect(await live(TARGET_Y)).toEqual([true, true]);
-			expect(await live(TARGET_X)).toEqual([true, true]);
-		});
-
-		it("P-21: Delete keeps the entries of a target another protocol holds hidden", async () => {
-			await seed();
-			await holdYHidden();
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db, {
-				deleteEntriesOf: [TARGET_Y],
-			});
-
-			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
-			expect(await live(TARGET_Y)).toEqual([true, true]);
-		});
-
-		it("P-6: a hidden target in the deleted protocol itself isn't held, so its entries go", async () => {
-			await seed();
-			await saveProtocol(
-				ID_A,
-				protocolOf("Alpha", [
-					targetOf(TARGET_X),
-					targetOf(TARGET_Y, { name: "Legs", hidden: true }),
-				]),
-				db
-			);
-			await deleteProtocol(ID_A, db, { deleteData: true });
-
-			expect(await live(TARGET_Y)).toEqual([false, false]);
 		});
 	});
 

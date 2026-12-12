@@ -10,7 +10,8 @@ import { renderApp } from "./render.jsx";
 import { startGuest, withProtocol } from "./seed.js";
 
 const OWN = "00000000-0000-4000-8000-0000000000b1"; // squats, secret (hidden), stretch
-const OTHER = "00000000-0000-4000-8000-0000000000b2"; // stretch: shares it with OWN
+const OTHER = "00000000-0000-4000-8000-0000000000b2"; // its own stretch, identical but for the id (ADR 0033)
+const OTHER_STRETCH = { ...STRETCH, id: "00000000-0000-4000-8000-0000000000b3" };
 
 // Two protocols and one entry for each of OWN's targets, today
 const seed = async () => {
@@ -20,8 +21,8 @@ const seed = async () => {
 		sources: [],
 		targets: [SQUATS, SECRET, STRETCH],
 	});
-	await withProtocol(OTHER, { name: "Other protocol", sources: [], targets: [STRETCH] });
-	for (const t of [SQUATS, SECRET, STRETCH])
+	await withProtocol(OTHER, { name: "Other protocol", sources: [], targets: [OTHER_STRETCH] });
+	for (const t of [SQUATS, SECRET, STRETCH, OTHER_STRETCH])
 		await seedEntry(NOW, t.id, { notes: `entry of ${t.name}` });
 };
 const names = async (id) => (await getProtocol(id)).targets.map((t) => t.name);
@@ -66,14 +67,15 @@ describe("Deleting a protocol (P-6)", () => {
 		for (const t of [SQUATS, SECRET, STRETCH]) expect(await stored(NOW, t.id)).toBeTruthy();
 	});
 
-	it("P-6: Delete and data deletes entries except those still held", async () => {
+	it("P-6: Delete and data deletes every entry of its targets, and no other protocol's", async () => {
 		const ask = await openAsk();
 		await pressIn(ask, "Delete protocol and data");
 
 		await waitFor(async () => expect(await getProtocol(OWN)).toBeFalsy());
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
 		expect(await stored(NOW, SECRET.id)).toBeFalsy();
-		expect(await stored(NOW, STRETCH.id)).toBeTruthy(); // OTHER holds stretch
+		expect(await stored(NOW, STRETCH.id)).toBeFalsy();
+		expect(await stored(NOW, OTHER_STRETCH.id)).toBeTruthy(); // OTHER's own stretch
 		expect(await getProtocol(OTHER)).toBeTruthy();
 	});
 });
@@ -185,13 +187,13 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		expect(await stored(NOW, STRETCH.id)).toBeTruthy(); // other targets' entries stay
 	});
 
-	it("P-21: Delete keeps entries of a target another protocol holds", async () => {
+	it("P-21: Delete deletes the target's entries and leaves another protocol's identical target alone", async () => {
 		const ask = await openAsk("stretch");
 		await pressIn(ask, "Delete");
 
 		await waitFor(async () => expect(await names(OWN)).toEqual(["squats", "secret"]));
-		await sleep(50);
-		expect(await stored(NOW, STRETCH.id)).toBeTruthy(); // OTHER holds stretch
+		await waitFor(async () => expect(await stored(NOW, STRETCH.id)).toBeFalsy());
+		expect(await stored(NOW, OTHER_STRETCH.id)).toBeTruthy(); // OTHER's own stretch
 	});
 });
 
@@ -237,7 +239,8 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 
 		await screen.findByText("Own protocol (copy)");
 		const copy = (await listSavedProtocols()).find((p) => p.name === "Own protocol (copy)");
-		expect(copy.targets.find((t) => t.id === SECRET.id).hidden).toBe(true);
-		expect(copy.targets.find((t) => t.id === SQUATS.id).hidden).toBeFalsy();
+		// The copy's targets have new ids (P-5), so find them by name
+		expect(copy.targets.find((t) => t.name === SECRET.name).hidden).toBe(true);
+		expect(copy.targets.find((t) => t.name === SQUATS.name).hidden).toBeFalsy();
 	});
 });

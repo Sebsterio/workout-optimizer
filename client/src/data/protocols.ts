@@ -43,22 +43,19 @@ export const ensureStarter = (database: AppDatabase = db) =>
 	write(database, () => ensureStarterIn(database));
 
 /**
- * Writes entries as tombstones for the given targets, except the ones a live saved protocol holds (P-6, P-21), the
- * protocol just saved included: a target its new data still holds is held. A hidden target counts as held: it stays in
- * `targets` (ADR 0032). Only inside `write`, after the protocol's own record is written (a deleted one is a tombstone).
+ * Writes every entry of the given targets as a tombstone (P-6, P-21). A target belongs to one protocol (ADR 0033), so no
+ * other protocol is checked. Only inside `write`.
  */
-async function deleteEntriesOf(database: AppDatabase, targetIds: string[]) {
-	const held = new Set((await loadSaved(database)).flatMap((p) => p.targets.map((t) => t.id)));
+async function deleteEntriesOf(database: AppDatabase, targetIds: Iterable<string>) {
 	for (const targetId of new Set(targetIds)) {
-		if (held.has(targetId)) continue;
 		const rows = await database.entries.where("targetId").equals(targetId).toArray();
 		for (const row of rows) if (!row.deleted) await putEntry(database, row.date, targetId, null);
 	}
 }
 
 /**
- * Saves a protocol. `deleteEntriesOf` (P-21 Delete) also tombstones the entries of those targets, except targets that
- * another live saved protocol holds, hidden or not. One transaction: a save the schema refuses deletes nothing.
+ * Saves a protocol. `deleteEntriesOf` (P-21 Delete) also tombstones the entries of those targets, except any target the
+ * saved data still holds. One transaction: a save the schema refuses deletes nothing.
  */
 export const saveProtocol = (
 	id: string,
@@ -68,7 +65,9 @@ export const saveProtocol = (
 ) =>
 	write(database, async () => {
 		await putProtocol(database, id, data);
-		if (options.deleteEntriesOf?.length) await deleteEntriesOf(database, options.deleteEntriesOf);
+		const kept = new Set(data.targets.map((t) => t.id));
+		const gone = options.deleteEntriesOf?.filter((targetId) => !kept.has(targetId)) ?? [];
+		if (gone.length) await deleteEntriesOf(database, gone);
 	});
 
 export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
@@ -77,7 +76,7 @@ export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
 /**
  * Removes a protocol (a tombstone). If it was the current one, the first remaining protocol by name becomes current;
  * with none left, the starter protocol is written again. With `deleteData` (P-6), the entries of its targets go too
- * (tombstones), except targets that another live saved protocol holds, hidden or not. All in one transaction.
+ * (tombstones), hidden targets included. All in one transaction.
  */
 export const deleteProtocol = (
 	id: string,
@@ -88,7 +87,6 @@ export const deleteProtocol = (
 		const wasCurrent = (await currentIdIn(database)) === id;
 		const targetIds = (await database.protocols.get(id))?.data?.targets.map((t) => t.id) ?? [];
 		await putProtocol(database, id, null);
-		// Before the starter can be written again: its targets must not count as held by a protocol that is new
 		if (options.deleteData) await deleteEntriesOf(database, targetIds);
 		const remaining = (await loadSaved(database)).sort(byName);
 		const [first] = remaining;
@@ -96,9 +94,13 @@ export const deleteProtocol = (
 		if (wasCurrent) await putSettings(database, { currentProtocolId: first.id });
 	});
 
+/** The targets with new ids, so a copy shares no history with its original (P-5, P-13, ADR 0033). */
+const withNewTargetIds = (targets: Target[]): Target[] =>
+	targets.map((target) => ({ ...target, id: crypto.randomUUID() }));
+
 /**
- * A copy with a new id and " (copy)" after the name. Target ids stay: same exercise, one history (ADR 0021). The sources
- * and the hidden flags are copied with it (P-5, P-22).
+ * A copy with a new id, new target ids and " (copy)" after the name. The sources and the hidden flags are copied with it
+ * (P-5, P-22).
  */
 export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 	write(database, async () => {
@@ -107,7 +109,11 @@ export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 		const copyId = crypto.randomUUID();
 		// The name must stay within the schema's 100 characters
 		const base = truncate(source.data.name, 100 - COPY_SUFFIX.length);
-		await putProtocol(database, copyId, { ...source.data, name: base + COPY_SUFFIX });
+		await putProtocol(database, copyId, {
+			...source.data,
+			name: base + COPY_SUFFIX,
+			targets: withNewTargetIds(source.data.targets),
+		});
 		return copyId;
 	});
 
@@ -125,8 +131,8 @@ function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
 
 /**
  * Saves a library protocol as the user's own, under the library copy's id, so "saved" means a record with that id
- * exists. From then on it's an ordinary protocol: edits change it in place, and saving it again adds nothing and
- * keeps those edits (P-13).
+ * exists. Its targets get new ids, so it shares no history with another protocol (ADR 0033). From then on it's an
+ * ordinary protocol: edits change it in place, and saving it again adds nothing and keeps those edits (P-13).
  */
 export const saveLibraryProtocol = (protocol: PublicProtocol, database: AppDatabase = db) =>
 	write(database, async () => {
@@ -136,11 +142,13 @@ export const saveLibraryProtocol = (protocol: PublicProtocol, database: AppDatab
 			name: protocol.name,
 			description: protocol.description,
 			// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
-			targets: protocol.targets.map((target) => {
-				const copy: Target = { ...target };
-				delete copy.hidden;
-				return copy;
-			}),
+			targets: withNewTargetIds(
+				protocol.targets.map((target) => {
+					const copy: Target = { ...target };
+					delete copy.hidden;
+					return copy;
+				})
+			),
 			sources: sourcesOfImport(protocol),
 		});
 	});
