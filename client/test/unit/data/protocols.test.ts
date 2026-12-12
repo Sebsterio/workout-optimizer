@@ -248,6 +248,11 @@ describe("imported target ids (P-13, ADR 0033)", () => {
 		);
 	});
 
+	it("ADR 0033: the namespace and the name format never change, or every import's history would split", async () => {
+		// Computed independently: Python's uuid.uuid5(UUID(IMPORT_NAMESPACE), f"{ID_C}/{TARGET_X}")
+		expect(await importedTargetId(ID_C, TARGET_X)).toBe("becf110f-3f06-54b2-a4f8-6f3f37d5ae10");
+	});
+
 	it("P-13: the same library copy gives the same ids on every device; another copy gives other ids", async () => {
 		const id = await importedTargetId(ID_C, TARGET_X);
 		expect(await importedTargetId(ID_C, TARGET_X)).toBe(id);
