@@ -10,7 +10,7 @@ import {
 	updateTarget,
 } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -296,7 +296,8 @@ describe("The target editor's Save (P-30)", () => {
 		expect(selected()).toHaveAttribute("alt", "arms");
 		const release = await holdWrites();
 		await pressInMenu("Save");
-		await userEvent.click(menu().getByAltText("back"));
+		// Not userEvent: it skips everything in a disabled fieldset, while a browser still clicks an icon there
+		fireEvent.click(menu().getByAltText("back"));
 		expect(selected()).toHaveAttribute("alt", "arms");
 		await release();
 		await menuClosed();
