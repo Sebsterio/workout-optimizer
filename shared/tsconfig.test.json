@@ -1,0 +1,9 @@
+// Type checking for shared's TypeScript tests (`npm run typecheck`). Kept apart from tsconfig.json so that test
+// globals never become visible to src.
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["node", "vitest/globals"]
+	},
+	"include": ["src", "test/**/*.ts"]
+}

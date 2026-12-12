@@ -1,0 +1,9 @@
+// Type checking for the client's TypeScript tests (`npm run typecheck`). Kept apart from tsconfig.json so that test
+// globals never become visible to src.
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["vite/client", "vitest/globals", "node"]
+	},
+	"include": ["src", "test/**/*.ts", "test/**/*.tsx"]
+}
