@@ -8,8 +8,19 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { createAuthProvider } from "../../server/auth.ts";
+
 import { startServer, useChildServer } from "./child-server.js";
-import { ORIGIN, api, app, authed, cookieHeader, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+import {
+	ORIGIN,
+	api,
+	app,
+	authed,
+	cookieHeader,
+	mongoose,
+	registerUser,
+	uniqueIp,
+	useDatabase,
+} from "./helpers.js";
 
 useDatabase();
 useChildServer();
@@ -18,15 +29,24 @@ const DAY = 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = "better-auth.session_token";
 const collection = (name) => mongoose.connection.db.collection(name);
 
-const signUp = (body, ip = uniqueIp()) => api().post("/api/auth/sign-up/email").set("X-Forwarded-For", ip).send(body);
-const signIn = (body, ip = uniqueIp()) => api().post("/api/auth/sign-in/email").set("X-Forwarded-For", ip).send(body);
-const getSession = (cookie) => api().get("/api/auth/get-session").set("Cookie", cookie ?? "");
+const signUp = (body, ip = uniqueIp()) =>
+	api().post("/api/auth/sign-up/email").set("X-Forwarded-For", ip).send(body);
+const signIn = (body, ip = uniqueIp()) =>
+	api().post("/api/auth/sign-in/email").set("X-Forwarded-For", ip).send(body);
+const getSession = (cookie) =>
+	api()
+		.get("/api/auth/get-session")
+		.set("Cookie", cookie ?? "");
 
 describe("POST /api/auth/sign-up/email", () => {
 	it("200 { token, user }; the user id is a 24-character hex string", async () => {
 		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
 		expect(res.status).toBe(200);
-		expect(res.body.user).toMatchObject({ name: "Ann", email: "ann@example.test", emailVerified: false });
+		expect(res.body.user).toMatchObject({
+			name: "Ann",
+			email: "ann@example.test",
+			emailVerified: false,
+		});
 		expect(res.body.user.id).toMatch(/^[0-9a-f]{24}$/);
 		expect(res.body.token).toEqual(expect.any(String));
 	});
@@ -34,7 +54,11 @@ describe("POST /api/auth/sign-up/email", () => {
 	it("signs the user in: the cookie opens a session for that user", async () => {
 		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
 		const session = await getSession(cookieHeader(res));
-		expect(session.body.user).toMatchObject({ id: res.body.user.id, name: "Ann", email: "ann@example.test" });
+		expect(session.body.user).toMatchObject({
+			id: res.body.user.id,
+			name: "Ann",
+			email: "ann@example.test",
+		});
 	});
 
 	it("stores a scrypt hash, not the password, and the password nowhere else", async () => {
@@ -42,7 +66,9 @@ describe("POST /api/auth/sign-up/email", () => {
 		const account = await collection("account").findOne({ providerId: "credential" });
 		expect(account.password).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
 		expect(account.password).not.toContain("secret-pw-1");
-		expect(JSON.stringify(await collection("user").find({}).toArray())).not.toContain("secret-pw-1");
+		expect(JSON.stringify(await collection("user").find({}).toArray())).not.toContain(
+			"secret-pw-1"
+		);
 		expect(res.body.user.id).toBe(String(account.userId));
 	});
 
@@ -58,7 +84,14 @@ describe("POST /api/auth/sign-up/email", () => {
 		});
 		expect(res.status).toBe(200);
 		const raw = await collection("user").findOne({ email: "ann@example.test" });
-		expect(Object.keys(raw).sort()).toEqual(["_id", "createdAt", "email", "emailVerified", "name", "updatedAt"]);
+		expect(Object.keys(raw).sort()).toEqual([
+			"_id",
+			"createdAt",
+			"email",
+			"emailVerified",
+			"name",
+			"updatedAt",
+		]);
 		expect(String(raw._id)).not.toMatch(/^00000000000000000000000[12]$/);
 	});
 
@@ -178,11 +211,15 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 			logger: pino({ level: "silent" }),
 		})();
 		const headers = fromNodeHeaders({ cookie: user.token });
-		await expect(auth.api.updateUser({ headers, body: { name: "Ann\u0000" } })).rejects.toMatchObject({
+		await expect(
+			auth.api.updateUser({ headers, body: { name: "Ann\u0000" } })
+		).rejects.toMatchObject({
 			statusCode: 400,
 			body: { message: NAME_ERROR },
 		});
-		await expect(auth.api.updateUser({ headers, body: { name: "x".repeat(101) } })).rejects.toMatchObject({ statusCode: 400 });
+		await expect(
+			auth.api.updateUser({ headers, body: { name: "x".repeat(101) } })
+		).rejects.toMatchObject({ statusCode: 400 });
 		await auth.api.updateUser({ headers, body: { name: "Ann B" } });
 		expect((await collection("user").findOne({ email: user.email })).name).toBe("Ann B");
 	});
@@ -208,24 +245,44 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 
 describe("request bodies on Better Auth's paths (JSON only, at most 100 kb)", () => {
 	const TOO_LARGE = { error: { code: "payload_too_large", message: "Request body too large" } };
-	const UNSUPPORTED = { error: { code: "unsupported_media_type", message: "Unsupported media type" } };
+	const UNSUPPORTED = {
+		error: { code: "unsupported_media_type", message: "Unsupported media type" },
+	};
 
 	it("a sign-up JSON body over 100 kb is 413 payload_too_large (our ErrorBody); no user is created", async () => {
-		const big = JSON.stringify({ name: "A", email: "big@example.test", password: "secret-pw-1", padding: "x".repeat(200 * 1024) });
-		const res = await api().post("/api/auth/sign-up/email").set("X-Forwarded-For", uniqueIp()).set("content-type", "application/json").send(big);
+		const big = JSON.stringify({
+			name: "A",
+			email: "big@example.test",
+			password: "secret-pw-1",
+			padding: "x".repeat(200 * 1024),
+		});
+		const res = await api()
+			.post("/api/auth/sign-up/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.set("content-type", "application/json")
+			.send(big);
 		expect(res.status).toBe(413);
 		expect(res.body).toEqual(TOO_LARGE);
 		expect(await collection("user").countDocuments()).toBe(0);
 	});
 
 	it("a JSON body just under the limit is read as before", async () => {
-		const res = await signUp({ name: "A", email: "ok@example.test", password: "secret-pw-1", padding: "x".repeat(90 * 1024) });
+		const res = await signUp({
+			name: "A",
+			email: "ok@example.test",
+			password: "secret-pw-1",
+			padding: "x".repeat(90 * 1024),
+		});
 		expect(res.status).toBe(200);
 	});
 
 	it("a text/plain body is 415 unsupported_media_type; nothing is created", async () => {
 		const text = JSON.stringify({ name: "A", email: "t@example.test", password: "secret-pw-1" });
-		const res = await api().post("/api/auth/sign-up/email").set("X-Forwarded-For", uniqueIp()).type("text/plain").send(text);
+		const res = await api()
+			.post("/api/auth/sign-up/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.type("text/plain")
+			.send(text);
 		expect(res.status).toBe(415);
 		expect(res.body).toEqual(UNSUPPORTED);
 		expect(await collection("user").countDocuments()).toBe(0);
@@ -253,7 +310,10 @@ describe("request bodies on Better Auth's paths (JSON only, at most 100 kb)", ()
 	it("a body-less request (get-session, sign-out) still works", async () => {
 		const user = await registerUser();
 		expect((await getSession(user.token)).body.user.id).toBe(user.id);
-		const out = await authed("post", "/api/auth/sign-out", user.token).set("X-Forwarded-For", uniqueIp());
+		const out = await authed("post", "/api/auth/sign-out", user.token).set(
+			"X-Forwarded-For",
+			uniqueIp()
+		);
 		expect(out.status).toBe(200);
 	});
 });
@@ -267,7 +327,10 @@ describe("only the paths the app uses reach Better Auth", () => {
 		const requests = [
 			api().get("/api/auth/ok"),
 			authed("post", "/api/auth/update-user", user.token).send({ name: "Changed" }),
-			authed("post", "/api/auth/change-password", user.token).send({ currentPassword: user.password, newPassword: "another-pw-1" }),
+			authed("post", "/api/auth/change-password", user.token).send({
+				currentPassword: user.password,
+				newPassword: "another-pw-1",
+			}),
 			api().get(`/api/auth/${"x".repeat(2000)}`),
 			api().post("/api/auth/nothing/here").send({}),
 		];
@@ -307,7 +370,12 @@ describe("only the paths the app uses reach Better Auth", () => {
 	// Express matches routes case-insensitively and with a trailing slash; only the exact paths reach Better Auth.
 	it("a used path in another case or with a trailing slash gets our JSON 404; no rate-limit row is written", async () => {
 		const before = await rateLimitRows();
-		for (const path of ["/API/AUTH/GET-SESSION", "/api/auth/Get-Session", "/api/auth/GET-session", "/api/auth/get-session/"]) {
+		for (const path of [
+			"/API/AUTH/GET-SESSION",
+			"/api/auth/Get-Session",
+			"/api/auth/GET-session",
+			"/api/auth/get-session/",
+		]) {
 			const res = await api().get(path).set("X-Forwarded-For", uniqueIp());
 			expect(res.status).toBe(404);
 			expect(res.body).toEqual({ error: { code: "not_found", message: "Not found" } });
@@ -332,7 +400,9 @@ describe("POST /api/auth/sign-in/email", () => {
 		expect(res.body.user).toMatchObject({ id: user.id, name: "Ann", email: user.email });
 		const session = await getSession(cookieHeader(res));
 		expect(session.body.user.id).toBe(user.id);
-		expect(await collection("session").countDocuments({ userId: new mongoose.Types.ObjectId(user.id) })).toBe(2);
+		expect(
+			await collection("session").countDocuments({ userId: new mongoose.Types.ObjectId(user.id) })
+		).toBe(2);
 	});
 
 	it("takes the email in any case", async () => {
@@ -353,7 +423,10 @@ describe("POST /api/auth/sign-in/email", () => {
 		const user = await registerUser();
 		const res = await signIn({ email: user.email, password: "wrong-password" });
 		expect(res.status).toBe(401);
-		expect(res.body).toEqual({ message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" });
+		expect(res.body).toEqual({
+			message: "Invalid email or password",
+			code: "INVALID_EMAIL_OR_PASSWORD",
+		});
 		expect(res.headers["set-cookie"]).toBeUndefined();
 		expect(await collection("session").countDocuments()).toBe(1);
 	});
@@ -461,9 +534,20 @@ describe("the session cookie", () => {
 	it("is Secure, with the __Secure- prefix, when the app's origin is https (sign-up and sign-in)", async () => {
 		const app = createApp({ appOrigin: "https://app.example" });
 		const post = (path, body) =>
-			request(app).post(path).set("Origin", "https://app.example").set("X-Forwarded-For", uniqueIp()).send(body);
-		const up = await post("/api/auth/sign-up/email", { name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
-		const inn = await post("/api/auth/sign-in/email", { email: "ann@example.test", password: "secret-pw-1" });
+			request(app)
+				.post(path)
+				.set("Origin", "https://app.example")
+				.set("X-Forwarded-For", uniqueIp())
+				.send(body);
+		const up = await post("/api/auth/sign-up/email", {
+			name: "Ann",
+			email: "ann@example.test",
+			password: "secret-pw-1",
+		});
+		const inn = await post("/api/auth/sign-in/email", {
+			email: "ann@example.test",
+			password: "secret-pw-1",
+		});
 		for (const res of [up, inn]) {
 			expect(res.status).toBe(200);
 			const [cookie] = res.headers["set-cookie"];
@@ -487,13 +571,18 @@ describe("the session cookie", () => {
 		const ahead = stored.expiresAt.getTime() - before;
 		expect(ahead).toBeGreaterThan(7 * DAY - 60_000);
 		expect(ahead).toBeLessThan(7 * DAY + 60_000);
-		expect((await getSession(cookieHeader(res))).body.session.expiresAt).toBe(stored.expiresAt.toISOString());
+		expect((await getSession(cookieHeader(res))).body.session.expiresAt).toBe(
+			stored.expiresAt.toISOString()
+		);
 	});
 
 	// https://github.com/Sebsterio/workout-optimizer/issues/36
 	it("#36: an expired session is refused, by the API and by the private routes", async () => {
 		const user = await registerUser();
-		await collection("session").updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+		await collection("session").updateMany(
+			{},
+			{ $set: { expiresAt: new Date(Date.now() - 1000) } }
+		);
 		expect((await getSession(user.token)).body).toBeNull();
 		const res = await authed("post", "/api/sync", user.token).send({});
 		expect(res.status).toBe(401);
@@ -503,7 +592,10 @@ describe("the session cookie", () => {
 	it("is refreshed while in use: a session in its last day gets a new expiry", async () => {
 		const user = await registerUser();
 		const nearEnd = new Date(Date.now() + DAY / 2);
-		await collection("session").updateMany({}, { $set: { expiresAt: nearEnd, updatedAt: new Date(Date.now() - 2 * DAY) } });
+		await collection("session").updateMany(
+			{},
+			{ $set: { expiresAt: nearEnd, updatedAt: new Date(Date.now() - 2 * DAY) } }
+		);
 		const res = await getSession(user.token);
 		expect(res.status).toBe(200);
 		const stored = await collection("session").findOne({});
@@ -523,7 +615,12 @@ describe("the old token header", () => {
 	});
 
 	it("the JWT endpoints are gone", async () => {
-		for (const [method, path] of [["get", "/api/auth"], ["post", "/api/auth/register"], ["post", "/api/auth/login"], ["post", "/api/auth/delete"]]) {
+		for (const [method, path] of [
+			["get", "/api/auth"],
+			["post", "/api/auth/register"],
+			["post", "/api/auth/login"],
+			["post", "/api/auth/delete"],
+		]) {
 			const res = await api()[method](path).send({});
 			expect(res.status).toBe(404);
 		}
@@ -550,12 +647,19 @@ describe("Better Auth's origin check (in-process, NODE_ENV=test)", () => {
 
 describe("Better Auth's origin check (a real server, NODE_ENV=development)", () => {
 	it("refuses a request from another origin, or without Origin, and keeps the session", async () => {
-		const { base } = await startServer({ database: "auth-origin", env: { NODE_ENV: "development" } });
+		const { base } = await startServer({
+			database: "auth-origin",
+			env: { NODE_ENV: "development" },
+		});
 		const appOrigin = process.env.APP_URL;
 		const post = (path, origin, body = {}, cookie) =>
 			fetch(`${base}${path}`, {
 				method: "POST",
-				headers: { "content-type": "application/json", ...(origin ? { origin } : {}), ...(cookie ? { cookie } : {}) },
+				headers: {
+					"content-type": "application/json",
+					...(origin ? { origin } : {}),
+					...(cookie ? { cookie } : {}),
+				},
 				body: JSON.stringify(body),
 			});
 		const credentials = { email: "ann@example.test", password: "secret-pw-1" };
@@ -565,7 +669,11 @@ describe("Better Auth's origin check (a real server, NODE_ENV=development)", () 
 		const cookie = cookieHeader(up);
 
 		for (const path of ["/api/auth/sign-up/email", "/api/auth/sign-in/email"]) {
-			const other = await post(path, "https://evil.example", { name: "Eve", ...credentials, email: "eve@example.test" });
+			const other = await post(path, "https://evil.example", {
+				name: "Eve",
+				...credentials,
+				email: "eve@example.test",
+			});
 			expect(other.status).toBe(403);
 			expect(await other.json()).toMatchObject({ code: "INVALID_ORIGIN" });
 		}
@@ -607,8 +715,12 @@ describe("Better Auth's collections and ids (a real server on an empty database)
 		expect(stored._id).toBeInstanceOf(mongoose.Types.ObjectId);
 		expect(String(stored._id)).toBe(user.id);
 		// The references to it are ObjectIds too, so one id type runs through the data.
-		expect((await db.collection("session").findOne({})).userId).toBeInstanceOf(mongoose.Types.ObjectId);
-		expect((await db.collection("account").findOne({})).userId).toBeInstanceOf(mongoose.Types.ObjectId);
+		expect((await db.collection("session").findOne({})).userId).toBeInstanceOf(
+			mongoose.Types.ObjectId
+		);
+		expect((await db.collection("account").findOne({})).userId).toBeInstanceOf(
+			mongoose.Types.ObjectId
+		);
 		await db.dropDatabase();
 	}, 60_000);
 });

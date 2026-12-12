@@ -4,18 +4,16 @@
 // Order matters: the client-IP header, logging and security headers first, then Better Auth (which reads its own
 // request bodies, so it comes before express.json()), body parsing, the API routes, the JSON 404 for unknown /api
 // paths, the SPA fallback (production), and the one error handler last.
-
-import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@workout-optimizer/shared";
+import { toNodeHandler } from "better-auth/node";
+import compression from "compression";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import mongoose from "mongoose";
-import compression from "compression";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
-
-import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@workout-optimizer/shared";
-import { toNodeHandler } from "better-auth/node";
 
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
@@ -109,8 +107,13 @@ export function createApp({
 		// Express matches paths case-insensitively and with a trailing slash; Better Auth gets the exact paths only.
 		if (!authPaths.includes(req.path)) return next();
 		// A wrong method (e.g. GET /api/auth/sign-in/email) never reaches Better Auth: it would write a rate-limit row.
-		if (req.method !== AUTH_METHODS[req.path.slice("/api/auth".length) as keyof typeof AUTH_METHODS]) return next();
-		const hasBody = Number(req.headers["content-length"] ?? 0) > 0 || req.headers["transfer-encoding"] !== undefined;
+		if (
+			req.method !== AUTH_METHODS[req.path.slice("/api/auth".length) as keyof typeof AUTH_METHODS]
+		)
+			return next();
+		const hasBody =
+			Number(req.headers["content-length"] ?? 0) > 0 ||
+			req.headers["transfer-encoding"] !== undefined;
 		if (hasBody && !req.is("application/json")) {
 			return next(Object.assign(new Error("Unsupported media type"), { status: 415 }));
 		}
@@ -140,7 +143,11 @@ export function createApp({
 	// --------------- Routing ---------------
 
 	// Every endpoint of the contract goes through route() (Origin check, session, input parsing, response check).
-	const route = createRoute(app, { appOrigin, getAuth, checkResponses: process.env.NODE_ENV !== "production" });
+	const route = createRoute(app, {
+		appOrigin,
+		getAuth,
+		checkResponses: process.env.NODE_ENV !== "production",
+	});
 	for (const area of [health, library, syncRoute]) area.register(route);
 	routes?.(app);
 	app.use("/api", apiNotFound);

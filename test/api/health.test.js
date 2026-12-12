@@ -13,7 +13,9 @@ describe("GET /api/health", () => {
 	});
 
 	it("503 when connected but the ping fails", async () => {
-		const spy = vi.spyOn(mongoose.connection.db, "admin").mockReturnValue({ ping: () => Promise.reject(new Error("boom")) });
+		const spy = vi
+			.spyOn(mongoose.connection.db, "admin")
+			.mockReturnValue({ ping: () => Promise.reject(new Error("boom")) });
 		try {
 			const res = await api().get("/api/health");
 			expect(res.status).toBe(503);

@@ -5,7 +5,10 @@ export class AccountPage {
 		this.page = page;
 		this.logIn = page.getByRole("button", { name: "Log in", exact: true });
 		this.createAccount = page.getByRole("button", { name: "Create account", exact: true });
-		this.continueAsGuestButton = page.getByRole("button", { name: "Continue as guest", exact: true });
+		this.continueAsGuestButton = page.getByRole("button", {
+			name: "Continue as guest",
+			exact: true,
+		});
 		this.logOutButton = page.getByRole("button", { name: "Log out", exact: true });
 	}
 
@@ -45,7 +48,11 @@ export class AccountPage {
 	// Registers a unique user and waits until the app has moved on to the tracker. Returns the user.
 	async signUp(prefix) {
 		const stamp = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-		const user = { name: `${prefix} ${stamp}`, email: `${prefix.toLowerCase().replace(/\W+/g, "-")}-${stamp}@example.com`, password: "secret-pass-1" };
+		const user = {
+			name: `${prefix} ${stamp}`,
+			email: `${prefix.toLowerCase().replace(/\W+/g, "-")}-${stamp}@example.com`,
+			password: "secret-pass-1",
+		};
 		await this.goto();
 		await this.register(user);
 		await expect(this.page.locator(".tracker-target").first()).toBeVisible();
@@ -94,7 +101,9 @@ export class AccountPage {
 	// Rows per table that are not tombstones
 	async localCounts() {
 		const { tables } = await this.localData();
-		return Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.filter((r) => !r.deleted).length]));
+		return Object.fromEntries(
+			Object.entries(tables).map(([name, rows]) => [name, rows.filter((r) => !r.deleted).length])
+		);
 	}
 
 	async logOut() {
@@ -121,7 +130,9 @@ export class AccountPage {
 	// The delete form: open it from the account page, then confirm with a password
 	async openDeleteForm() {
 		await this.page.getByRole("button", { name: "Delete account", exact: true }).click();
-		await expect(this.page.getByRole("button", { name: "CLOSE ACCOUNT", exact: true })).toBeVisible();
+		await expect(
+			this.page.getByRole("button", { name: "CLOSE ACCOUNT", exact: true })
+		).toBeVisible();
 	}
 
 	async confirmDelete(password) {

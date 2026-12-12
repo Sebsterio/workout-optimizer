@@ -2,7 +2,6 @@
 // request schemas (params, query, body) and the success response. The server's route() and the client's call() read the
 // same object, so a request and its handler can't drift apart.
 // Approved on #93 (2026-12-04).
-
 import { z } from "zod";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -52,7 +51,9 @@ type Infer<S> = S extends z.ZodType ? z.infer<S> : undefined;
 export type ParamsOf<E extends Endpoint> = Infer<E["request"]["params"]>;
 export type QueryOf<E extends Endpoint> = Infer<E["request"]["query"]>;
 export type BodyOf<E extends Endpoint> = Infer<E["request"]["body"]>;
-type SuccessBody<E extends Endpoint> = E["response"]["body"] extends z.ZodType ? z.infer<E["response"]["body"]> : undefined;
+type SuccessBody<E extends Endpoint> = E["response"]["body"] extends z.ZodType
+	? z.infer<E["response"]["body"]>
+	: undefined;
 export type ResponseOf<E extends Endpoint> = SuccessBody<E>;
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -90,4 +91,3 @@ export type ErrorBody = z.infer<typeof ErrorBody>;
 
 /** Client-generated record ids (ADR 0021): UUIDs, except the fixed ids `standard` and `settings`. */
 export const Uuid = z.uuid();
-

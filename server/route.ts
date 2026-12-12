@@ -5,19 +5,18 @@
 //   3. Zod parsing of params, query and body (400 `bad_request` with `fields`);
 //   4. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.
-
-import type { Express, NextFunction, Request, Response } from "express";
-import type { z } from "zod";
 import {
-	UNSAFE_METHODS,
 	type BodyOf,
 	type Endpoint,
 	type ParamsOf,
 	type QueryOf,
 	type ResponseOf,
+	UNSAFE_METHODS,
 } from "@workout-optimizer/shared";
+import type { Express, NextFunction, Request, Response } from "express";
+import type { z } from "zod";
 
-import { sessionUser, type Auth, type SessionUser } from "./auth.ts";
+import { type Auth, type SessionUser, sessionUser } from "./auth.ts";
 import { HttpError } from "./middleware/errors.ts";
 
 /** What a handler receives. `userId` is set only for `auth: "required"`, and only from the session. */
@@ -55,7 +54,10 @@ const MAX_FIELDS = 20;
 const MAX_SEGMENT = 40;
 
 /** Builds the route() for an app. */
-export function createRoute(app: Express, { appOrigin, checkResponses, getAuth }: RouteOptions): Route {
+export function createRoute(
+	app: Express,
+	{ appOrigin, checkResponses, getAuth }: RouteOptions
+): Route {
 	return (endpoint, handler) => {
 		const { method, path, auth, request, response } = endpoint;
 
@@ -78,11 +80,15 @@ export function createRoute(app: Express, { appOrigin, checkResponses, getAuth }
 			if (issues.length) throw badRequest(issues);
 
 			// 4. The handler.
-			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<typeof endpoint>);
+			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<
+				typeof endpoint
+			>);
 
 			if (response.body === null) {
 				if (checkResponses && result !== undefined) {
-					throw new Error(`${method} ${path}: the handler returned a body, but the contract declares none`);
+					throw new Error(
+						`${method} ${path}: the handler returned a body, but the contract declares none`
+					);
 				}
 				return void res.status(response.status).end();
 			}
@@ -97,7 +103,12 @@ export function createRoute(app: Express, { appOrigin, checkResponses, getAuth }
 }
 
 /** Parses one part of the request, or records its failing paths (prefixed, e.g. `query.limit`) and returns undefined. */
-function parse(schema: z.ZodType | undefined, value: unknown, prefix: string, issues: string[]): unknown {
+function parse(
+	schema: z.ZodType | undefined,
+	value: unknown,
+	prefix: string,
+	issues: string[]
+): unknown {
 	if (!schema) return undefined;
 	const result = schema.safeParse(value);
 	if (result.success) return result.data;
@@ -122,7 +133,12 @@ function badRequest(issues: string[]): HttpError {
 /** No body: nothing parsed, or an empty JSON object (what most clients send with a bodiless POST or DELETE). */
 function isEmpty(body: unknown): boolean {
 	if (body === undefined) return true;
-	return typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).length === 0;
+	return (
+		typeof body === "object" &&
+		body !== null &&
+		!Array.isArray(body) &&
+		Object.keys(body).length === 0
+	);
 }
 
 /**

@@ -1,8 +1,7 @@
 // Entry point: load .env, then connect to MongoDB and listen. The app itself is built in server/app.ts.
-
-import path from "node:path";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import path from "node:path";
 
 // Load .env before the app is built: server/app.ts reads NODE_ENV while building.
 // The server runs with its working directory in server/, but .env stays at the repo root.

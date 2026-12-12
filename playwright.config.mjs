@@ -20,7 +20,12 @@ export default defineConfig({
 		locale: "en-GB",
 		trace: "retain-on-failure",
 	},
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } }],
+	projects: [
+		{
+			name: "chromium",
+			use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+		},
+	],
 	webServer: {
 		command: "node test/e2e/server.mjs",
 		url: `http://localhost:${port}/`,

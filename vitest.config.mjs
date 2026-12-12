@@ -9,8 +9,8 @@
 // - component: React component tests (client/test/component) in jsdom with Testing Library, over fake-indexeddb (a fresh
 //         database per test); network calls are mocked
 //         with MSW (client/test/component/setup.js).
-import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const clientSrc = fileURLToPath(new URL("./client/src/", import.meta.url));

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { CLIENT_IP_HEADER } from "../../server/auth.ts";
+
 import { ORIGIN, api, authed, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 
 useDatabase();
@@ -42,7 +43,10 @@ describe("sign-in", () => {
 		const user = await registerUser();
 		const ip = uniqueIp();
 		await failedSignIns(user.email, 3, () => ({ "X-Forwarded-For": ip }));
-		const res = await api().post(SIGN_IN).set("X-Forwarded-For", ip).send({ email: user.email, password: user.password });
+		const res = await api()
+			.post(SIGN_IN)
+			.set("X-Forwarded-For", ip)
+			.send({ email: user.email, password: user.password });
 		expect(res.status).toBe(429);
 		expect(res.body).toEqual(TOO_MANY);
 		expect(Number(res.headers["x-retry-after"])).toBeGreaterThan(0);
@@ -54,7 +58,10 @@ describe("sign-in", () => {
 		const user = await registerUser();
 		const ip = uniqueIp();
 		await failedSignIns(user.email, 5, () => ({ "X-Forwarded-For": ip }));
-		const other = await api().post(SIGN_IN).set("X-Forwarded-For", uniqueIp()).send({ email: user.email, password: user.password });
+		const other = await api()
+			.post(SIGN_IN)
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ email: user.email, password: user.password });
 		expect(other.status).toBe(200);
 	});
 });
@@ -64,7 +71,10 @@ describe("sign-up", () => {
 		const ip = uniqueIp();
 		const statuses = [];
 		for (let i = 0; i < 5; i++) {
-			const res = await api().post(SIGN_UP).set("X-Forwarded-For", ip).send({ name: "A", email: `a${i}@example.test`, password: "secret-pw-1" });
+			const res = await api()
+				.post(SIGN_UP)
+				.set("X-Forwarded-For", ip)
+				.send({ name: "A", email: `a${i}@example.test`, password: "secret-pw-1" });
 			statuses.push(res.status);
 		}
 		expect(statuses).toEqual([200, 200, 200, 429, 429]);
@@ -79,17 +89,23 @@ describe("delete-user", () => {
 		const ip = uniqueIp();
 		const statuses = [];
 		for (let i = 0; i < 6; i++) {
-			const res = await authed("post", "/api/auth/delete-user", user.token).set("X-Forwarded-For", ip).send({ password: "wrong-password" });
+			const res = await authed("post", "/api/auth/delete-user", user.token)
+				.set("X-Forwarded-For", ip)
+				.send({ password: "wrong-password" });
 			statuses.push(res.status);
 			if (res.status === 429) expect(res.body).toEqual(TOO_MANY);
 		}
 		expect(statuses).toEqual([400, 400, 400, 429, 429, 429]);
 		// Even the right password is refused while limited, and another IP is not limited.
-		const limited = await authed("post", "/api/auth/delete-user", user.token).set("X-Forwarded-For", ip).send({ password: user.password });
+		const limited = await authed("post", "/api/auth/delete-user", user.token)
+			.set("X-Forwarded-For", ip)
+			.send({ password: user.password });
 		expect(limited.status).toBe(429);
 		expect(await mongoose.connection.db.collection("user").countDocuments()).toBe(1);
 		expect(await mongoose.connection.db.collection("account").countDocuments()).toBe(1);
-		const other = await authed("post", "/api/auth/delete-user", user.token).set("X-Forwarded-For", uniqueIp()).send({ password: "wrong-password" });
+		const other = await authed("post", "/api/auth/delete-user", user.token)
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ password: "wrong-password" });
 		expect(other.status).toBe(400);
 	});
 });
@@ -101,7 +117,10 @@ describe("storage (ADR 0024: database storage works on MongoDB)", () => {
 		await failedSignIns(user.email, 3, () => ({ "X-Forwarded-For": ip }));
 		const docs = await counters();
 		expect(docs.length).toBeGreaterThan(0);
-		expect(docs.find((d) => d.key === `${ip}|/sign-in/email`)).toMatchObject({ count: 3, lastRequest: expect.any(Number) });
+		expect(docs.find((d) => d.key === `${ip}|/sign-in/email`)).toMatchObject({
+			count: 3,
+			lastRequest: expect.any(Number),
+		});
 	});
 
 	it("holds across app instances (a restart or a second Cloud Run instance): a new app is limited at once", async () => {
@@ -109,7 +128,11 @@ describe("storage (ADR 0024: database storage works on MongoDB)", () => {
 		const ip = uniqueIp();
 		await failedSignIns(user.email, 3, () => ({ "X-Forwarded-For": ip }));
 		const second = createApp();
-		const res = await request(second).post(SIGN_IN).set("Origin", ORIGIN).set("X-Forwarded-For", ip).send({ email: user.email, password: user.password });
+		const res = await request(second)
+			.post(SIGN_IN)
+			.set("Origin", ORIGIN)
+			.set("X-Forwarded-For", ip)
+			.send({ email: user.email, password: user.password });
 		expect(res.status).toBe(429);
 	});
 });
@@ -120,7 +143,9 @@ describe("the client IP", () => {
 	it("a spoofed X-Forwarded-For can't dodge the limit: the proxy appends the real IP last, and that is the one used", async () => {
 		const user = await registerUser();
 		const real = "203.0.113.9";
-		const statuses = await failedSignIns(user.email, 8, (i) => ({ "X-Forwarded-For": `1.2.3.${i}, ${real}` }));
+		const statuses = await failedSignIns(user.email, 8, (i) => ({
+			"X-Forwarded-For": `1.2.3.${i}, ${real}`,
+		}));
 		expect(statuses).toEqual([401, 401, 401, 429, 429, 429, 429, 429]);
 		const signInKeys = (await keys()).filter((k) => k.endsWith("|/sign-in/email"));
 		expect(signInKeys).toEqual([`${real}|/sign-in/email`]);
@@ -129,7 +154,10 @@ describe("the client IP", () => {
 	it("a client-sent client-IP header is ignored: the app overwrites it from req.ip", async () => {
 		const user = await registerUser();
 		const real = uniqueIp();
-		const statuses = await failedSignIns(user.email, 6, (i) => ({ "X-Forwarded-For": real, [CLIENT_IP_HEADER]: `8.8.8.${i}` }));
+		const statuses = await failedSignIns(user.email, 6, (i) => ({
+			"X-Forwarded-For": real,
+			[CLIENT_IP_HEADER]: `8.8.8.${i}`,
+		}));
 		expect(statuses).toEqual([401, 401, 401, 429, 429, 429]);
 		const signInKeys = (await keys()).filter((k) => k.endsWith("|/sign-in/email"));
 		expect(signInKeys).toEqual([`${real}|/sign-in/email`]);
@@ -138,7 +166,12 @@ describe("the client IP", () => {
 	it("a client-sent client-IP header is ignored when there is no X-Forwarded-For either", async () => {
 		const app = createApp({ trustProxyHops: 0 });
 		const send = (body) => request(app).post(SIGN_IN).set("Origin", ORIGIN).send(body);
-		const statuses = await failedSignIns("nobody@example.test", 5, (i) => ({ [CLIENT_IP_HEADER]: `8.8.8.${i}` }), send);
+		const statuses = await failedSignIns(
+			"nobody@example.test",
+			5,
+			(i) => ({ [CLIENT_IP_HEADER]: `8.8.8.${i}` }),
+			send
+		);
 		expect(statuses).toEqual([401, 401, 401, 429, 429]);
 		expect((await keys()).filter((k) => k.startsWith("8.8.8."))).toEqual([]);
 	});
@@ -146,7 +179,12 @@ describe("the client IP", () => {
 	it("with trustProxyHops: 0, X-Forwarded-For is ignored entirely", async () => {
 		const app = createApp({ trustProxyHops: 0 });
 		const send = (body) => request(app).post(SIGN_IN).set("Origin", ORIGIN).send(body);
-		const statuses = await failedSignIns("nobody@example.test", 6, (i) => ({ "X-Forwarded-For": `9.9.9.${i}, 203.0.113.${i}` }), send);
+		const statuses = await failedSignIns(
+			"nobody@example.test",
+			6,
+			(i) => ({ "X-Forwarded-For": `9.9.9.${i}, 203.0.113.${i}` }),
+			send
+		);
 		expect(statuses).toEqual([401, 401, 401, 429, 429, 429]);
 		const signInKeys = (await keys()).filter((k) => k.endsWith("|/sign-in/email"));
 		expect(signInKeys).toHaveLength(1);

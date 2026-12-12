@@ -1,14 +1,22 @@
 import { expect, test } from "./fixtures.js";
-import { App } from "./pages/app.js";
 import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
 import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("sign up, sync an entry, reload, and see it from a second browser", async ({ page, newContext, watch }) => {
+test("sign up, sync an entry, reload, and see it from a second browser", async ({
+	page,
+	newContext,
+	watch,
+}) => {
 	const stamp = Date.now();
-	const user = { name: `Sync ${stamp}`, email: `sync-${stamp}@example.com`, password: "secret-pass-1" };
+	const user = {
+		name: `Sync ${stamp}`,
+		email: `sync-${stamp}@example.com`,
+		password: "secret-pass-1",
+	};
 
 	const api = new ApiLog(page);
 	const app = new App(page);
@@ -39,7 +47,12 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	await tracker.expectEntry("arms");
 	expect((await api.waitForPush((c) => c.type === "entry")).status).toBe(200);
 	await tracker.expectSync("synced");
-	expect(api.pushed().filter((c) => c.type === "entry").map((c) => c.data.targetId)).toEqual(["standard-arms"]);
+	expect(
+		api
+			.pushed()
+			.filter((c) => c.type === "entry")
+			.map((c) => c.data.targetId)
+	).toEqual(["standard-arms"]);
 
 	// Reload: the session is restored from its cookie, the entry is still there and the sync runs again
 	const beforeReload = api.mark();
@@ -48,7 +61,11 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	await tracker.expectEntry("arms");
 	expect((await api.waitFor("POST", "/api/sync", { after: beforeReload })).status).toBe(200);
 	await tracker.expectSync("synced");
-	expect(api.entries.filter((e) => e.method === "GET" && e.path === "/api/auth/get-session").map((e) => e.status)).toEqual([200, 200]);
+	expect(
+		api.entries
+			.filter((e) => e.method === "GET" && e.path === "/api/auth/get-session")
+			.map((e) => e.status)
+	).toEqual([200, 200]);
 
 	// A second, fresh browser context logs in with the same account
 	const second = await newContext();
@@ -77,9 +94,17 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 // #42 (https://github.com/Sebsterio/workout-optimizer/issues/42, superseded by per-record sync in M4 step 10): a protocol
 // made as a guest used to be lost when registering, because the update of a protocol with no remote copy rejected on 404
 // before the fallback to creating it. Every protocol is a record now, and registering uploads them all.
-test("registering after editing as a guest uploads the edited protocol, and it is there on a second browser", async ({ page, newContext, watch }) => {
+test("registering after editing as a guest uploads the edited protocol, and it is there on a second browser", async ({
+	page,
+	newContext,
+	watch,
+}) => {
 	const stamp = Date.now();
-	const user = { name: `Late ${stamp}`, email: `late-${stamp}@example.com`, password: "secret-pass-2" };
+	const user = {
+		name: `Late ${stamp}`,
+		email: `late-${stamp}@example.com`,
+		password: "secret-pass-2",
+	};
 	const copyName = `Offline copy ${stamp}`;
 
 	const api = new ApiLog(page);
@@ -110,7 +135,9 @@ test("registering after editing as a guest uploads the edited protocol, and it i
 	await account.expectWelcome(user.name);
 	await expect(app.alertText()).toHaveCount(0);
 	// Everything that was on the device went up: the edited copy among it
-	expect((await api.waitForPush((c) => c.type === "protocol" && c.data?.name === copyName)).status).toBe(200);
+	expect(
+		(await api.waitForPush((c) => c.type === "protocol" && c.data?.name === copyName)).status
+	).toBe(200);
 
 	// A second browser signs in and has the protocol
 	const second = await newContext();
@@ -135,7 +162,11 @@ test("registering after editing as a guest uploads the edited protocol, and it i
 
 // M4 step 10 (#96, Done when): the same account on two browsers shows the same protocol and entries, and an edit made
 // on one reaches the other.
-test("two browsers: the same protocol and entries after signing in, and an edit on B reaches A", async ({ page, newContext, watch }) => {
+test("two browsers: the same protocol and entries after signing in, and an edit on B reaches A", async ({
+	page,
+	newContext,
+	watch,
+}) => {
 	const stamp = Date.now();
 	const protocolName = `Pair ${stamp}`;
 	const renamed = `Pair renamed ${stamp}`;

@@ -4,7 +4,9 @@ import { App } from "./pages/app.js";
 import { ApiLog } from "./pages/network.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("log out clears the session and local data; continuing as a guest afterwards starts empty", async ({ page }) => {
+test("log out clears the session and local data; continuing as a guest afterwards starts empty", async ({
+	page,
+}) => {
 	const api = new ApiLog(page);
 	const app = new App(page);
 	const account = new AccountPage(page);

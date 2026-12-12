@@ -37,7 +37,10 @@ export function parseAppUrl(value: string | undefined): string {
  * shorter than 32 characters, so the server refuses to start without a usable secret.
  */
 export function parseAuthSecret(value: string | undefined): string {
-	if (!value) throw new Error("BETTER_AUTH_SECRET is required (at least 32 characters, e.g. `openssl rand -base64 32`)");
+	if (!value)
+		throw new Error(
+			"BETTER_AUTH_SECRET is required (at least 32 characters, e.g. `openssl rand -base64 32`)"
+		);
 	if (value.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
 	return value;
 }
