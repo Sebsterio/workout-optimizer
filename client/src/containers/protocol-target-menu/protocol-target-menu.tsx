@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, Heading, Menu, Row, Stack } from "@/components";
-import { cleanText } from "@/utils/text";
+import { cleanInput } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
 import { validateTarget } from "./protocol-target-menu.utils";
@@ -109,7 +109,7 @@ const ProtocolTargetMenu = ({
 	};
 
 	// Uniqueness is checked at Save (P-25), so a name can grow through another target's name ("arms" to "arms 2")
-	const handleEditName = (val: string) => setName(cleanText(val));
+	const handleEditName = (val: string) => setName(cleanInput(val));
 
 	const isTabActive = (aTab: Tab) => aTab === tab;
 
@@ -143,7 +143,7 @@ const ProtocolTargetMenu = ({
 				name,
 				handleEditName,
 				description,
-				setDescription: (text) => setDescription(cleanText(text, { multiline: true })),
+				setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
 				icon,
 				setIcon,
 				metrics,

@@ -28,7 +28,7 @@ import {
 } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
-import { cleanText } from "@/utils/text";
+import { cleanInput } from "@/utils/text";
 
 import { DEFAULT_ICON_KEY } from "@/assets/icons/target-icons";
 
@@ -130,7 +130,7 @@ const ProtocolMenu = ({
 							name="name"
 							label="Protocol Name:"
 							value={newName || ""}
-							handler={(text) => setNewName(cleanText(text))}
+							handler={(text) => setNewName(cleanInput(text))}
 						/>
 					</Row>
 
@@ -139,7 +139,7 @@ const ProtocolMenu = ({
 							name="description"
 							label="Description:"
 							value={newDesc || ""}
-							handler={(text) => setNewDesc(cleanText(text, { multiline: true }))}
+							handler={(text) => setNewDesc(cleanInput(text, { multiline: true }))}
 						/>
 					</Row>
 

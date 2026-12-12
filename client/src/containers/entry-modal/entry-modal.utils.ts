@@ -1,20 +1,21 @@
 // The Entry modal's rules that don't need React (spec: tracker.md, M-4 to M-22; ADR 0032, "The entry"): the day rules,
 // the lines' inputs and what Save writes from them, the notes' text, and the Delete toast's summary.
 import type { Target } from "@/data/protocol-targets";
+import { DATA_LIMITS } from "@workout-optimizer/shared";
 import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
 
 import { fromLocalDate } from "@/utils/date";
-import { cleanText, truncate } from "@/utils/text";
+import { cleanInput, truncate } from "@/utils/text";
 
 /** An entry holds at most this many lines (M-4). */
-export const MAX_LINES = 20;
+export const MAX_LINES = DATA_LIMITS.lines;
 /** Notes hold up to this many characters (M-3). */
-export const MAX_NOTES = 1000;
+export const MAX_NOTES = DATA_LIMITS.notes;
 /** A number value is whole, from 0 to this (M-4, P-27). */
-export const MAX_VALUE = 999;
+export const MAX_VALUE = DATA_LIMITS.value;
 /** A custom level's intensity and recovery are whole, from 0 to these (M-15). */
-export const MAX_INTENSITY = 10;
-export const MAX_RECOVERY = 14;
+export const MAX_INTENSITY = DATA_LIMITS.intensity;
+export const MAX_RECOVERY = DATA_LIMITS.recovery;
 
 /** The cell's day, from the device's local date: the day rules depend on it (M-6, M-8, M-12, M-13, D-4). */
 export type Day = "past" | "today" | "future";
@@ -47,10 +48,6 @@ export function openingEntry(
 		level: source.level && { ...source.level, done: false },
 	};
 }
-
-/** Whether the entry holds nothing: no lines, no level and no notes. It is never stored (M-22). */
-export const isEmptyEntry = (data: EntryData) =>
-	!data.details.length && !data.level && !data.notes?.trim();
 
 // ------------------------------------------------------------------------------------------------------------------
 // Lines
@@ -127,7 +124,7 @@ export function toNumber(text: string, max: number): number | undefined {
  * them.
  */
 export const cleanNotes = (text: string): string =>
-	truncate(cleanText(text, { multiline: true }), MAX_NOTES);
+	truncate(cleanInput(text, { multiline: true }), MAX_NOTES);
 
 // ------------------------------------------------------------------------------------------------------------------
 // Delete

@@ -1,5 +1,6 @@
 // Edits of a protocol's target list. Pure: each returns a new array and leaves its input alone. Targets are matched by id
 // (an entry refers to its target by id), not by object identity.
+import { DATA_LIMITS } from "@workout-optimizer/shared";
 import type { ProtocolData } from "@workout-optimizer/shared";
 
 import { truncate } from "@/utils/text";
@@ -7,8 +8,9 @@ import { truncate } from "@/utils/text";
 export type Target = ProtocolData["targets"][number];
 
 /** A protocol has at most this many targets (shared/src/sync.ts). */
-export const MAX_TARGETS = 30;
-const COPY_SUFFIX = " (copy)";
+export const MAX_TARGETS = DATA_LIMITS.targets;
+/** Appended to the name of a duplicated target or protocol (P-5, P-18). */
+export const COPY_SUFFIX = " (copy)";
 const MAX_TARGET_NAME = 50;
 
 /** The new target goes at the end (P-17). At the limit, hidden targets included, nothing is added (P-19). */

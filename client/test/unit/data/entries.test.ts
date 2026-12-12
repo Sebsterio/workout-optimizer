@@ -1,5 +1,5 @@
 // M4 step 10 (#96), moved to the entry model of ADR 0032 (#161): entries are records with the id
-// <local date>:<targetId>, read by date range, with the recovery look-back derived from the entries' level snapshots.
+// <local date>:<targetId>, read by date range.
 //
 // Contract these tests fix:
 //   @/data/entries.ts
@@ -9,14 +9,13 @@
 //     getEntry(date, targetId, database = db): Promise<EntryData | undefined>     undefined when missing or deleted
 //     listEntries(fromDate, toDate, database = db): Promise<EntryData[]>        both dates inclusive, live entries
 //         only, ordered by date and then targetId
-//     getRecoveryTail(target: { id, levels }, database = db): Promise<number>
-//         = max(the target's levels' recovery, the largest `level.recovery` among the target's live entries); 0 for none.
-//   Hooks (useLiveQuery wrappers): useEntries(fromDate, toDate), useEntry(date, targetId), useRecoveryTail(target).
+//   Hook (a useLiveQuery wrapper): useEntries(fromDate, toDate). The recovery look-back is recoveryTailDays
+//   (entry-utils.test.ts), computed per screen by the tracker's Day.
 import { db } from "@/data/db.ts";
-import { getEntry, getRecoveryTail, listEntries, saveEntry } from "@/data/entries.ts";
+import { getEntry, listEntries, saveEntry } from "@/data/entries.ts";
 import { describe, expect, it } from "vitest";
 
-import { TARGET_X, TARGET_Y, entryData, entryLevel, line, target } from "../support/builders.ts";
+import { TARGET_X, TARGET_Y, entryData, entryLevel, line } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
@@ -150,68 +149,5 @@ describe("listEntries", () => {
 			"2026-12-31",
 			"2027-01-01",
 		]);
-	});
-});
-
-describe("getRecoveryTail: how many days back the recovery display looks", () => {
-	const arms = target(TARGET_X, "Arms"); // levels' recovery 0 and 2
-
-	it("is the largest level recovery of the target when it has no entries", async () => {
-		expect(await getRecoveryTail(arms)).toBe(2);
-	});
-
-	it("is 0 for a target without levels and without entries", async () => {
-		expect(await getRecoveryTail(target(TARGET_X, "Binary", { levels: [] }))).toBe(0);
-	});
-
-	it("grows with a custom recovery entered in an entry of the target", async () => {
-		await saveEntry(
-			"2026-12-01",
-			TARGET_X,
-			entryData("2026-12-01", TARGET_X, { level: entryLevel(2, 9) })
-		);
-		await saveEntry(
-			"2026-12-02",
-			TARGET_X,
-			entryData("2026-12-02", TARGET_X, { level: entryLevel(2, 4) })
-		);
-		expect(await getRecoveryTail(arms)).toBe(9);
-	});
-
-	it("stays at the levels' recovery when every entry's recovery is less", async () => {
-		await saveEntry(
-			"2026-12-01",
-			TARGET_X,
-			entryData("2026-12-01", TARGET_X, { level: entryLevel(2, 1) })
-		);
-		expect(await getRecoveryTail(arms)).toBe(2);
-	});
-
-	it("T-7: ignores an entry with no level, and reads the level's snapshot, not the protocol", async () => {
-		await saveEntry("2026-12-01", TARGET_X, entryData("2026-12-01", TARGET_X, { level: null }));
-		expect(await getRecoveryTail(arms)).toBe(2);
-		// A snapshot whose levelId the target no longer has still counts
-		const gone = entryLevel(2, 6, true, "l-deleted");
-		await saveEntry("2026-12-02", TARGET_X, entryData("2026-12-02", TARGET_X, { level: gone }));
-		expect(await getRecoveryTail(arms)).toBe(6);
-	});
-
-	it("ignores other targets' entries", async () => {
-		await saveEntry(
-			"2026-12-01",
-			TARGET_Y,
-			entryData("2026-12-01", TARGET_Y, { level: entryLevel(2, 14) })
-		);
-		expect(await getRecoveryTail(arms)).toBe(2);
-	});
-
-	it("ignores deleted entries", async () => {
-		await saveEntry(
-			"2026-12-01",
-			TARGET_X,
-			entryData("2026-12-01", TARGET_X, { level: entryLevel(2, 14) })
-		);
-		await saveEntry("2026-12-01", TARGET_X, null);
-		expect(await getRecoveryTail(arms)).toBe(2);
 	});
 });
