@@ -19,7 +19,7 @@ plans in `~/.claude`.
    gone, recreate it from the pushed branch).
 2. Repair ticked items first: fix a red PR; untick an item whose PR was closed unmerged, and say so in the next handoff.
 3. If the state still matches, do the handoff's next action. If not, take the first unticked item whose prerequisites
-   are merged.
+   are merged (or, on a task branch, committed to it).
 
 ## While working
 - Tick an item and link its PR once the PR is open and `ci-pass` is green. Merging follows CLAUDE.md's Autonomy section.

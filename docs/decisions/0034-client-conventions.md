@@ -16,7 +16,8 @@ outline with the M4c plan on 2026-12-12; the details are Claude's proposal.
 ## Decision
 
 ### 1. Layers
-In `client/src/`, a folder imports only from itself and from the folders listed here. Type imports count too.
+In `client/src/`, a folder imports only from itself and from the folders listed here. The table covers TypeScript
+imports between these folders, type imports included. It doesn't cover stylesheets, or packages other than Dexie.
 
 | Folder | May import |
 |---|---|
@@ -30,12 +31,22 @@ In `client/src/`, a folder imports only from itself and from the folders listed 
 | `containers` | everything above |
 | `routes` (the route table) | `containers`, `components`, `assets`, `utils` |
 
-- Only `containers/app` and `index.tsx`, which put the app together, may import the route table.
-- Only `data/` imports Dexie, and only `data/` uses its `db.ts` and `write.ts`. Other folders call its read hooks and
-  its write functions.
-- `data/` doesn't know about sync. The sync service subscribes to local writes, and whatever has to pause sync around
-  a data operation does so from `sync/` or above.
+- `index.tsx` and `containers/app` put the app together. `index.tsx` may import anything, and `containers/app` may
+  also import the route table.
+- Only `data/` imports Dexie (`dexie` and `dexie-react-hooks`), and only `data/` uses its `db.ts` and `write.ts`.
+  Other folders call its read hooks and its write functions.
+- `data/` doesn't import `sync/`. It offers one callback, which the sync service sets. `write()` calls it after its
+  transaction commits. Applying pulled records and updating the outbox don't go through `write()`, so sync can't
+  trigger itself.
+- Clearing the device has to pause sync first (ADR 0022's addendum). One function in `sync/` does both, and it is the
+  only way to clear the device.
 - `components/` are generic: they get everything through props.
+
+The audit advised against a new notification layer. This is a single callback that replaces an import: without it the
+two folders keep importing each other, and no import rule can hold between them.
+
+Four imports break the table today, and step 12 fixes them: `data/` to `sync/` (twice), `sync/` to `db.ts`, and
+`components/header` to the `NavRoute` type in `routes/`.
 
 **Enforced by** ESLint's built-in `no-restricted-imports`, per folder (M4c step 12).
 
@@ -45,8 +56,12 @@ In `client/src/`, a folder imports only from itself and from the folders listed 
   a day relative to today.
 - Whoever acts on the record reads it at that moment, through `data/`. A change to part of a record patches the
   current one, inside one transaction.
-- Two exceptions carry data: Undo, because the deleted record is what it restores, and a library protocol, which can't
-  change and may not be saved on the device.
+- A target that isn't saved yet (Add target, P-17) has no id to name. Its payload is the protocol id and "new", and
+  the editor creates the blank draft.
+- Three things carry data, because no stored record holds it:
+  - Undo: the state it restores (which can be an empty cell, D-6) and the stamp it expects to find;
+  - Duplicate: the copy that prefills the destination (D-2);
+  - a library protocol, which can't change and may not be saved on the device.
 
 **Enforced by** the typed modal payload (step 8), the tests of #212 and #213, and review.
 
@@ -61,24 +76,29 @@ In `client/src/`, a folder imports only from itself and from the folders listed 
 **Enforced by** the tests of #214, and review.
 
 ### 4. Wait for the local commit, never for the cloud
-- When the next step depends on a write (closing an editor, starting Duplicate's pick, removing the Undo toast,
-  navigating), it awaits the `data/` function first. While that is pending, the same action can't be submitted again.
+- When the next step depends on a write (closing an editor or a confirmation dialog, starting Duplicate's pick,
+  removing the Undo toast, navigating), it awaits the `data/` function first.
+- While that is pending, the whole editor, dialog or toast is blocked: its inputs, its buttons and Escape. A local
+  commit takes milliseconds, and this way no input or second action can get lost.
 - If the write fails, the draft or toast stays, and the user sees the failure.
 - Nothing in the UI waits for sync.
 - `useReport` is only for a write that nothing waits on, such as Activate in the Private list.
 
-**Enforced by** a test with a rejected write for each such transition (step 5), and review.
+**Enforced by** a test with a rejected write for each such transition, and review. Step 5 covers the Entry modal, the
+Undo toast, the library preview and deleting a protocol; step 7 covers the protocol and target editors and deleting a
+target.
 
 ### 5. Failures
 | What happened | What the code does | What the user sees |
 |---|---|---|
-| A write or request the user started fails | throws an `Error` with a readable message | the alert (`showAlert(errorMessage(error))`) |
+| A write, a request or a one-off read fails, such as reading the entry of a clicked cell or loading the library (P-11) | throws an `Error` with a readable message | the alert (`showAlert(errorMessage(error))`) |
 | Input isn't valid | doesn't write | the alert |
 | An expected outcome that needs its own next step, such as an entry changed elsewhere (M-24) or an Undo that was overtaken (M-17) | the `data/` function returns it as a typed result | the dialog or toast the spec names |
 | Sync fails | sets the sync status and retries later | the sync indicator, not an alert; an expired session does alert |
-| Rendering or a live read fails | throws | the error boundary, with Try again (A-4) |
+| Rendering or a live read (`useLiveQuery`) fails | throws | the error boundary, with Try again (A-4) |
 
-An error is swallowed only with a comment that says why.
+- Only the route pages have an error boundary today. Step 8 adds one for the modals and one for the rest of the app.
+- An error is swallowed only with a comment that says why.
 
 **Enforced by** review.
 
