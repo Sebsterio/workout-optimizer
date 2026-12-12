@@ -90,7 +90,6 @@ export const cleanText = () =>
 const hasUniqueIds = (items: readonly { id: string }[]) =>
 	new Set(items.map((item) => item.id)).size === items.length;
 
-// ------------------------------------------------------------------------------------------------------------------
 /** The caps the schemas enforce (docs/spec), exported so that the client's checks use the same numbers. */
 export const DATA_LIMITS = {
 	protocolName: 100,
@@ -110,6 +109,7 @@ export const DATA_LIMITS = {
 	notes: 1000, // M-3
 } as const;
 
+// ------------------------------------------------------------------------------------------------------------------
 // The protocol
 
 const Level = z.strictObject({
@@ -161,8 +161,8 @@ const PublicTarget = z
 /** A library copy a protocol was imported from (P-14). Sources are read-only. */
 const Source = z.strictObject({
 	id: Uuid,
-	name: cleanString().min(1).max(100),
-	author: cleanString().min(1).max(100),
+	name: cleanString().min(1).max(DATA_LIMITS.protocolName),
+	author: cleanString().min(1).max(DATA_LIMITS.author),
 	/** The publisher's choice (P-32). */
 	allowRepublish: z.boolean(),
 });
@@ -190,7 +190,7 @@ export const PublicProtocol = z
 	.strictObject({
 		...protocolFields(PublicTarget),
 		id: Uuid,
-		author: cleanString().min(1).max(100),
+		author: cleanString().min(1).max(DATA_LIMITS.author),
 		publishedAt: z.iso.datetime(),
 		allowRepublish: z.boolean(),
 	})
@@ -207,7 +207,10 @@ export const LocalDate = z.iso.date(); // YYYY-MM-DD
 const Line = z.strictObject({
 	values: z
 		.record(MetricId, z.union([z.int().min(0).max(DATA_LIMITS.value), z.boolean()]))
-		.refine((values) => Object.keys(values).length <= 3, "A line holds at most 3 values"),
+		.refine(
+			(values) => Object.keys(values).length <= DATA_LIMITS.metrics,
+			`A line holds at most ${DATA_LIMITS.metrics} values`
+		),
 	/** true: a log; false: a plan (M-4). */
 	done: z.boolean(),
 });

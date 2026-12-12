@@ -106,7 +106,7 @@ export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 		if (!source?.data) throw new Error(`Protocol ${id} not found`);
 		const copyId = crypto.randomUUID();
 		// The name must stay within the schema's 100 characters
-		const base = truncate(source.data.name, 100 - COPY_SUFFIX.length);
+		const base = truncate(source.data.name, DATA_LIMITS.protocolName - COPY_SUFFIX.length);
 		await putProtocol(database, copyId, { ...source.data, name: base + COPY_SUFFIX });
 		return copyId;
 	});

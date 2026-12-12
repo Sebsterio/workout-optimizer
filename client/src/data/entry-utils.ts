@@ -6,12 +6,12 @@ import { fromLocalDate, toLocalDate } from "@/utils/date";
 
 import type { Target } from "./protocol-targets.ts";
 
-/** How many days back the recovery display looks: the longest recovery of the target's levels or of its entries' levels. */
 /** Whether the entry holds nothing: no lines, no level and no notes; notes of only whitespace count as none. It is
  * never stored (M-22). */
 export const isEmptyEntry = (data: EntryData): boolean =>
 	data.details.length === 0 && data.level === null && !data.notes?.trim();
 
+/** How many days back the recovery display looks: the longest recovery of the target's levels or of its entries' levels. */
 export const recoveryTailDays = (target: Pick<Target, "levels">, entries: EntryData[]): number =>
 	Math.max(
 		0,

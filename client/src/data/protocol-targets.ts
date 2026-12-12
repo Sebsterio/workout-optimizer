@@ -11,7 +11,7 @@ export type Target = ProtocolData["targets"][number];
 export const MAX_TARGETS = DATA_LIMITS.targets;
 /** Appended to the name of a duplicated target or protocol (P-5, P-18). */
 export const COPY_SUFFIX = " (copy)";
-const MAX_TARGET_NAME = 50;
+const MAX_TARGET_NAME = DATA_LIMITS.targetName;
 
 /** The new target goes at the end (P-17). At the limit, hidden targets included, nothing is added (P-19). */
 export const addTarget = (targets: Target[], target: Target): Target[] =>
