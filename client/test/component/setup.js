@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 
 import { server } from "./server.js";
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 // A test that must log an error or warning pushes a RegExp here (e.g. a render error caught by an error boundary);
 // matching calls are ignored for that test only.
