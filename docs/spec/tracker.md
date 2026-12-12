@@ -90,10 +90,18 @@ Buttons:
 - **M-17** **Delete** removes the whole entry at once, without confirmation. It is disabled for an empty cell. A
   prominent toast then summarizes what was deleted (its lines, level and notes), with two buttons: **Undo**, which
   restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is derived: 10 seconds, or until
-  dismissed)*
+  dismissed)* If something newer has replaced the deletion by then, such as an entry saved in that cell on another
+  device, Undo writes nothing and the toast says so (user, 2026-12-12). Delete never asks, even when the entry changed
+  elsewhere after the modal opened (M-24): it removes the entry as it is now, and the toast and Undo use that version.
+  *(derived)*
 - **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
 - **M-19** **Cancel** closes the modal and discards the edits. Escape does the same (user, 2026-12-12).
 - **M-20** **Save** saves the edits and closes the modal.
+- **M-24** When the entry changed elsewhere (on another device or in another tab) after the modal opened, the app warns
+  before overwriting it (user, 2026-12-12). This covers everything that saves the entry: Save, a level tap (M-12),
+  Clear level (M-14), Mark done (M-23) and Duplicate (D-5). An entry created in or deleted from that cell meanwhile
+  counts as a change. The warning has two buttons: **Overwrite** saves the edits over the newer version, and **Cancel**
+  writes nothing and returns to the modal with the edits kept. *(the last three sentences are derived)*
 - **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
   saving an entry that has become empty deletes it. Lines that hold only values of removed metrics (M-21) still count,
   so such an entry can be deleted even when its cell shows no text. *(derived)*
@@ -117,7 +125,8 @@ Buttons:
   screen. (Today it copies the last saved entry and loses the edits.)
 - **D-6** When the copy skipped values (D-2), Save shows a toast like M-17's: it says what was skipped, **Undo**
   restores the destination as it was before the copy, and **Dismiss** closes it (user, 2026-12-12). *(showing it on
-  Save, so Undo has something to undo, is derived)*
+  Save, so Undo has something to undo, is derived)* If the destination changed again after that Save, Undo writes
+  nothing and the toast says so, as in M-17 (user, 2026-12-12).
 
 ## Quick level *(later)*
 Sets a level from the grid without opening the modal.
