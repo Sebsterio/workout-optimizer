@@ -1,0 +1,5 @@
+{
+	// The tools `npm run lint` and Prettier use (CLAUDE.md, "Commands")
+	"recommendations": ["dbaeumer.vscode-eslint", "stylelint.vscode-stylelint", "esbenp.prettier-vscode"],
+	"unwantedRecommendations": ["mrmlnc.vscode-scss"]
+}
