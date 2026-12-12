@@ -35,22 +35,31 @@ spec; before it, the code said program, field, param and log entry).
 | Details | An entry's lines. | `details` |
 | Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | `Line` (`values`, `done`) |
 | Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
-| Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryTail` |
+| Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryLevel` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
-An entry records two things that don't depend on each other:
+An entry records two things that don't depend on each other: its **details** and its **level**. Each has its own
+section below, and they can be developed separately.
+- A cell can hold lines and no level, a level and no lines, or both.
+- Ticking a line never changes the level's state, and the level's state never changes a line.
 
-| | Details | Level |
-|---|---|---|
-| Records | What was done or is planned, in the target's metrics (sets, reps, kg…) | How hard it was, and so how much recovery it needs |
-| Made of | Lines, each a log or a plan | At most one level, planned or done |
-| Shown as | Text in the cell; logs and plans in different font styles | The cell's style (colour, elevation…) and the recovery tail after it |
-| Statistics | Its own set | Its own set |
+### Details
+- **Records** what was done or is planned, in the target's metrics (sets, reps, kg…).
+- **Made of** lines, each a log (Done ticked) or a plan.
+- **Shown as** text in the cell; logs and plans in different font styles ([T-8](tracker.md)).
+- **Statistics:** its own set, from logs ([S-1](statistics.md)).
+- **Requirements:** M-4 to M-9, and M-21 for metrics added or removed later ([tracker.md](tracker.md)); metrics: P-27.
 
-A cell can hold lines and no level, a level and no lines, or both. Ticking a line never changes the level's state, and
-the level's state never changes a line.
+### Level
+- **Records** how hard it was, and so how much recovery it needs.
+- **Made of** at most one level, planned or done (M-11).
+- **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
+  T-9](tracker.md)).
+- **Statistics:** its own set, from done levels ([S-1](statistics.md)).
+- **Requirements:** M-10 to M-16, M-21 and M-23 ([tracker.md](tracker.md)); Quick level, Q-1 to Q-5 *(later)*; levels:
+  P-28.
 
 ## Naming
 Decided by the user on 2026-12-05.
