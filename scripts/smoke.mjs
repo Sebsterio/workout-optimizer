@@ -22,7 +22,8 @@ const user = {
 
 // A hybrid logical clock stamp: 15-digit wall time, 5-digit counter, 16-hex node (shared/src/hlc.ts).
 const NODE = "00000000000005e0";
-const hlc = (counter) => `${String(Date.now()).padStart(15, "0")}:${String(counter).padStart(5, "0")}:${NODE}`;
+const hlc = (counter) =>
+	`${String(Date.now()).padStart(15, "0")}:${String(counter).padStart(5, "0")}:${NODE}`;
 const protocolId = crypto.randomUUID();
 const targetId = crypto.randomUUID();
 const hiddenTargetId = crypto.randomUUID();
@@ -73,7 +74,11 @@ let signedUp = false;
 
 // expected: one status code or an array of allowed codes.
 async function call(method, path, body, expected) {
-	const headers = { "Content-Type": "application/json", Origin: ORIGIN, "X-Forwarded-For": CLIENT_IP };
+	const headers = {
+		"Content-Type": "application/json",
+		Origin: ORIGIN,
+		"X-Forwarded-For": CLIENT_IP,
+	};
 	if (cookie) headers.Cookie = cookie;
 	const res = await fetch(BASE_URL + path, {
 		method,
@@ -84,7 +89,12 @@ async function call(method, path, body, expected) {
 	// transaction can set the session cookie twice, #126).
 	const setCookies = res.headers.getSetCookie();
 	if (setCookies.length) {
-		const jar = new Map((cookie ?? "").split("; ").filter(Boolean).map((p) => [p.slice(0, p.indexOf("=")), p]));
+		const jar = new Map(
+			(cookie ?? "")
+				.split("; ")
+				.filter(Boolean)
+				.map((p) => [p.slice(0, p.indexOf("=")), p])
+		);
 		for (const c of setCookies) {
 			const [pair] = c.split(";");
 			const name = pair.slice(0, pair.indexOf("="));
@@ -96,7 +106,9 @@ async function call(method, path, body, expected) {
 	const text = await res.text();
 	const allowed = [].concat(expected);
 	if (!allowed.includes(res.status)) {
-		throw new Error(`${method} ${path}: expected ${allowed.join(" or ")}, got ${res.status} ${text.slice(0, 200)}`);
+		throw new Error(
+			`${method} ${path}: expected ${allowed.join(" or ")}, got ${res.status} ${text.slice(0, 200)}`
+		);
 	}
 	return text ? JSON.parse(text) : null;
 }
@@ -112,10 +124,16 @@ async function cleanup() {
 	// leaves the sign-up's cookie, so the user is removed in both cases. After a sign-out, sign in again first.
 	if (!signedUp) return;
 	try {
-		const signIn = () => call("POST", "/api/auth/sign-in/email", { email: user.email, password: user.password }, 200);
+		const signIn = () =>
+			call("POST", "/api/auth/sign-in/email", { email: user.email, password: user.password }, 200);
 		if (!cookie) await signIn();
 		// A cookie that's no longer valid gets a 401: sign in once and try again.
-		const deleted = await call("POST", "/api/auth/delete-user", { password: user.password }, [200, 401]);
+		const deleted = await call(
+			"POST",
+			"/api/auth/delete-user",
+			{ password: user.password },
+			[200, 401]
+		);
 		if (deleted === null || deleted?.success === undefined) {
 			await signIn();
 			await call("POST", "/api/auth/delete-user", { password: user.password }, 200);
@@ -151,19 +169,32 @@ try {
 	);
 	const protocol = pulled.changes.find((c) => c.type === "protocol" && c.id === protocolId);
 	const entry = pulled.changes.find((c) => c.type === "entry" && c.id === logId);
-	if (!protocol || protocol.data?.name !== protocolData.name) throw new Error("sync: protocol not pulled back intact");
-	if (!entry || entry.data?.level?.intensity !== 3 || entry.data?.details?.[0]?.values?.reps !== 12) throw new Error("sync: entry not pulled back intact");
+	if (!protocol || protocol.data?.name !== protocolData.name)
+		throw new Error("sync: protocol not pulled back intact");
+	if (!entry || entry.data?.level?.intensity !== 3 || entry.data?.details?.[0]?.values?.reps !== 12)
+		throw new Error("sync: entry not pulled back intact");
 	console.log("ok   sync returned the protocol and the entry");
 
-	const published = await step("POST /api/library (publish)", () => call("POST", "/api/library", { protocol: protocolData, allowRepublish: true }, 201));
+	const published = await step("POST /api/library (publish)", () =>
+		call("POST", "/api/library", { protocol: protocolData, allowRepublish: true }, 201)
+	);
 	const library = await step("GET /api/library", () => call("GET", "/api/library", undefined, 200));
 	const listed = library.find((p) => p.id === published.id);
-	if (!listed || listed.name !== protocolData.name) throw new Error("library: the published protocol is not listed");
-	if (listed.targets.length !== 1 || listed.targets[0].id !== targetId || listed.allowRepublish !== true)
-		throw new Error("library: the published copy should hold only the visible target, and allowRepublish");
+	if (!listed || listed.name !== protocolData.name)
+		throw new Error("library: the published protocol is not listed");
+	if (
+		listed.targets.length !== 1 ||
+		listed.targets[0].id !== targetId ||
+		listed.allowRepublish !== true
+	)
+		throw new Error(
+			"library: the published copy should hold only the visible target, and allowRepublish"
+		);
 	console.log("ok   library lists the published protocol, without its hidden target");
 
-	const session = await step("get session", () => call("GET", "/api/auth/get-session", undefined, 200));
+	const session = await step("get session", () =>
+		call("GET", "/api/auth/get-session", undefined, 200)
+	);
 	if (session?.user?.email !== user.email)
 		throw new Error(`get session: expected ${user.email}, got ${session?.user?.email}`);
 

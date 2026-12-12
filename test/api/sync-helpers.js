@@ -2,8 +2,8 @@
 // map and a cursor, like step 10's client) and factories for valid protocol, entry and settings changes.
 //
 // This file imports no server model, so a test file that only needs the HTTP API (auth-delete.test.js) can use it.
-import { randomBytes, randomUUID } from "node:crypto";
 import * as shared from "@workout-optimizer/shared";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { authed } from "./helpers.js";
 
@@ -42,10 +42,19 @@ export const protocolData = (overrides = {}) => ({
 });
 
 /** A library copy a protocol was imported from (P-14). */
-export const sourceData = (overrides = {}) => ({ id: randomUUID(), name: "Pull", author: "Ann", allowRepublish: true, ...overrides });
+export const sourceData = (overrides = {}) => ({
+	id: randomUUID(),
+	name: "Pull",
+	author: "Ann",
+	allowRepublish: true,
+	...overrides,
+});
 
 /** The body of POST /api/library (P-31, P-32). */
-export const publishBody = (protocol = protocolData(), allowRepublish = true) => ({ protocol, allowRepublish });
+export const publishBody = (protocol = protocolData(), allowRepublish = true) => ({
+	protocol,
+	allowRepublish,
+});
 
 export const entryId = (date, targetId) => `${date}:${targetId}`;
 
@@ -56,7 +65,13 @@ export const lineData = (values = { reps: 10 }, done = true) => ({ values, done 
 export const entryLevel = (intensity, done = false) => ({ intensity, recovery: 2, done });
 
 /** A valid entry: one log, and no level. */
-export const entryData = (date, targetId, overrides = {}) => ({ date, targetId, details: [lineData()], level: null, ...overrides });
+export const entryData = (date, targetId, overrides = {}) => ({
+	date,
+	targetId,
+	details: [lineData()],
+	level: null,
+	...overrides,
+});
 
 /**
  * The largest valid protocol (ADR 0032): 30 targets with 6 levels and 3 metrics each, and 20 sources, every string at
@@ -74,10 +89,25 @@ export const largestProtocol = ({ hidden = true } = {}) => {
 			description: text(1000),
 			icon: "i".repeat(30),
 			...(hidden && { hidden: true }),
-			levels: Array.from({ length: 6 }, (_, i) => ({ id: id("l", i), label: text(30), intensity: 10, recovery: 14 })),
-			metrics: Array.from({ length: 3 }, (_, i) => ({ id: id("m", i), label: text(30), type: "number", default: 999 })),
+			levels: Array.from({ length: 6 }, (_, i) => ({
+				id: id("l", i),
+				label: text(30),
+				intensity: 10,
+				recovery: 14,
+			})),
+			metrics: Array.from({ length: 3 }, (_, i) => ({
+				id: id("m", i),
+				label: text(30),
+				type: "number",
+				default: 999,
+			})),
 		})),
-		sources: Array.from({ length: 20 }, () => ({ id: randomUUID(), name: text(100), author: text(100), allowRepublish: true })),
+		sources: Array.from({ length: 20 }, () => ({
+			id: randomUUID(),
+			name: text(100),
+			author: text(100),
+			allowRepublish: true,
+		})),
 	};
 };
 
@@ -99,7 +129,13 @@ export const day = (n) => new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice
 // ------------------------------------------------------------------------------------------------------------------
 // Change factories (the stamp is an argument: `device.stamp()`, or `shared.formatHlc(...)` for a hand-made one)
 
-export const protocolChange = (id, hlc, data = protocolData()) => ({ type: "protocol", id, hlc, deleted: false, data });
+export const protocolChange = (id, hlc, data = protocolData()) => ({
+	type: "protocol",
+	id,
+	hlc,
+	deleted: false,
+	data,
+});
 
 export const entryChange = (date, targetId, hlc, overrides = {}) => ({
 	type: "entry",
@@ -160,7 +196,8 @@ export function createDevice(user, { node = randomNode(), now = Date.now } = {})
 		stamp: () => clock.tick(),
 		async push(changes) {
 			const res = await post(user, { cursor, changes });
-			if (res.status !== 200) throw new Error(`sync failed: ${res.status} ${JSON.stringify(res.body)}`);
+			if (res.status !== 200)
+				throw new Error(`sync failed: ${res.status} ${JSON.stringify(res.body)}`);
 			for (const change of res.body.changes) {
 				clock.receive(change.hlc);
 				received.push(change);
@@ -198,7 +235,10 @@ export const liveIds = (device, type) =>
 export async function pushOnly(user, changes) {
 	let body;
 	for (let i = 0; i === 0 || i < changes.length; i += shared.SYNC_LIMITS.pushMaxChanges) {
-		const res = await post(user, { cursor: 1_000_000_000, changes: changes.slice(i, i + shared.SYNC_LIMITS.pushMaxChanges) });
+		const res = await post(user, {
+			cursor: 1_000_000_000,
+			changes: changes.slice(i, i + shared.SYNC_LIMITS.pushMaxChanges),
+		});
 		if (res.status !== 200) throw new Error(`pushOnly: ${res.status} ${JSON.stringify(res.body)}`);
 		body = res.body;
 	}
@@ -206,4 +246,5 @@ export async function pushOnly(user, changes) {
 }
 
 /** A hand-made stamp. */
-export const stampAt = (wall, counter = 0, node = "00000000000000aa") => shared.formatHlc({ wall, counter, node });
+export const stampAt = (wall, counter = 0, node = "00000000000000aa") =>
+	shared.formatHlc({ wall, counter, node });

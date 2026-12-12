@@ -16,7 +16,9 @@ async function startAsGuest(page) {
 	await new App(page).expectHeaderVisible();
 }
 
-test("A-3: #54: /edit-program with no protocol selected redirects to the Protocols page", async ({ page }) => {
+test("A-3: #54: /edit-program with no protocol selected redirects to the Protocols page", async ({
+	page,
+}) => {
 	await startAsGuest(page);
 
 	// A full page load, so nothing has selected a protocol to edit
@@ -26,7 +28,9 @@ test("A-3: #54: /edit-program with no protocol selected redirects to the Protoco
 	await new ProtocolEditor(page).expectNotRendered();
 });
 
-test("A-2: an unknown protocol id shows the not-found view instead of the editor", async ({ page }) => {
+test("A-2: an unknown protocol id shows the not-found view instead of the editor", async ({
+	page,
+}) => {
 	await startAsGuest(page);
 
 	await new ProtocolEditor(page).goto(`no-such-protocol-${Date.now()}`);

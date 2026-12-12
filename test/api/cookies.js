@@ -5,7 +5,10 @@
  * rolled back, then for the one that committed (#126). Takes a supertest response or a fetch Response.
  */
 export function cookieHeader(res) {
-	const setCookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : (res.headers["set-cookie"] ?? []);
+	const setCookies =
+		typeof res.headers.getSetCookie === "function"
+			? res.headers.getSetCookie()
+			: (res.headers["set-cookie"] ?? []);
 	const jar = new Map();
 	for (const c of setCookies) {
 		const [pair] = c.split(";");

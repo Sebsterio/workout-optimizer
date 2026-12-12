@@ -1,6 +1,5 @@
 // The hybrid logical clock (ADR 0020): formatting and parsing stamps, the clock a device keeps, the server's clamp and
 // the newer-than check. The server uses it in step 9 and the client in step 10.
-
 import { HLC_MAX_DRIFT_MS, Hlc } from "./sync.ts";
 
 export interface HlcParts {
@@ -15,8 +14,10 @@ const NODE = /^[0-9a-f]{16}$/;
 
 /** Builds a stamp. Throws when a part is out of range. */
 export function formatHlc({ wall, counter, node }: HlcParts): Hlc {
-	if (!Number.isInteger(wall) || wall < 0 || wall > MAX_WALL) throw new RangeError("HLC wall out of range");
-	if (!Number.isInteger(counter) || counter < 0 || counter > MAX_COUNTER) throw new RangeError("HLC counter out of range");
+	if (!Number.isInteger(wall) || wall < 0 || wall > MAX_WALL)
+		throw new RangeError("HLC wall out of range");
+	if (!Number.isInteger(counter) || counter < 0 || counter > MAX_COUNTER)
+		throw new RangeError("HLC counter out of range");
 	if (!NODE.test(node)) throw new RangeError("HLC node must be 16 lowercase hex digits");
 	return `${String(wall).padStart(15, "0")}:${String(counter).padStart(5, "0")}:${node}`;
 }
@@ -58,7 +59,8 @@ export function mergeHlc(last: Hlc | null, remote: Hlc, node: string, nowMs: num
 	const prevWall = prev?.wall ?? -1;
 	const wall = Math.max(prevWall, theirs.wall, nowMs);
 	let counter: number;
-	if (wall === prevWall && wall === theirs.wall) counter = Math.max(prev?.counter ?? 0, theirs.counter) + 1;
+	if (wall === prevWall && wall === theirs.wall)
+		counter = Math.max(prev?.counter ?? 0, theirs.counter) + 1;
 	else if (wall === prevWall) counter = (prev?.counter ?? 0) + 1;
 	else if (wall === theirs.wall) counter = theirs.counter + 1;
 	else counter = 0;
@@ -83,7 +85,11 @@ export function createClock(node: string, now: () => number = Date.now): Clock {
 }
 
 /** Cuts a stamp whose wall time is more than `maxDriftMs` past the server's clock back to that limit. */
-export function clampHlc(hlc: Hlc, serverNowMs: number, maxDriftMs: number = HLC_MAX_DRIFT_MS): Hlc {
+export function clampHlc(
+	hlc: Hlc,
+	serverNowMs: number,
+	maxDriftMs: number = HLC_MAX_DRIFT_MS
+): Hlc {
 	const parts = parseHlc(hlc);
 	const limit = serverNowMs + maxDriftMs;
 	return parts.wall > limit ? formatHlc({ ...parts, wall: limit }) : hlc;

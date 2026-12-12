@@ -5,7 +5,9 @@ import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 
-test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descriptions, and keep it after a reload", async ({ page }) => {
+test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descriptions, and keep it after a reload", async ({
+	page,
+}) => {
 	const stamp = Date.now();
 	const copyName = `Copy ${stamp}`;
 	const description = `Described ${stamp}`;
@@ -26,7 +28,13 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	// Duplicate: the copy is saved on the device and the sync service sends it
 	await protocols.duplicate("Standard protocol");
 	await protocols.expectListed("Standard protocol (copy)");
-	expect((await api.waitForPush((c) => c.type === "protocol" && c.data?.name === "Standard protocol (copy)")).status).toBe(200);
+	expect(
+		(
+			await api.waitForPush(
+				(c) => c.type === "protocol" && c.data?.name === "Standard protocol (copy)"
+			)
+		).status
+	).toBe(200);
 
 	// Rename and describe
 	await protocols.edit("Standard protocol (copy)");
@@ -41,7 +49,12 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	// The edit goes up with the next sync, to the absolute "/api/sync" (#44: the editor's nested URL once broke
 	// relative paths)
 	expect(
-		(await api.waitForPush((c) => c.type === "protocol" && c.data?.name === copyName && c.data?.description === description)).status
+		(
+			await api.waitForPush(
+				(c) =>
+					c.type === "protocol" && c.data?.name === copyName && c.data?.description === description
+			)
+		).status
 	).toBe(200);
 
 	// Edit one target's description through the "Edit Target" modal
@@ -51,7 +64,9 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	expect(
 		(
 			await api.waitForPush(
-				(c) => c.type === "protocol" && c.data?.targets.some((f) => f.name === "arms" && f.description === armsNote)
+				(c) =>
+					c.type === "protocol" &&
+					c.data?.targets.some((f) => f.name === "arms" && f.description === armsNote)
 			)
 		).status
 	).toBe(200);
@@ -65,7 +80,9 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	await editor.editTarget("arms");
 	await expect(editor.targetDescription()).toHaveValue(armsNote);
 	await editor.cancelTarget();
-	expect((await api.waitFor("POST", "/api/sync", { after: beforeReload })).status).toBeLessThan(300);
+	expect((await api.waitFor("POST", "/api/sync", { after: beforeReload })).status).toBeLessThan(
+		300
+	);
 
 	await editor.done();
 	await protocols.expectOpen();

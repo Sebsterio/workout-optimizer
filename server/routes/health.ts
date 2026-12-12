@@ -1,5 +1,5 @@
-import mongoose from "mongoose";
 import { endpoints } from "@workout-optimizer/shared";
+import mongoose from "mongoose";
 
 import { HttpError } from "../middleware/errors.ts";
 import type { Route } from "../route.ts";

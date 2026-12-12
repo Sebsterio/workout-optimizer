@@ -116,7 +116,14 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			const remember = clamped !== change.hlc ? rememberClamped(change.hlc) : undefined;
 
 			if (!before.has(key)) {
-				before.set(key, (await Record.findOne(filter, { hlc: 1, clamped: 1 }, { session, lean: true })) as Stored | null);
+				before.set(
+					key,
+					(await Record.findOne(
+						filter,
+						{ hlc: 1, clamped: 1 },
+						{ session, lean: true }
+					)) as Stored | null
+				);
 			}
 			const stored = before.get(key);
 			const highest = stored?.clamped?.[nodeOf(change.hlc)];
@@ -143,7 +150,9 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			}
 
 			const rev = firstRev + i;
-			const set = change.deleted ? { hlc, rev, deleted: true } : { hlc, rev, deleted: false, data: change.data };
+			const set = change.deleted
+				? { hlc, rev, deleted: true }
+				: { hlc, rev, deleted: false, data: change.data };
 			await Record.updateOne(
 				filter,
 				{ $set: set, ...(change.deleted ? { $unset: { data: 1 } } : {}), ...remember },
