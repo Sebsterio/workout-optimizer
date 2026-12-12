@@ -29,8 +29,8 @@ export const listLibrary = endpoint({
 
 /**
  * The published copy gets a new id (target ids are kept); the author is the session user's name. The server publishes
- * only the visible targets (P-31) and the sources as sent. A protocol with a source that disallows republishing is
- * refused (400, P-32).
+ * only the visible targets (P-31) and the sources as sent. A protocol with no visible target (P-31) or with a source
+ * that disallows republishing (P-32) is refused (400).
  */
 export const publishToLibrary = endpoint({
 	method: "POST",
@@ -44,7 +44,10 @@ export const publishToLibrary = endpoint({
 					message: "A source doesn't allow republishing",
 					path: ["sources"],
 				}
-			),
+			).refine((protocol) => protocol.targets.some((target) => !target.hidden), {
+				message: "A protocol with no visible target can't be published",
+				path: ["targets"],
+			}),
 			allowRepublish: z.boolean(),
 		}),
 	},

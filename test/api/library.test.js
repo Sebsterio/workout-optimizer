@@ -195,11 +195,13 @@ describe("POST /api/library", () => {
 		expect(shared.endpoints.listLibrary.response.body.safeParse([listed]).success).toBe(true);
 	});
 
-	it("P-31: a protocol whose targets are all hidden publishes with no targets", async () => {
+	it("P-31: 400 for a protocol whose targets are all hidden, naming the targets; nothing is published", async () => {
 		const user = await registerUser();
 		const res = await publish(user, publishBody(protocolData({ targets: [targetData(randomUUID(), { hidden: true })] })));
-		expect(res.status).toBe(201);
-		expect((await api().get(LIBRARY)).body[0].targets).toEqual([]);
+		expect(res.status).toBe(400);
+		expect(res.body.error.code).toBe("bad_request");
+		expect(res.body.error.fields).toEqual(["protocol.targets"]);
+		expect(await published().countDocuments()).toBe(0);
 	});
 
 	it("P-32: 400 for a protocol with a source that disallows republishing, naming the sources; nothing is published", async () => {
