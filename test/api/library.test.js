@@ -204,6 +204,14 @@ describe("POST /api/library", () => {
 		expect(await published().countDocuments()).toBe(0);
 	});
 
+	it("P-31: 400 for a protocol with no targets at all; nothing is published", async () => {
+		const user = await registerUser();
+		const res = await publish(user, publishBody(protocolData({ targets: [] })));
+		expect(res.status).toBe(400);
+		expect(res.body.error.fields).toEqual(["protocol.targets"]);
+		expect(await published().countDocuments()).toBe(0);
+	});
+
 	it("P-32: 400 for a protocol with a source that disallows republishing, naming the sources; nothing is published", async () => {
 		const user = await registerUser();
 		const sources = [sourceData(), sourceData({ allowRepublish: false })];
