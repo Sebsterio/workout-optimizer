@@ -93,15 +93,22 @@ Buttons:
   dismissed)* If something newer has replaced the deletion by then, such as an entry saved in that cell on another
   device, Undo writes nothing and the toast says so (user, 2026-12-12). Delete never asks, even when the entry changed
   elsewhere after the modal opened (M-24): it removes the entry as it is now, and the toast and Undo use that version.
-  *(derived)*
+  If the entry was already deleted elsewhere, Delete writes nothing and closes the modal without a toast. *(the last
+  two sentences are derived)*
 - **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
 - **M-19** **Cancel** closes the modal and discards the edits. Escape does the same (user, 2026-12-12).
 - **M-20** **Save** saves the edits and closes the modal.
 - **M-24** When the entry changed elsewhere (on another device or in another tab) after the modal opened, the app warns
   before overwriting it (user, 2026-12-12). This covers everything that saves the entry: Save, a level tap (M-12),
   Clear level (M-14), Mark done (M-23) and Duplicate (D-5). An entry created in or deleted from that cell meanwhile
-  counts as a change. The warning has two buttons: **Overwrite** saves the edits over the newer version, and **Cancel**
-  writes nothing and returns to the modal with the edits kept. *(the last three sentences are derived)*
+  counts as a change. The warning has two buttons:
+  - **Overwrite** carries out the action over the version the warning was about, and then goes on as usual (closes the
+    modal, or starts pick mode). If the entry changed yet again meanwhile, the app warns again.
+  - **Cancel** writes nothing and returns to the modal as it was before the action, with the edits kept.
+
+  An action with nothing to write never warns: a modal that opened empty and is still empty writes nothing, whatever
+  the cell holds by now, and neither does an emptied one whose entry is already gone (M-22). *(everything after the
+  first sentence is derived)*
 - **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
   saving an entry that has become empty deletes it. Lines that hold only values of removed metrics (M-21) still count,
   so such an entry can be deleted even when its cell shows no text. *(derived)*
@@ -126,7 +133,7 @@ Buttons:
 - **D-6** When the copy skipped values (D-2), Save shows a toast like M-17's: it says what was skipped, **Undo**
   restores the destination as it was before the copy, and **Dismiss** closes it (user, 2026-12-12). *(showing it on
   Save, so Undo has something to undo, is derived)* If the destination changed again after that Save, Undo writes
-  nothing and the toast says so, as in M-17 (user, 2026-12-12).
+  nothing and the toast says so. *(derived from M-17)*
 
 ## Quick level *(later)*
 Sets a level from the grid without opening the modal.
