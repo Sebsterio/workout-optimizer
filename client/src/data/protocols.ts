@@ -5,6 +5,7 @@ import { truncate } from "@/utils/text";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
+import { importedTargetId } from "./ids.ts";
 import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
 import { putEntry, putProtocol, putSettings, write } from "./write.ts";
@@ -94,7 +95,7 @@ export const deleteProtocol = (
 		if (wasCurrent) await putSettings(database, { currentProtocolId: first.id });
 	});
 
-/** The targets with new ids, so a copy shares no history with its original (P-5, P-13, ADR 0033). */
+/** The targets with new ids, so a copy shares no history with its original (P-5, ADR 0033). */
 const withNewTargetIds = (targets: Target[]): Target[] =>
 	targets.map((target) => ({ ...target, id: crypto.randomUUID() }));
 
@@ -131,27 +132,29 @@ function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
 
 /**
  * Saves a library protocol as the user's own, under the library copy's id, so "saved" means a record with that id
- * exists. Its targets get new ids, so it shares no history with another protocol (ADR 0033). From then on it's an
- * ordinary protocol: edits change it in place, and saving it again adds nothing and keeps those edits (P-13).
+ * exists. Its targets get ids derived from the copy's (`importedTargetId`), so the import shares no history with another
+ * protocol, yet every device that imports the same copy gets the same ids (ADR 0033). From then on it's an ordinary
+ * protocol: edits change it in place, and saving it again adds nothing and keeps those edits (P-13).
  */
-export const saveLibraryProtocol = (protocol: PublicProtocol, database: AppDatabase = db) =>
-	write(database, async () => {
+export async function saveLibraryProtocol(protocol: PublicProtocol, database: AppDatabase = db) {
+	// Derived before the transaction: an await on anything but Dexie inside it would end it early
+	const ids = await Promise.all(protocol.targets.map((t) => importedTargetId(protocol.id, t.id)));
+	return write(database, async () => {
 		const saved = await database.protocols.get(protocol.id);
 		if (saved && !saved.deleted) return;
 		await putProtocol(database, protocol.id, {
 			name: protocol.name,
 			description: protocol.description,
 			// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
-			targets: withNewTargetIds(
-				protocol.targets.map((target) => {
-					const copy: Target = { ...target };
-					delete copy.hidden;
-					return copy;
-				})
-			),
+			targets: protocol.targets.map((target, i) => {
+				const copy: Target = { ...target, id: ids[i] as string };
+				delete copy.hidden;
+				return copy;
+			}),
 			sources: sourcesOfImport(protocol),
 		});
 	});
+}
 
 /** The saved protocols: the current one first, the rest by name. */
 export async function listSavedProtocols(database: AppDatabase = db): Promise<SavedProtocol[]> {
