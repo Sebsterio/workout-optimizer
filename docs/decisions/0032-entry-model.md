@@ -1,7 +1,8 @@
 # 0032. The entry model: lines, a planned or done level, and the protocol additions
 
 - Date: 2026-12-05
-- Status: Accepted
+- Status: Accepted. Superseded in part by [0033](0033-targets-per-protocol.md): the rules that existed because
+  another protocol could hold the same target.
 - Supersedes in part: [0020](0020-sync-per-record.md) (the wire format's record names, and the shapes of the log
   entry, the program and the published copy), [0021](0021-database-mongodb.md) (the collection names, and the
   `programs`, `logEntries` and `publicPrograms` rows) and [0022](0022-state-dexie.md) (step 10's "one value per
@@ -73,7 +74,7 @@ EntryLevel = {
   checkbox stores nothing *(derived)*.
 - **A line keeps the values of metrics removed later** (M-21), stored but not shown, until its entry is saved again.
   Save writes only the values of the current protocol's metrics, so a line holds at most 3 values, like a target's
-  metrics (P-27; user, 2026-12-05). A value that another protocol's copy of the target still uses goes too. Untouched
+  metrics (P-27; user, 2026-12-05). Untouched
   entries, their cells and their tails don't change. This closes #128, which proposed a cap of 4, the metric cap then.
 - **The level is a snapshot** (M-21). Tapping a level (M-12) writes the level's id and its current intensity and
   recovery; saving Custom (M-15) writes the two numbers and no id. Other writes keep the snapshot as stored: Duplicate
@@ -83,9 +84,10 @@ EntryLevel = {
     planned level, custom or not, stays planned after its day (M-12; *derived*).
   - The modal marks the selected level by `levelId` (M-21), so two levels with equal intensities can't both look
     selected.
-  - When the target has no level with that id (deleted later, or missing from this protocol's copy of the target), the
-    modal shows the level as Custom, prefilled with its snapshot. Saving without changes keeps it as stored, `levelId`
-    included, because the same target in another protocol may still have that level (user, 2026-12-05).
+  - When the target has no level with that id (deleted later), the modal shows the level as Custom, prefilled with its
+    snapshot. Saving without changes keeps it as stored, `levelId` included (user, 2026-12-05). *(The original reason,
+    that the same target in another protocol might still have that level, went with
+    [0033](0033-targets-per-protocol.md).)*
 - **No level is `null`,** never intensity 0: intensity 0 is a valid level (P-28).
 - **Details and level are independent** ([general.md](../spec/general.md#two-independent-systems)). The lines' `done`
   and `level.done` are separate fields, and no write derives one from the other: ticking a line leaves the level alone,
@@ -130,7 +132,7 @@ PublicProtocol = ProtocolData, with no `hidden` on its targets, plus { id, autho
 
 `LevelId` and `MetricId` are today's `LocalId` (`[A-Za-z0-9_-]{1,36}`), local to their target. They can't be names
 every object inherits (`constructor`, `__proto__`, `toString` and the rest of `Object.prototype`'s, as a fixed list):
-a line's values are keyed by metric id *(derived; added by the whole-branch review of M4a)*.
+a line's values are keyed by metric id *(added by the whole-branch review of M4a; confirmed by the user, 2026-12-12)*.
 
 - **Metric defaults** are required and match the metric's type (P-27). No metric is reserved: Done belongs to the
   line.
@@ -163,7 +165,7 @@ device and on the server.
 | A target has a level or a metric (P-29) | schema | the same |
 | Strings are well formed (no lone surrogates) and hold no control characters (U+0000 to U+001F), except line feed and tab in descriptions and notes *(derived)* | schema; for account names, Better Auth's sign-up hook (#161) | JSON escapes each as 6 bytes, so a valid protocol could pass the 256 kB body limit (below). An author's name becomes a source's, so it follows the same rule |
 | Target ids are unique in a protocol, level and metric ids in a target *(derived)* | schema | entries and lines refer to them by id (M-21) |
-| Level and metric ids aren't names every object inherits *(derived)* | schema | a line's values are keyed by metric id |
+| Level and metric ids aren't names every object inherits *(user, 2026-12-12)* | schema | a line's values are keyed by metric id |
 | An entry's id matches its date and target | server; the data layer refuses a mismatch | as today |
 | Hidden targets aren't published (P-31) | server, at publish | |
 | No publishing when a source disallows it (P-32) | the publish request's schema; the UI disables Publish (M6) | |
