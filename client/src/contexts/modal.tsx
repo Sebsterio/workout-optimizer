@@ -33,7 +33,10 @@ interface ModalState {
 	isOpen: boolean;
 	mode: ModalMode | null;
 	data: ModalData;
-	/** The cell just clicked, while its entry is read; a new object per click, so it also identifies the read. */
+	/**
+	 * The cell just clicked, while its entry is read; a new object per click, so it also identifies the read. Never set
+	 * while the modal or the confirmation is open: its result would replace what is open there.
+	 */
 	opening: CellRef | null;
 	/** Duplicate: the source cell, holding its saved entry, while the user picks a destination (D-1, D-5). */
 	picking: ModalData | null;
@@ -46,9 +49,9 @@ interface ModalValue extends Omit<ModalState, "opening"> {
 	isPickingDate: boolean;
 	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
 	/**
-	 * A click on a tracker cell. Reads the cell's entry, then opens the Entry modal on it, or in the pick mode takes it as
-	 * the destination: a filled one asks first (D-3), an empty one opens the copy (D-2). A failed read shows the alert
-	 * and changes nothing else.
+	 * A click on a tracker cell; ignored once the modal or the confirmation is open. Reads the cell's entry, then opens
+	 * the Entry modal on it, or in the pick mode takes it as the destination: a filled one asks first (D-3), an empty one
+	 * opens the copy (D-2). A failed read shows the alert and changes nothing else.
 	 */
 	openCell: (cell: CellRef) => void;
 	/** Forgets a cell whose entry is still being read. */
@@ -117,8 +120,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const { showAlert } = useAlert();
 
 	// Reads the clicked cell's entry. Only the read of the current `opening` counts: another click replaces it, and
-	// opening, closing or cancelling anything clears it (CLOSED), so a late result does nothing. The updaters check it
-	// too, for a result that arrives between such a transition and this effect's cleanup.
+	// whatever opens or closes the modal or asks to confirm clears it, so a late result does nothing. The updaters check
+	// it too, for a result that arrives between such a transition and this effect's cleanup.
 	useEffect(() => {
 		if (!opening) return;
 		let current = true;
@@ -137,9 +140,13 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 		};
 	}, [opening, showAlert]);
 
+	// The click may come after a result was applied but before it rendered, when the grid can still be clicked. The
+	// modal or the confirmation is then already open, and the click is dropped like one on the page behind it.
 	const openCell = useCallback(
 		({ date, dateOffset, target }: CellRef) =>
-			setState((s) => ({ ...s, opening: { date, dateOffset, target } })),
+			setState((s) =>
+				s.isOpen || s.confirming ? s : { ...s, opening: { date, dateOffset, target } }
+			),
 		[]
 	);
 	const cancelOpening = useCallback(

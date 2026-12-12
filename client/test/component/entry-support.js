@@ -152,14 +152,17 @@ export const setupTracker = async (entries = [], targets = TARGETS) => {
 /**
  * Holds the next read of a single entry (a clicked cell's), which keeps the value it had when it was asked for.
  * `release()` delivers it and `fail(message)` rejects it; both resolve once the app has handled the result.
+ * `releaseUnrendered()` delivers it and resolves before React has rendered it.
  */
 export const holdCellRead = () => {
 	const read = db.entries.get.bind(db.entries);
 	let settle;
+	let row;
 	let held;
 	const gate = new Promise((resolve) => (settle = resolve));
 	const readAndWait = async (id) => {
-		const row = await read(id);
+		row = read(id);
+		await row;
 		const error = await gate;
 		if (error) throw error;
 		return row;
@@ -173,7 +176,18 @@ export const holdCellRead = () => {
 			await Promise.allSettled([held]);
 			await new Promise((resolve) => setTimeout(resolve, 0));
 		});
-	return { release: () => deliver(), fail: (message) => deliver(new Error(message)) };
+	// Without `act`: the app's updates from the result are queued, but not rendered yet. Rendering takes a task, so
+	// these microtasks only let the result reach the app
+	const releaseUnrendered = async () => {
+		await row;
+		settle();
+		for (let i = 0; i < 10; i++) await Promise.resolve();
+	};
+	return {
+		release: () => deliver(),
+		fail: (message) => deliver(new Error(message)),
+		releaseUnrendered,
+	};
 };
 
 /**

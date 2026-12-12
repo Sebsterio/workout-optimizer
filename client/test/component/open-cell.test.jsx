@@ -54,6 +54,24 @@ const startDuplicate = async (user, container) => {
 	nothingOpen();
 };
 
+/**
+ * Clicks `cell` after the held read's result was applied and before React renders it, when the grid is still
+ * clickable. `act` would render the result first, so this runs without it, as in a browser.
+ */
+const clickBeforeRender = async (read, cell) => {
+	const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
+	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+	try {
+		await read.releaseUnrendered();
+		nothingOpen();
+		cell.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+		// Time for a second read, which must not happen, and its render
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	} finally {
+		globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
+	}
+};
+
 describe("Opening a cell", () => {
 	it("M-1: an occupied cell outside the loaded range opens its entry, and Save keeps it", async () => {
 		const { container, user, seeded } = await setupTracker([far]);
@@ -133,6 +151,22 @@ describe("Opening a cell", () => {
 			await user.click(button(dialog, "Cancel"));
 			nothingOpen();
 		}
+	});
+
+	it("#212: a click between a result and its render can't move the draft to another cell", async () => {
+		const other = [NOW, STRETCH.id, { notes: "other" }];
+		const { container, user, seeded } = await setupTracker([source, other]);
+		const read = holdCellRead();
+		await user.click(cellButton(container, NOW, ROW.squats));
+		await clickBeforeRender(read, cellButton(container, NOW, ROW.stretch));
+
+		const dialog = screen.getByRole("dialog");
+		expect(within(dialog).getByText("squats")).toBeVisible();
+		expect(notesOf(dialog)).toHaveValue("source");
+		await user.click(button(dialog, "Save"));
+		await waitFor(nothingOpen);
+		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
+		expect(await stored(NOW, STRETCH.id)).toEqual(seeded[1]);
 	});
 
 	it("#212: a result that arrives after leaving the Tracker is ignored", async () => {
@@ -248,6 +282,32 @@ describe("Picking Duplicate's destination", () => {
 				await user.click(button(dialog, "Cancel"));
 				nothingOpen();
 			}
+	});
+
+	it("D-3: a click between a result and its render can't skip the confirmation", async () => {
+		const { container, user } = await setupTracker([source, squats(PAST, "destination")]);
+		await startDuplicate(user, container);
+		const read = holdCellRead();
+		await user.click(cellButton(container, PAST, ROW.stretch)); // empty: its result opens the copy
+		await clickBeforeRender(read, cellButton(container, PAST, ROW.squats)); // occupied
+
+		const dialog = screen.getByRole("dialog");
+		expect(within(dialog).getByText("stretch")).toBeVisible();
+		await user.click(button(dialog, "Save"));
+		await waitFor(nothingOpen);
+		await waitFor(async () => expect((await stored(PAST, STRETCH.id))?.notes).toBe("source"));
+		expect((await stored(PAST, SQUATS.id)).notes).toBe("destination");
+	});
+
+	it("D-3: a click between a result and its render leaves the confirmation on its cell", async () => {
+		const { container, user } = await setupTracker([source, squats(PAST, "destination")]);
+		await startDuplicate(user, container);
+		const read = holdCellRead();
+		await user.click(cellButton(container, PAST, ROW.squats)); // occupied: its result asks
+		await clickBeforeRender(read, cellButton(container, PAST, ROW.stretch)); // empty
+
+		expect(screen.getByRole("alertdialog")).toHaveTextContent("squats");
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("#212: the last destination clicked counts; an earlier one's late result is ignored", async () => {
