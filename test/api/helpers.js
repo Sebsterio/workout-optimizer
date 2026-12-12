@@ -4,11 +4,14 @@
 // server framework, change `api()` here and the tests stay as they are.
 //
 // The app and the tests both import Mongoose through the same module, so they share one Mongoose instance.
-import { METHODS as HTTP_METHODS } from "node:http";
 import mongoose from "mongoose";
+import { METHODS as HTTP_METHODS } from "node:http";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+
 import app from "../../server/app.ts";
+
+import { cookieHeader } from "./cookies.js";
 
 export { app, mongoose };
 
@@ -89,8 +92,6 @@ export function uniqueIp() {
 	return `10.${(ipCount >> 16) & 255}.${(ipCount >> 8) & 255}.${ipCount & 255}`;
 }
 
-import { cookieHeader } from "./cookies.js";
-
 export { cookieHeader };
 
 /**
@@ -106,8 +107,12 @@ export async function registerUser(overrides = {}) {
 		password: `password-${userCount}`,
 		...overrides,
 	};
-	const res = await api().post("/api/auth/sign-up/email").set("X-Forwarded-For", uniqueIp()).send(user);
-	if (res.status !== 200) throw new Error(`registerUser: ${res.status} ${JSON.stringify(res.body)}`);
+	const res = await api()
+		.post("/api/auth/sign-up/email")
+		.set("X-Forwarded-For", uniqueIp())
+		.send(user);
+	if (res.status !== 200)
+		throw new Error(`registerUser: ${res.status} ${JSON.stringify(res.body)}`);
 	return { ...user, id: res.body.user.id, token: cookieHeader(res) };
 }
 

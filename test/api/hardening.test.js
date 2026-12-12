@@ -8,7 +8,16 @@ import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
 import { createLogger } from "../../server/logger.ts";
 import { HttpError } from "../../server/middleware/errors.ts";
-import { api, authed, cookieHeader, ORIGIN, registerUser, uniqueIp, useDatabase } from "./helpers.js";
+
+import {
+	ORIGIN,
+	api,
+	authed,
+	cookieHeader,
+	registerUser,
+	uniqueIp,
+	useDatabase,
+} from "./helpers.js";
 
 useDatabase();
 
@@ -21,7 +30,16 @@ function capturedLogger(level = "info") {
 			cb();
 		},
 	});
-	return { logger: createLogger({ level, stream }), text: () => chunks.join(""), lines: () => chunks.join("").split("\n").filter(Boolean).map((l) => JSON.parse(l)) };
+	return {
+		logger: createLogger({ level, stream }),
+		text: () => chunks.join(""),
+		lines: () =>
+			chunks
+				.join("")
+				.split("\n")
+				.filter(Boolean)
+				.map((l) => JSON.parse(l)),
+	};
 }
 
 const SECRET = "mongodb://admin:hunter2@db.internal:27017 at /srv/app/secret.js:42";
@@ -51,7 +69,9 @@ describe("error handler", () => {
 			expect(res.text).not.toContain("hunter2");
 			expect(res.text).not.toContain("secret.js");
 		}
-		expect((await request(app).get("/api/test/http")).body).toEqual({ error: { code: "conflict", message: "Already there" } });
+		expect((await request(app).get("/api/test/http")).body).toEqual({
+			error: { code: "conflict", message: "Already there" },
+		});
 		// The detail is in the log, with the request id.
 		// The detail is logged once per failed request, at error level, with the request id.
 		const failed = cap.lines().filter((l) => l.err?.message === SECRET);
@@ -66,28 +86,46 @@ describe("error handler", () => {
 		const escape = await request(app).get("/api/test/param/%E0%A4%A");
 		expect(escape.status).toBe(400);
 		expect(escape.body).toEqual({ error: { code: "bad_request", message: "Bad request" } });
-		const charset = await request(app).post("/api/library").set("content-type", "application/json; charset=klingon").send("{}");
+		const charset = await request(app)
+			.post("/api/library")
+			.set("content-type", "application/json; charset=klingon")
+			.send("{}");
 		expect(charset.status).toBe(415);
-		expect(charset.body).toEqual({ error: { code: "unsupported_media_type", message: "Unsupported media type" } });
+		expect(charset.body).toEqual({
+			error: { code: "unsupported_media_type", message: "Unsupported media type" },
+		});
 		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
 	});
 
 	it("malformed JSON is 400 bad_request and an oversize body is 413 payload_too_large", async () => {
-		const bad = await api().post("/api/library").set("content-type", "application/json").send("{not json");
+		const bad = await api()
+			.post("/api/library")
+			.set("content-type", "application/json")
+			.send("{not json");
 		expect(bad.status).toBe(400);
 		expect(bad.body).toEqual({ error: { code: "bad_request", message: "Invalid request body" } });
 
 		// An endpoint with the default limit (sync and the library allow more).
-		const big = await api().post("/api/auth/sign-in/email").send({ email: "a@example.test", password: "x".repeat(200 * 1024) });
+		const big = await api()
+			.post("/api/auth/sign-in/email")
+			.send({ email: "a@example.test", password: "x".repeat(200 * 1024) });
 		expect(big.status).toBe(413);
-		expect(big.body).toEqual({ error: { code: "payload_too_large", message: "Request body too large" } });
+		expect(big.body).toEqual({
+			error: { code: "payload_too_large", message: "Request body too large" },
+		});
 	});
 
 	it("a request without a body is handled like an empty one", async () => {
 		const user = await registerUser();
 		const res = await authed("post", "/api/sync", user.token);
 		expect(res.status).toBe(400);
-		expect(res.body).toEqual({ error: { code: "bad_request", message: "Invalid fields: changes, cursor", fields: ["changes", "cursor"] } });
+		expect(res.body).toEqual({
+			error: {
+				code: "bad_request",
+				message: "Invalid fields: changes, cursor",
+				fields: ["changes", "cursor"],
+			},
+		});
 	});
 });
 
@@ -150,7 +188,8 @@ describe("trust proxy", () => {
 		expect(parseTrustProxyHops("")).toBe(1);
 		expect(parseTrustProxyHops("0")).toBe(0);
 		expect(parseTrustProxyHops("2")).toBe(2);
-		for (const bad of ["abc", "-1", "1.5", "true", "1e3"]) expect(() => parseTrustProxyHops(bad)).toThrow(/TRUST_PROXY_HOPS/);
+		for (const bad of ["abc", "-1", "1.5", "true", "1e3"])
+			expect(() => parseTrustProxyHops(bad)).toThrow(/TRUST_PROXY_HOPS/);
 	});
 });
 
@@ -160,28 +199,55 @@ describe("request logging", () => {
 		const app = createApp({ logger: cap.logger });
 		const user = await registerUser({ password: "correct-horse-battery" });
 		const signIn = (password, extra = {}) => {
-			let req = request(app).post("/api/auth/sign-in/email").set("Origin", ORIGIN).set("X-Forwarded-For", uniqueIp());
+			let req = request(app)
+				.post("/api/auth/sign-in/email")
+				.set("Origin", ORIGIN)
+				.set("X-Forwarded-For", uniqueIp());
 			for (const [name, value] of Object.entries(extra)) req = req.set(name, value);
 			return req.send({ email: user.email, password });
 		};
-		const ok = await signIn("correct-horse-battery", { Authorization: "Bearer super-secret-bearer", "x-auth-token": "super-secret-token" });
+		const ok = await signIn("correct-horse-battery", {
+			Authorization: "Bearer super-secret-bearer",
+			"x-auth-token": "super-secret-token",
+		});
 		expect(ok.status).toBe(200);
 		expect((await signIn("wrong-password-123")).status).toBe(401);
 		// The session cookie goes out on a private request and comes back in a Set-Cookie header.
 		const sessionCookie = cookieHeader(ok);
-		const private_ = await request(app).post("/api/sync").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({ cursor: 0, changes: [] });
+		const private_ = await request(app)
+			.post("/api/sync")
+			.set("Origin", ORIGIN)
+			.set("Cookie", sessionCookie)
+			.send({ cursor: 0, changes: [] });
 		expect(private_.status).toBe(200); // signed in
-		const out = await request(app).post("/api/auth/sign-out").set("Origin", ORIGIN).set("Cookie", sessionCookie).send({});
+		const out = await request(app)
+			.post("/api/auth/sign-out")
+			.set("Origin", ORIGIN)
+			.set("Cookie", sessionCookie)
+			.send({});
 		expect(out.status).toBe(200);
 
 		const text = cap.text();
 		expect(cap.lines().length).toBeGreaterThan(0);
 		const sessionToken = decodeURIComponent(sessionCookie.split("=")[1]).split(".")[0];
-		const secrets = ["correct-horse-battery", "wrong-password-123", "super-secret-bearer", "super-secret-token", sessionCookie, sessionToken, ok.body.token];
+		const secrets = [
+			"correct-horse-battery",
+			"wrong-password-123",
+			"super-secret-bearer",
+			"super-secret-token",
+			sessionCookie,
+			sessionToken,
+			ok.body.token,
+		];
 		for (const secret of secrets) expect(text).not.toContain(secret);
 		// It does log the request: method, url, status and the redacted headers.
-		const entry = cap.lines().find((l) => l.req?.url === "/api/auth/sign-in/email" && l.res?.statusCode === 200);
-		expect(entry).toMatchObject({ req: { method: "POST", headers: { authorization: "[Redacted]" } }, res: { statusCode: 200 } });
+		const entry = cap
+			.lines()
+			.find((l) => l.req?.url === "/api/auth/sign-in/email" && l.res?.statusCode === 200);
+		expect(entry).toMatchObject({
+			req: { method: "POST", headers: { authorization: "[Redacted]" } },
+			res: { statusCode: 200 },
+		});
 		const cookied = cap.lines().find((l) => l.req?.url === "/api/sync" && l.res);
 		expect(cookied.req.headers.cookie).toBe("[Redacted]");
 		const signedOut = cap.lines().find((l) => l.req?.url === "/api/auth/sign-out" && l.res);
@@ -190,14 +256,19 @@ describe("request logging", () => {
 
 	it("logs the path without its query string", async () => {
 		const cap = capturedLogger();
-		await request(createApp({ logger: cap.logger })).get("/api/nope?password=query-secret&token=query-token");
+		await request(createApp({ logger: cap.logger })).get(
+			"/api/nope?password=query-secret&token=query-token"
+		);
 		expect(cap.text()).not.toMatch(/query-secret|query-token/);
 		expect(cap.lines().find((l) => l.req)?.req.url).toBe("/api/nope");
 	});
 
 	it("redacts a password field and Set-Cookie wherever the logger sees them", () => {
 		const cap = capturedLogger();
-		cap.logger.info({ password: "p1", user: { password: "p2" }, res: { headers: { "set-cookie": "sid=abc" } } }, "x");
+		cap.logger.info(
+			{ password: "p1", user: { password: "p2" }, res: { headers: { "set-cookie": "sid=abc" } } },
+			"x"
+		);
 		expect(cap.text()).not.toMatch(/p1|p2|sid=abc/);
 	});
 });

@@ -1,5 +1,6 @@
 // The test database is a replica set, so transactions work (the server uses them from M4 step 8).
 import { describe, expect, it } from "vitest";
+
 import { mongoose, useDatabase } from "./helpers.js";
 
 useDatabase();
@@ -26,7 +27,7 @@ describe("replica set", () => {
 				session.withTransaction(async () => {
 					await scratch().insertOne({ name: "aborted" }, { session });
 					throw new Error("abort");
-				}),
+				})
 			).rejects.toThrow("abort");
 		} finally {
 			await session.endSession();

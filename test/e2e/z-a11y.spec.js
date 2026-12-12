@@ -2,6 +2,7 @@
 // Named z-… so it runs last: it publishes a protocol, and publish-browse.spec.js expects an empty public list (the specs
 // share one database and run in file-name order).
 import AxeBuilder from "@axe-core/playwright";
+
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
@@ -24,7 +25,9 @@ test.use({ bypassCSP: true });
 async function violatedRules(page, label) {
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 	for (const v of violations) {
-		console.log(`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.help}`);
+		console.log(
+			`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.help}`
+		);
 	}
 	if (!violations.length) console.log(`AXE ${label} | none`);
 	return violations.map((v) => v.id).sort();

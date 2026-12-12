@@ -17,7 +17,13 @@ export class ApiLog {
 		});
 		page.on("response", (res) => {
 			const path = apiPath(res.url());
-			if (path) this.entries.push({ method: res.request().method(), path, status: res.status(), body: res.request().postData() });
+			if (path)
+				this.entries.push({
+					method: res.request().method(),
+					path,
+					status: res.status(),
+					body: res.request().postData(),
+				});
 		});
 	}
 
@@ -35,8 +41,11 @@ export class ApiLog {
 		for (;;) {
 			const found = this.entries.slice(after).find((e) => e.method === method && e.path === path);
 			if (found) return found;
-			if (Date.now() > deadline) throw new Error(`No ${method} ${path} seen. Saw: ${this.summary()}`);
-			await this.page.waitForResponse((r) => new URL(r.url()).pathname === path, { timeout: 1000 }).catch(() => {});
+			if (Date.now() > deadline)
+				throw new Error(`No ${method} ${path} seen. Saw: ${this.summary()}`);
+			await this.page
+				.waitForResponse((r) => new URL(r.url()).pathname === path, { timeout: 1000 })
+				.catch(() => {});
 		}
 	}
 
@@ -48,12 +57,18 @@ export class ApiLog {
 	async waitForPush(predicate, { timeout = 10_000 } = {}) {
 		const deadline = Date.now() + timeout;
 		const carries = (e) =>
-			e.method === "POST" && e.path === "/api/sync" && e.body && (JSON.parse(e.body).changes ?? []).some(predicate);
+			e.method === "POST" &&
+			e.path === "/api/sync" &&
+			e.body &&
+			(JSON.parse(e.body).changes ?? []).some(predicate);
 		for (;;) {
 			const found = this.entries.find(carries);
 			if (found) return found;
-			if (Date.now() > deadline) throw new Error(`No POST /api/sync carried the change. Saw: ${this.summary()}`);
-			await this.page.waitForResponse((r) => new URL(r.url()).pathname === "/api/sync", { timeout: 1000 }).catch(() => {});
+			if (Date.now() > deadline)
+				throw new Error(`No POST /api/sync carried the change. Saw: ${this.summary()}`);
+			await this.page
+				.waitForResponse((r) => new URL(r.url()).pathname === "/api/sync", { timeout: 1000 })
+				.catch(() => {});
 		}
 	}
 
@@ -74,7 +89,9 @@ export class ApiLog {
 
 	/** The requests sent to paths starting with `prefix`, as "METHOD /path" strings. */
 	requestedPaths(prefix) {
-		return this.requests.filter((r) => r.path.startsWith(prefix)).map((r) => `${r.method} ${r.path}`);
+		return this.requests
+			.filter((r) => r.path.startsWith(prefix))
+			.map((r) => `${r.method} ${r.path}`);
 	}
 
 	/** Every change sent to the server in POST /api/sync so far: { type, id, hlc, deleted, data? }. */

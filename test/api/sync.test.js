@@ -2,8 +2,8 @@
 // it. Spike A's seven scenarios, then access, validation, push and pull, paging, limits, per-user scoping, the model's
 // constraints and transactions. A "device" is a clock with its own node plus a local copy of the records
 // (sync-helpers.js).
-import { randomUUID } from "node:crypto";
 import * as shared from "@workout-optimizer/shared";
+import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
 import EntryRecord from "../../server/models/entry-record.ts";
@@ -11,19 +11,19 @@ import ProtocolRecord from "../../server/models/protocol-record.ts";
 import PublicProtocol from "../../server/models/public-protocol.ts";
 import SettingsRecord from "../../server/models/settings-record.ts";
 import SyncCounter from "../../server/models/sync-counter.ts";
+
 import { api, authGuardTests, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
 import {
 	SYNC,
 	createDevice,
 	day,
-	targetData,
-	liveIds,
 	entryChange,
+	entryId,
 	entryLevel,
 	largestEntryData,
 	largestProtocol,
 	lineData,
-	entryId,
+	liveIds,
 	post,
 	protocolChange,
 	protocolData,
@@ -31,6 +31,7 @@ import {
 	refOf,
 	settingsChange,
 	stampAt,
+	targetData,
 	tombstone,
 } from "./sync-helpers.js";
 
@@ -64,7 +65,12 @@ describe("spike A scenarios", () => {
 
 		// A was offline: it never saw B's entry. Its edits cover all three record types.
 		const p = randomUUID();
-		const edits = [entryChange(day(1), f, a.stamp()), entryChange(day(2), f, a.stamp()), protocolChange(p, a.stamp()), settingsChange(a.stamp(), p)];
+		const edits = [
+			entryChange(day(1), f, a.stamp()),
+			entryChange(day(2), f, a.stamp()),
+			protocolChange(p, a.stamp()),
+			settingsChange(a.stamp(), p),
+		];
 		const res = await a.push(edits);
 		expect(res.accepted).toEqual(edits.map(refOf));
 		expect(res.ignored).toEqual([]);
@@ -140,8 +146,16 @@ describe("spike A scenarios", () => {
 			const p = randomUUID();
 			const targetA = randomUUID();
 			const targetB = randomUUID();
-			const earlier = protocolChange(p, a.stamp(), protocolData({ name: "From A", targets: [targetData(targetA, { name: "A's target" })] }));
-			const later = protocolChange(p, b.stamp(), protocolData({ name: "From B", targets: [targetData(targetB, { name: "B's target" })] }));
+			const earlier = protocolChange(
+				p,
+				a.stamp(),
+				protocolData({ name: "From A", targets: [targetData(targetA, { name: "A's target" })] })
+			);
+			const later = protocolChange(
+				p,
+				b.stamp(),
+				protocolData({ name: "From B", targets: [targetData(targetB, { name: "B's target" })] })
+			);
 
 			if (earlierFirst) {
 				await a.push([earlier]);
@@ -173,8 +187,12 @@ describe("spike A scenarios", () => {
 			const a = createDevice(user, { now: at(0) });
 			const b = createDevice(user, { now: at(5000) });
 			const id = entryId(day(0), TARGET);
-			const earlier = laterIsDelete ? entryChange(day(0), TARGET, a.stamp(), { level: entryLevel(4) }) : tombstone("entry", id, a.stamp());
-			const later = laterIsDelete ? tombstone("entry", id, b.stamp()) : entryChange(day(0), TARGET, b.stamp(), { level: entryLevel(6) });
+			const earlier = laterIsDelete
+				? entryChange(day(0), TARGET, a.stamp(), { level: entryLevel(4) })
+				: tombstone("entry", id, a.stamp());
+			const later = laterIsDelete
+				? tombstone("entry", id, b.stamp())
+				: entryChange(day(0), TARGET, b.stamp(), { level: entryLevel(6) });
 
 			const [first, second] = laterArrivesFirst
 				? [
@@ -207,7 +225,10 @@ describe("spike A scenarios", () => {
 		const user = await registerUser();
 		const device = createDevice(user);
 		const p = randomUUID();
-		const changes = [entryChange(day(0), TARGET, device.stamp()), protocolChange(p, device.stamp())];
+		const changes = [
+			entryChange(day(0), TARGET, device.stamp()),
+			protocolChange(p, device.stamp()),
+		];
 
 		// The first response is "lost": the device keeps its cursor and sends the same changes again.
 		const first = await post(user, { cursor: 0, changes });
@@ -268,7 +289,11 @@ describe("spike A scenarios", () => {
 			// ...but once the server's clock is past the window (its Date.now moved on by 2 minutes), it wins.
 			const spy = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 120_000);
 			try {
-				const stamp = shared.formatHlc({ wall: realNow() + 120_000, counter: 0, node: honest.node });
+				const stamp = shared.formatHlc({
+					wall: realNow() + 120_000,
+					counter: 0,
+					node: honest.node,
+				});
 				const late = entryChange(day(0), TARGET, stamp, { level: entryLevel(2) });
 				const lateRes = await honest.push([late]);
 				expect(lateRes.accepted).toEqual([refOf(late)]);
@@ -373,7 +398,9 @@ describe("spike A scenarios", () => {
 				await a.pull();
 				expect(a.live("entry")).toHaveLength(2);
 				// One counter for the user, and two distinct revisions (review of #127).
-				const counters = await raw("syncCounters").find({ userId: new mongoose.Types.ObjectId(user.id) }).toArray();
+				const counters = await raw("syncCounters")
+					.find({ userId: new mongoose.Types.ObjectId(user.id) })
+					.toArray();
 				expect(counters.map((c) => c.rev)).toEqual([2]);
 				expect([...new Set(a.received.map((c) => c.rev))].sort()).toEqual([1, 2]);
 			}
@@ -391,11 +418,15 @@ describe("POST /api/sync: access", () => {
 		const user = await registerUser();
 		const body = { cursor: 0, changes: [entryChange(day(0), TARGET, stampAt(BASE))] };
 		const none = await authed("post", SYNC, user.token).unset("Origin").send(body);
-		const evil = await authed("post", SYNC, user.token).set("Origin", "https://evil.example").send(body);
+		const evil = await authed("post", SYNC, user.token)
+			.set("Origin", "https://evil.example")
+			.send(body);
 		const anonymous = await api().post(SYNC).set("Origin", "https://evil.example").send(body);
 		for (const res of [none, evil, anonymous]) {
 			expect(res.status).toBe(403);
-			expect(res.body).toEqual({ error: { code: "forbidden", message: "Cross-origin request refused" } });
+			expect(res.body).toEqual({
+				error: { code: "forbidden", message: "Cross-origin request refused" },
+			});
 		}
 		expect(await raw("entries").countDocuments()).toBe(0);
 	});
@@ -444,7 +475,9 @@ describe("POST /api/sync: validation", () => {
 
 	it("rejects more than 100 changes per request, and stores nothing; 100 is fine", async () => {
 		const user = await registerUser();
-		const changes = Array.from({ length: SYNC_LIMITS.pushMaxChanges + 1 }, (_, i) => entryChange(day(i), TARGET, stamp()));
+		const changes = Array.from({ length: SYNC_LIMITS.pushMaxChanges + 1 }, (_, i) =>
+			entryChange(day(i), TARGET, stamp())
+		);
 		const res = await post(user, { cursor: 0, changes });
 		expect(expectBadRequest(res)).toEqual(["changes"]);
 		expect(await raw("entries").countDocuments()).toBe(0);
@@ -453,7 +486,8 @@ describe("POST /api/sync: validation", () => {
 
 	describe("rejects, naming a path inside the change", () => {
 		const f = randomUUID();
-		const protocol = () => protocolChange(randomUUID(), stamp(), protocolData({ targets: [targetData(f)] }));
+		const protocol = () =>
+			protocolChange(randomUUID(), stamp(), protocolData({ targets: [targetData(f)] }));
 		const entry = () => entryChange(day(0), TARGET, stamp());
 		const settings = () => settingsChange(stamp());
 		// [name, builds a valid change, breaks it]
@@ -465,7 +499,11 @@ describe("POST /api/sync: validation", () => {
 			["an unknown key on a level", protocol, (c) => (c.data.targets[0].levels[0].extra = 1)],
 			["an unknown key on a metric", protocol, (c) => (c.data.targets[0].metrics[0].extra = 1)],
 			["an unknown key on settings", settings, (c) => (c.data.extra = 1)],
-			["a tombstone with data", () => tombstone("protocol", randomUUID(), stamp()), (c) => (c.data = protocolData())],
+			[
+				"a tombstone with data",
+				() => tombstone("protocol", randomUUID(), stamp()),
+				(c) => (c.data = protocolData()),
+			],
 			["a live change without data", entry, (c) => delete c.data],
 			["deleted as a string", entry, (c) => (c.deleted = "false")],
 			["a stamp with an upper-case node", entry, (c) => (c.hlc = c.hlc.toUpperCase())],
@@ -477,10 +515,18 @@ describe("POST /api/sync: validation", () => {
 			["a malformed entry id", entry, (c) => (c.id = "2024-1-1:standard-arms")],
 			["an empty protocol name", protocol, (c) => (c.data.name = "  ")],
 			["a protocol name over 100 characters", protocol, (c) => (c.data.name = "x".repeat(101))],
-			["more than 30 targets", protocol, (c) => (c.data.targets = Array.from({ length: 31 }, () => targetData()))],
+			[
+				"more than 30 targets",
+				protocol,
+				(c) => (c.data.targets = Array.from({ length: 31 }, () => targetData())),
+			],
 			["an intensity of 11", entry, (c) => (c.data.level = entryLevel(11))],
 			["a recovery of 15", entry, (c) => (c.data.level = { ...entryLevel(1), recovery: 15 })],
-			["a metric value that is a string", entry, (c) => (c.data.details = [lineData({ reps: "ten" })])],
+			[
+				"a metric value that is a string",
+				entry,
+				(c) => (c.data.details = [lineData({ reps: "ten" })]),
+			],
 			["an entry target id that is not valid", entry, (c) => (c.data.targetId = "Bad Target!")],
 			["a current protocol id that is a number", settings, (c) => (c.data.currentProtocolId = 5)],
 		])("%s", async (_name, build, breakIt) => {
@@ -493,7 +539,9 @@ describe("POST /api/sync: validation", () => {
 		it("names the index of the failing change", async () => {
 			const bad = entry();
 			bad.data.level = entryLevel(99);
-			const fields = expectBadRequest(await send({ cursor: 0, changes: [entry(), protocol(), bad] }));
+			const fields = expectBadRequest(
+				await send({ cursor: 0, changes: [entry(), protocol(), bad] })
+			);
 			expect(fields).toEqual(["changes.2.data.level.intensity"]);
 		});
 	});
@@ -503,20 +551,23 @@ describe("POST /api/sync: validation", () => {
 			["another date", (c) => (c.id = entryId(day(1), TARGET))],
 			["another target id", (c) => (c.id = entryId(day(0), "standard-legs"))],
 			["the target id alone", (c) => (c.id = TARGET)],
-		])("400 bad_request naming changes.1.id when it has %s; nothing is stored, even the valid change before it", async (_name, mutate) => {
-			const user = await registerUser();
-			const good = entryChange(day(5), TARGET, stamp());
-			const bad = entryChange(day(0), TARGET, stamp());
-			mutate(bad);
-			const res = await post(user, { cursor: 0, changes: [good, bad] });
-			expect(res.status).toBe(400);
-			expect(res.body.error.code).toBe("bad_request");
-			// A malformed id (the last case) fails Zod's id pattern, a well-formed one that doesn't match fails the
-			// server's check: either way the one path named is the id of the second change.
-			expect(res.body.error.fields).toEqual(["changes.1.id"]);
-			expect(await raw("entries").countDocuments()).toBe(0);
-			expect(await raw("syncCounters").countDocuments()).toBe(0);
-		});
+		])(
+			"400 bad_request naming changes.1.id when it has %s; nothing is stored, even the valid change before it",
+			async (_name, mutate) => {
+				const user = await registerUser();
+				const good = entryChange(day(5), TARGET, stamp());
+				const bad = entryChange(day(0), TARGET, stamp());
+				mutate(bad);
+				const res = await post(user, { cursor: 0, changes: [good, bad] });
+				expect(res.status).toBe(400);
+				expect(res.body.error.code).toBe("bad_request");
+				// A malformed id (the last case) fails Zod's id pattern, a well-formed one that doesn't match fails the
+				// server's check: either way the one path named is the id of the second change.
+				expect(res.body.error.fields).toEqual(["changes.1.id"]);
+				expect(await raw("entries").countDocuments()).toBe(0);
+				expect(await raw("syncCounters").countDocuments()).toBe(0);
+			}
+		);
 
 		it("a tombstone has no data to check: any well-formed id is accepted", async () => {
 			const user = await registerUser();
@@ -552,7 +603,13 @@ describe("POST /api/sync: push and pull", () => {
 	// otherwise skip every revision up to it for good (review of #127).
 	it("a cursor beyond the user's counter starts again from 0", async () => {
 		const user = await registerUser();
-		expect((await post(user, { cursor: 41, changes: [] })).body).toEqual({ accepted: [], ignored: [], changes: [], cursor: 0, more: false });
+		expect((await post(user, { cursor: 41, changes: [] })).body).toEqual({
+			accepted: [],
+			ignored: [],
+			changes: [],
+			cursor: 0,
+			more: false,
+		});
 		const d = createDevice(user, { now: at(0) });
 		const change = entryChange(day(0), TARGET, d.stamp());
 		await pushOnly(user, [change]);
@@ -605,14 +662,24 @@ describe("POST /api/sync: push and pull", () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		const p = randomUUID();
-		const entry = entryChange(day(0), TARGET, d.stamp(), { notes: "felt good", details: [lineData({ reps: 12 })], level: entryLevel(4) });
+		const entry = entryChange(day(0), TARGET, d.stamp(), {
+			notes: "felt good",
+			details: [lineData({ reps: 12 })],
+			level: entryLevel(4),
+		});
 		const res = await post(user, {
 			cursor: 0,
-			changes: [entry, protocolChange(p, d.stamp()), settingsChange(d.stamp(), p), tombstone("protocol", randomUUID(), d.stamp())],
+			changes: [
+				entry,
+				protocolChange(p, d.stamp()),
+				settingsChange(d.stamp(), p),
+				tombstone("protocol", randomUUID(), d.stamp()),
+			],
 		});
 		expect(res.status).toBe(200);
 		const [live, protocol, settings, dead] = res.body.changes;
-		for (const change of [live, protocol, settings]) expect(Object.keys(change).sort()).toEqual(["data", "deleted", "hlc", "id", "rev", "type"]);
+		for (const change of [live, protocol, settings])
+			expect(Object.keys(change).sort()).toEqual(["data", "deleted", "hlc", "id", "rev", "type"]);
 		expect(Object.keys(dead).sort()).toEqual(["deleted", "hlc", "id", "rev", "type"]);
 		expect(dead.deleted).toBe(true);
 		// The data comes back as it was sent.
@@ -630,7 +697,10 @@ describe("POST /api/sync: push and pull", () => {
 		expect(forward.body.accepted).toEqual([refOf(older), refOf(newer)]);
 		expect(forward.body.ignored).toEqual([]);
 		expect(forward.body.changes).toHaveLength(1);
-		expect(forward.body.changes[0]).toMatchObject({ hlc: newer.hlc, data: { level: entryLevel(2) } });
+		expect(forward.body.changes[0]).toMatchObject({
+			hlc: newer.hlc,
+			data: { level: entryLevel(2) },
+		});
 
 		const other = entryChange(day(1), TARGET, d.stamp(), { level: entryLevel(3) });
 		const stale = entryChange(day(1), TARGET, stampAt(BASE - 5000), { level: entryLevel(4) });
@@ -659,17 +729,43 @@ describe("POST /api/sync: push and pull", () => {
 		const d = createDevice(user, { now: at(0) });
 		const p = randomUUID();
 		const dead = randomUUID();
-		const changes = [protocolChange(p, d.stamp()), entryChange(day(0), TARGET, d.stamp()), settingsChange(d.stamp(), p), tombstone("protocol", dead, d.stamp())];
+		const changes = [
+			protocolChange(p, d.stamp()),
+			entryChange(day(0), TARGET, d.stamp()),
+			settingsChange(d.stamp(), p),
+			tombstone("protocol", dead, d.stamp()),
+		];
 		await pushOnly(user, changes);
 
 		const find = (collection, id) => raw(collection).findOne({ id });
 		const protocol = await find("protocols", p);
-		expect(Object.keys(protocol).sort()).toEqual(["_id", "data", "deleted", "hlc", "id", "rev", "userId"]);
+		expect(Object.keys(protocol).sort()).toEqual([
+			"_id",
+			"data",
+			"deleted",
+			"hlc",
+			"id",
+			"rev",
+			"userId",
+		]);
 		expect(protocol.userId).toBeInstanceOf(mongoose.Types.ObjectId);
 		expect(protocol.userId.toString()).toBe(user.id);
-		expect(protocol).toMatchObject({ hlc: changes[0].hlc, rev: 1, deleted: false, data: changes[0].data });
-		expect(await find("entries", changes[1].id)).toMatchObject({ rev: 2, deleted: false, data: changes[1].data });
-		expect(await find("settings", "settings")).toMatchObject({ rev: 3, deleted: false, data: { currentProtocolId: p } });
+		expect(protocol).toMatchObject({
+			hlc: changes[0].hlc,
+			rev: 1,
+			deleted: false,
+			data: changes[0].data,
+		});
+		expect(await find("entries", changes[1].id)).toMatchObject({
+			rev: 2,
+			deleted: false,
+			data: changes[1].data,
+		});
+		expect(await find("settings", "settings")).toMatchObject({
+			rev: 3,
+			deleted: false,
+			data: { currentProtocolId: p },
+		});
 		const tomb = await find("protocols", dead);
 		expect(Object.keys(tomb).sort()).toEqual(["_id", "deleted", "hlc", "id", "rev", "userId"]);
 		expect(tomb).toMatchObject({ rev: 4, deleted: true });
@@ -686,7 +782,8 @@ describe("POST /api/sync: push and pull", () => {
 
 describe("POST /api/sync: pull paging", () => {
 	/** `n` entries on distinct days from day `from`, all stamped by one device. */
-	const entries = (device, n, from = 0) => Array.from({ length: n }, (_, i) => entryChange(day(from + i), TARGET, device.stamp()));
+	const entries = (device, n, from = 0) =>
+		Array.from({ length: n }, (_, i) => entryChange(day(from + i), TARGET, device.stamp()));
 
 	it("sends at most 500 changes with more: true, and the next page continues with no change missed or repeated", async () => {
 		const user = await registerUser();
@@ -771,11 +868,26 @@ describe("POST /api/sync: pull paging", () => {
 						targetData(randomUUID(), {
 							name: "n".repeat(50),
 							description: "x".repeat(1000),
-							levels: Array.from({ length: 6 }, (_, i) => ({ id: `l${i}`, label: "L".repeat(30), intensity: 5, recovery: 2 })),
-							metrics: Array.from({ length: 3 }, (_, i) => ({ id: `p${i}`, label: "P".repeat(30), type: "number", default: 1 })),
+							levels: Array.from({ length: 6 }, (_, i) => ({
+								id: `l${i}`,
+								label: "L".repeat(30),
+								intensity: 5,
+								recovery: 2,
+							})),
+							metrics: Array.from({ length: 3 }, (_, i) => ({
+								id: `p${i}`,
+								label: "P".repeat(30),
+								type: "number",
+								default: 1,
+							})),
 						})
 					),
-					sources: Array.from({ length: 20 }, () => ({ id: randomUUID(), name: "N".repeat(100), author: "A".repeat(100), allowRepublish: true })),
+					sources: Array.from({ length: 20 }, () => ({
+						id: randomUUID(),
+						name: "N".repeat(100),
+						author: "A".repeat(100),
+						allowRepublish: true,
+					})),
 				})
 			);
 		const protocols = Array.from({ length: 20 }, (_, i) => big(`Big ${i}`));
@@ -800,7 +912,8 @@ describe("POST /api/sync: pull paging", () => {
 			// The page stops once it passes the limit: the last change may be the one that crossed it, so without it the
 			// page is within the limit, and a page that stopped early would be more than one change short of it.
 			expect(size(page.changes.slice(0, -1))).toBeLessThanOrEqual(SYNC_LIMITS.pullMaxBytes);
-			if (page.more) expect(size(page.changes)).toBeGreaterThan(SYNC_LIMITS.pullMaxBytes - 2 * oneChange);
+			if (page.more)
+				expect(size(page.changes)).toBeGreaterThan(SYNC_LIMITS.pullMaxBytes - 2 * oneChange);
 		}
 		const ids = pages.flatMap((p) => p.changes.map((c) => c.id));
 		expect(ids).toEqual(protocols.map((p) => p.id));
@@ -841,19 +954,28 @@ describe("POST /api/sync: body limit", () => {
 	it("413 payload_too_large for a body of 300 kB, and nothing is stored", async () => {
 		const user = await registerUser();
 		// No valid change is this big, so the body is invalid too: the limit answers before the schema does.
-		const change = protocolChange(randomUUID(), stampAt(BASE), protocolData({ description: "x".repeat(300_000) }));
+		const change = protocolChange(
+			randomUUID(),
+			stampAt(BASE),
+			protocolData({ description: "x".repeat(300_000) })
+		);
 		const body = { cursor: 0, changes: [change] };
 		expect(size(body)).toBeGreaterThan(300_000);
 		const res = await post(user, body);
 		expect(res.status).toBe(413);
-		expect(res.body).toEqual({ error: { code: "payload_too_large", message: "Request body too large" } });
+		expect(res.body).toEqual({
+			error: { code: "payload_too_large", message: "Request body too large" },
+		});
 		expect(await raw("protocols").countDocuments()).toBe(0);
 	});
 
 	it("the larger limit is for this path only: 150 kB to another endpoint is still 413", async () => {
 		const user = await registerUser();
 		// Sign-in keeps the default limit.
-		const res = await authed("post", "/api/auth/sign-in/email", user.token).send({ email: user.email, password: "c".repeat(150_000) });
+		const res = await authed("post", "/api/auth/sign-in/email", user.token).send({
+			email: user.email,
+			password: "c".repeat(150_000),
+		});
 		expect(res.status).toBe(413);
 		expect(res.body.error.code).toBe("payload_too_large");
 	});
@@ -869,15 +991,24 @@ describe("per-user scoping", () => {
 		const a = createDevice(ann, { now: at(0) });
 		const b = createDevice(bob, { now: at(10_000) });
 
-		await a.push([protocolChange("standard", a.stamp(), protocolData({ name: "Ann's standard" })), settingsChange(a.stamp(), "standard")]);
+		await a.push([
+			protocolChange("standard", a.stamp(), protocolData({ name: "Ann's standard" })),
+			settingsChange(a.stamp(), "standard"),
+		]);
 		// Bob's stamp is newer than Ann's, so if records were shared across users Bob would overwrite Ann's.
-		const res = await b.push([protocolChange("standard", b.stamp(), protocolData({ name: "Bob's standard" }))]);
+		const res = await b.push([
+			protocolChange("standard", b.stamp(), protocolData({ name: "Bob's standard" })),
+		]);
 		expect(res.accepted).toHaveLength(1);
 		expect(res.ignored).toEqual([]);
 
 		// Each pulls only their own records and revisions (counters are per user, so both start at 1).
 		expect(res.changes).toHaveLength(1);
-		expect(res.changes[0]).toMatchObject({ id: "standard", rev: 1, data: { name: "Bob's standard" } });
+		expect(res.changes[0]).toMatchObject({
+			id: "standard",
+			rev: 1,
+			data: { name: "Bob's standard" },
+		});
 		await a.pull();
 		expect(a.records.size).toBe(2);
 		expect(a.get("protocol", "standard").data.name).toBe("Ann's standard");
@@ -886,7 +1017,10 @@ describe("per-user scoping", () => {
 		// A tombstone from Bob doesn't touch Ann's either.
 		await b.push([tombstone("protocol", "standard", b.stamp())]);
 		await a.pull();
-		expect(a.get("protocol", "standard")).toMatchObject({ deleted: false, data: { name: "Ann's standard" } });
+		expect(a.get("protocol", "standard")).toMatchObject({
+			deleted: false,
+			data: { name: "Ann's standard" },
+		});
 
 		expect(await raw("protocols").countDocuments({ id: "standard" })).toBe(2);
 		expect(await raw("syncCounters").countDocuments()).toBe(2);
@@ -918,7 +1052,8 @@ describe("data model", () => {
 		data: { anything: true },
 		...overrides,
 	});
-	const byKey = (indexes, key) => indexes.find((i) => JSON.stringify(i.key) === JSON.stringify(key));
+	const byKey = (indexes, key) =>
+		indexes.find((i) => JSON.stringify(i.key) === JSON.stringify(key));
 
 	it("uses the collections protocols, entries, settings, syncCounters and publicProtocols", () => {
 		for (const [, Model, name] of records) expect(Model.collection.name).toBe(name);
@@ -979,7 +1114,9 @@ describe("data model", () => {
 		});
 
 		it("is strict: an unknown field throws", async () => {
-			await expect(SyncCounter.create({ userId: new mongoose.Types.ObjectId(), rev: 1, extra: 1 })).rejects.toThrow(/extra|strict/i);
+			await expect(
+				SyncCounter.create({ userId: new mongoose.Types.ObjectId(), rev: 1, extra: 1 })
+			).rejects.toThrow(/extra|strict/i);
 		});
 	});
 
@@ -990,9 +1127,21 @@ describe("data model", () => {
 			expect(byKey(indexes, { id: 1 })?.unique).toBe(true);
 			expect(byKey(indexes, { publishedAt: -1 })).toBeDefined();
 			expect(byKey(indexes, { authorId: 1 })).toBeDefined();
-			const published = { id: randomUUID(), authorId: new mongoose.Types.ObjectId(), author: "Ann", name: "N", description: "D", targets: [], sources: [], allowRepublish: true, publishedAt: new Date() };
+			const published = {
+				id: randomUUID(),
+				authorId: new mongoose.Types.ObjectId(),
+				author: "Ann",
+				name: "N",
+				description: "D",
+				targets: [],
+				sources: [],
+				allowRepublish: true,
+				publishedAt: new Date(),
+			};
 			await PublicProtocol.create(published);
-			await expect(PublicProtocol.create({ ...published, authorId: new mongoose.Types.ObjectId() })).rejects.toMatchObject({ code: 11000 });
+			await expect(
+				PublicProtocol.create({ ...published, authorId: new mongoose.Types.ObjectId() })
+			).rejects.toMatchObject({ code: 11000 });
 		});
 	});
 });
@@ -1007,7 +1156,16 @@ describe("a push is one transaction", () => {
 	 */
 	function failAfterFirstWrite(Model) {
 		const collection = Model.collection;
-		const writes = ["insertOne", "insertMany", "updateOne", "updateMany", "replaceOne", "findOneAndUpdate", "findOneAndReplace", "bulkWrite"];
+		const writes = [
+			"insertOne",
+			"insertMany",
+			"updateOne",
+			"updateMany",
+			"replaceOne",
+			"findOneAndUpdate",
+			"findOneAndReplace",
+			"bulkWrite",
+		];
 		const spies = [];
 		let calls = 0;
 		for (const name of writes) {
@@ -1104,7 +1262,9 @@ describe("POST /api/sync: clamped stamps", () => {
 		try {
 			// Device A's clock is 1 hour fast.
 			now.mockReturnValue(t);
-			const x = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 0, FAST), { level: entryLevel(1) });
+			const x = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 0, FAST), {
+				level: entryLevel(1),
+			});
 			const first = await post(user, { cursor: 0, changes: [x] });
 			expect(first.body.accepted).toEqual([refOf(x)]);
 
@@ -1120,7 +1280,13 @@ describe("POST /api/sync: clamped stamps", () => {
 			const retry = await post(user, { cursor: 0, changes: [x] });
 			expect(retry.body.accepted).toEqual([]);
 			expect(retry.body.ignored).toEqual([refOf(x)]);
-			expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: y.hlc, rev: 2, data: expect.objectContaining({ level: entryLevel(2) }) })]);
+			expect(retry.body.changes).toEqual([
+				expect.objectContaining({
+					hlc: y.hlc,
+					rev: 2,
+					data: expect.objectContaining({ level: entryLevel(2) }),
+				}),
+			]);
 		} finally {
 			now.mockRestore();
 		}
@@ -1133,16 +1299,25 @@ describe("POST /api/sync: clamped stamps", () => {
 		try {
 			now.mockReturnValue(t);
 			// Stored first: a stamp at the clamp limit.
-			const kept = entryChange(day(0), TARGET, stampAt(t + 60_000, 5, "cccccccccccccccc"), { level: entryLevel(1) });
+			const kept = entryChange(day(0), TARGET, stampAt(t + 60_000, 5, "cccccccccccccccc"), {
+				level: entryLevel(1),
+			});
 			await pushOnly(user, [kept]);
 			// An hour fast, but clamped below the stored stamp: ignored.
-			const x = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 0, FAST), { level: entryLevel(2) });
+			const x = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 0, FAST), {
+				level: entryLevel(2),
+			});
 			expect((await post(user, { cursor: 0, changes: [x] })).body.ignored).toEqual([refOf(x)]);
 			// Later, its clamp would pass the stored stamp; it's still the same change, so it stays ignored.
 			now.mockReturnValue(t + 30_000);
 			const retry = await post(user, { cursor: 0, changes: [x] });
 			expect(retry.body.ignored).toEqual([refOf(x)]);
-			expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: kept.hlc, data: expect.objectContaining({ level: entryLevel(1) }) })]);
+			expect(retry.body.changes).toEqual([
+				expect.objectContaining({
+					hlc: kept.hlc,
+					data: expect.objectContaining({ level: entryLevel(1) }),
+				}),
+			]);
 		} finally {
 			now.mockRestore();
 		}
@@ -1155,19 +1330,31 @@ describe("POST /api/sync: clamped stamps", () => {
 		try {
 			now.mockReturnValue(t);
 			// Clamped, both get the same wall time, and the older one has the larger counter.
-			const older = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 3, FAST), { level: entryLevel(1) });
-			const newer = entryChange(day(0), TARGET, stampAt(t + 3_600_005, 0, FAST), { level: entryLevel(2) });
+			const older = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 3, FAST), {
+				level: entryLevel(1),
+			});
+			const newer = entryChange(day(0), TARGET, stampAt(t + 3_600_005, 0, FAST), {
+				level: entryLevel(2),
+			});
 			const forward = await post(user, { cursor: 0, changes: [older, newer] });
 			expect(forward.body.accepted).toEqual([refOf(older), refOf(newer)]);
-			expect(forward.body.changes).toEqual([expect.objectContaining({ data: expect.objectContaining({ level: entryLevel(2) }) })]);
+			expect(forward.body.changes).toEqual([
+				expect.objectContaining({ data: expect.objectContaining({ level: entryLevel(2) }) }),
+			]);
 
 			const other = day(1);
-			const a = entryChange(other, TARGET, stampAt(t + 3_600_005, 0, FAST), { level: entryLevel(3) });
-			const b = entryChange(other, TARGET, stampAt(t + 3_600_000, 3, FAST), { level: entryLevel(4) });
+			const a = entryChange(other, TARGET, stampAt(t + 3_600_005, 0, FAST), {
+				level: entryLevel(3),
+			});
+			const b = entryChange(other, TARGET, stampAt(t + 3_600_000, 3, FAST), {
+				level: entryLevel(4),
+			});
 			const backward = await post(user, { cursor: 0, changes: [a, b] });
 			expect(backward.body.accepted).toEqual([refOf(a)]);
 			expect(backward.body.ignored).toEqual([refOf(b)]);
-			expect(backward.body.changes.find((c) => c.id.startsWith(other)).data.level.intensity).toBe(3);
+			expect(backward.body.changes.find((c) => c.id.startsWith(other)).data.level.intensity).toBe(
+				3
+			);
 		} finally {
 			now.mockRestore();
 		}
@@ -1189,7 +1376,12 @@ describe("POST /api/sync: clamped stamps", () => {
 		const retry = await post(user, { cursor: 0, changes });
 		expect(retry.body.accepted).toEqual([]);
 		expect(retry.body.ignored).toEqual(changes.map(refOf));
-		expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: y.hlc, data: expect.objectContaining({ level: entryLevel(9) }) })]);
+		expect(retry.body.changes).toEqual([
+			expect.objectContaining({
+				hlc: y.hlc,
+				data: expect.objectContaining({ level: entryLevel(9) }),
+			}),
+		]);
 	}
 
 	it("a retried request whose older clamped edit was dropped in favour of a newer one leaves a newer edit alone", async () => {
@@ -1197,8 +1389,12 @@ describe("POST /api/sync: clamped stamps", () => {
 		const t = Date.now();
 		const now = vi.spyOn(Date, "now");
 		try {
-			const x2 = entryChange(day(0), TARGET, stampAt(t + 3_600_005, 0, FAST), { level: entryLevel(2) });
-			const x1 = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 3, FAST), { level: entryLevel(1) });
+			const x2 = entryChange(day(0), TARGET, stampAt(t + 3_600_005, 0, FAST), {
+				level: entryLevel(2),
+			});
+			const x1 = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 3, FAST), {
+				level: entryLevel(1),
+			});
 			await retryAfterNewerEdit(user, t, now, [x2, x1]);
 		} finally {
 			now.mockRestore();
@@ -1210,7 +1406,11 @@ describe("POST /api/sync: clamped stamps", () => {
 		const t = Date.now();
 		const now = vi.spyOn(Date, "now");
 		try {
-			const edits = Array.from({ length: 21 }, (_, i) => entryChange(day(0), TARGET, stampAt(t + 3_600_000 + i, 0, FAST), { level: entryLevel(i % 10) }));
+			const edits = Array.from({ length: 21 }, (_, i) =>
+				entryChange(day(0), TARGET, stampAt(t + 3_600_000 + i, 0, FAST), {
+					level: entryLevel(i % 10),
+				})
+			);
 			await retryAfterNewerEdit(user, t, now, edits);
 		} finally {
 			now.mockRestore();

@@ -13,7 +13,7 @@ const COVERED = [
 	"ALL /api/auth/sign-out",
 	"ALL /api/auth/get-session",
 	"ALL /api/auth/delete-user",
-	"POST /api/sync", // sync.test.js 
+	"POST /api/sync", // sync.test.js
 	"GET /api/library", // library.test.js
 	"POST /api/library",
 ];

@@ -4,7 +4,7 @@
 // Exceptions are declared per test with the `allowConsole` option and must link an issue:
 //   test.use({ allowConsole: [{ pattern: /destructure/, issue: "https://github.com/…/issues/54" }] });
 // `pattern` is a RegExp matched against the message text. An entry without an `issue` URL is rejected.
-import { expect, test as base } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 
 // The one built-in exception: when an API call answers 4xx/5xx, Chromium logs "Failed to load resource: the server
 // responded with a status of 404 (Not Found)" as a console error. That line is the browser's network log, not app
@@ -26,7 +26,10 @@ function isApiUrl(url) {
  */
 export function watchConsole(page, allowConsole = []) {
 	for (const entry of allowConsole) {
-		if (!(entry.pattern instanceof RegExp) || !/^https:\/\/github\.com\/.+\/issues\/\d+$/.test(entry.issue ?? "")) {
+		if (
+			!(entry.pattern instanceof RegExp) ||
+			!/^https:\/\/github\.com\/.+\/issues\/\d+$/.test(entry.issue ?? "")
+		) {
 			throw new Error("allowConsole entries need a RegExp `pattern` and an `issue` URL");
 		}
 	}

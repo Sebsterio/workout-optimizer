@@ -3,12 +3,12 @@
 //
 // No .env or secrets: every variable the server reads is set here, and dotenv never overrides a variable that is
 // already set. Run `npm run client-build` first.
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -27,7 +27,9 @@ const dbPath = path.join(tmpdir(), `workout-optimizer-e2e-${port}-${checkout}`);
 try {
 	rmSync(dbPath, { recursive: true, force: true });
 } catch (err) {
-	console.error(`e2e server: can't empty ${dbPath} (${err.code}). Is an earlier e2e mongod still running?`);
+	console.error(
+		`e2e server: can't empty ${dbPath} (${err.code}). Is an earlier e2e mongod still running?`
+	);
 	process.exit(1);
 }
 mkdirSync(dbPath, { recursive: true });

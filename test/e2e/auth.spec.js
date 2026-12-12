@@ -12,13 +12,18 @@ const SESSION_COOKIE = /session_token/;
 async function expectNoTokenInStorage(account) {
 	const cookie = (await account.cookies()).find((c) => SESSION_COOKIE.test(c.name));
 	expect(cookie, "a session cookie").toBeDefined();
-	const secrets = new Set([cookie.value, decodeURIComponent(cookie.value), decodeURIComponent(cookie.value).split(".")[0]]);
+	const secrets = new Set([
+		cookie.value,
+		decodeURIComponent(cookie.value),
+		decodeURIComponent(cookie.value).split(".")[0],
+	]);
 
 	const storage = await account.storage();
 	for (const area of [storage.local, storage.session]) {
 		for (const [key, value] of Object.entries(area)) {
 			expect(key.toLowerCase(), `storage key ${key}`).not.toContain("token");
-			for (const secret of secrets) expect(value, `value of storage key ${key}`).not.toContain(secret);
+			for (const secret of secrets)
+				expect(value, `value of storage key ${key}`).not.toContain(secret);
 			expect(value, `value of storage key ${key}`).not.toMatch(/"token"\s*:/);
 		}
 	}
@@ -37,7 +42,9 @@ async function expectHttpOnlySession(account) {
 	expect(await account.scriptVisibleCookies()).not.toMatch(SESSION_COOKIE);
 }
 
-test("the session is an httpOnly cookie with no token in storage; sign-out and account deletion end it", async ({ page }) => {
+test("the session is an httpOnly cookie with no token in storage; sign-out and account deletion end it", async ({
+	page,
+}) => {
 	const api = new ApiLog(page);
 	const app = new App(page);
 	const account = new AccountPage(page);
@@ -74,7 +81,9 @@ test("the session is an httpOnly cookie with no token in storage; sign-out and a
 	await account.openDeleteForm();
 	const beforeDelete = api.mark();
 	await account.confirmDelete(user.password);
-	expect((await api.waitFor("POST", "/api/auth/delete-user", { after: beforeDelete })).status).toBe(200);
+	expect((await api.waitFor("POST", "/api/auth/delete-user", { after: beforeDelete })).status).toBe(
+		200
+	);
 	await account.expectChoices();
 	await page.reload();
 	await account.expectChoices();
@@ -84,7 +93,9 @@ test("the session is an httpOnly cookie with no token in storage; sign-out and a
 	// ... and the deleted user can't sign in again
 	const beforeLogin = api.mark();
 	await account.login(user);
-	expect((await api.waitFor("POST", "/api/auth/sign-in/email", { after: beforeLogin })).status).toBe(401);
+	expect(
+		(await api.waitFor("POST", "/api/auth/sign-in/email", { after: beforeLogin })).status
+	).toBe(401);
 	await expect(app.alertText()).toBeVisible();
 	await expect(app.header).toHaveCount(0);
 });

@@ -10,7 +10,9 @@ import { ProtocolsPage } from "./pages/protocols.js";
 // (playwright.config.mjs doesn't reuse one).
 test.describe.configure({ mode: "serial" });
 
-test("P-11: the public list before anything is published: the API answers 200 with an empty list and no alert shows", async ({ page }) => {
+test("P-11: the public list before anything is published: the API answers 200 with an empty list and no alert shows", async ({
+	page,
+}) => {
 	const api = new ApiLog(page);
 	const app = new App(page);
 	const account = new AccountPage(page);
@@ -29,7 +31,9 @@ test("P-11: the public list before anything is published: the API answers 200 wi
 	await expect(app.alertText()).toHaveCount(0);
 });
 
-test("P-9, P-12, P-13, P-31: publish a protocol, find it under Public with its author, view it and save it", async ({ page }) => {
+test("P-9, P-12, P-13, P-31: publish a protocol, find it under Public with its author, view it and save it", async ({
+	page,
+}) => {
 	const stamp = Date.now();
 	const protocolName = `Published ${stamp}`;
 

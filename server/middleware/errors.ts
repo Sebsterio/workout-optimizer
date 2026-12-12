@@ -1,7 +1,6 @@
 // One error handler for the whole API. Every failure answers { error: { code, message } } with a message that is ours;
 // stack traces, Mongoose and MongoDB messages stay in the log (with the request id) and never reach the client.
 // Validation failures (400) add `fields`: the failing paths, never the values.
-
 import type { ErrorCode } from "@workout-optimizer/shared";
 import type { NextFunction, Request, Response } from "express";
 
@@ -51,14 +50,19 @@ function describe(err: unknown): Described {
 	if (e.name === "ValidationError" || e.name === "CastError") {
 		const paths = e.name === "ValidationError" ? Object.keys(e.errors ?? {}) : [e.path];
 		const fields = paths.filter(Boolean).sort().join(", ");
-		return { status: 400, code: "bad_request", message: fields ? `Invalid fields: ${fields}` : "Invalid request data" };
+		return {
+			status: 400,
+			code: "bad_request",
+			message: fields ? `Invalid fields: ${fields}` : "Invalid request data",
+		};
 	}
 	// express.json (body-parser): the errors it raises carry a `type`.
 	if (e.type === "entity.too.large") {
 		return { status: 413, code: "payload_too_large", message: "Request body too large" };
 	}
 	const status = e.status ?? e.statusCode;
-	if (status === 415) return { status, code: "unsupported_media_type", message: "Unsupported media type" };
+	if (status === 415)
+		return { status, code: "unsupported_media_type", message: "Unsupported media type" };
 	if (typeof e.type === "string" && status === 400) {
 		return { status: 400, code: "bad_request", message: "Invalid request body" };
 	}

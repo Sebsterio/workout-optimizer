@@ -1,7 +1,17 @@
 // The hybrid logical clock (M4 step 9, ADR 0020): stamp format, the clock's rules, the server's clamp and the newer-than
 // check. Spike A's clock-skew scenario 6 is at the end, at unit level; the API-level scenarios are in test/api/sync.test.js.
+import {
+	HLC_MAX_DRIFT_MS,
+	Hlc,
+	clampHlc,
+	createClock,
+	formatHlc,
+	isNewer,
+	mergeHlc,
+	nextHlc,
+	parseHlc,
+} from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
-import { HLC_MAX_DRIFT_MS, Hlc, clampHlc, createClock, formatHlc, isNewer, mergeHlc, nextHlc, parseHlc } from "@workout-optimizer/shared";
 
 const NODE_A = "0123456789abcdef";
 const NODE_B = "fedcba9876543210";
@@ -22,8 +32,12 @@ function clockAt(node: string, start: number) {
 
 describe("formatHlc and parseHlc", () => {
 	it("formats the documented example: wall to 15 digits, counter to 5", () => {
-		expect(formatHlc({ wall: 1_796_358_870_123, counter: 2, node: "9f3c1a7be2d04c55" })).toBe("001796358870123:00002:9f3c1a7be2d04c55");
-		expect(formatHlc({ wall: 0, counter: 0, node: NODE_A })).toBe(`000000000000000:00000:${NODE_A}`);
+		expect(formatHlc({ wall: 1_796_358_870_123, counter: 2, node: "9f3c1a7be2d04c55" })).toBe(
+			"001796358870123:00002:9f3c1a7be2d04c55"
+		);
+		expect(formatHlc({ wall: 0, counter: 0, node: NODE_A })).toBe(
+			`000000000000000:00000:${NODE_A}`
+		);
 	});
 
 	it("accepts the largest parts", () => {
@@ -264,7 +278,9 @@ describe("clampHlc", () => {
 
 	it("one millisecond past the limit is cut back", () => {
 		const hlc = formatHlc({ wall: server + 60_001, counter: 2, node: NODE_A });
-		expect(clampHlc(hlc, server)).toBe(formatHlc({ wall: server + 60_000, counter: 2, node: NODE_A }));
+		expect(clampHlc(hlc, server)).toBe(
+			formatHlc({ wall: server + 60_000, counter: 2, node: NODE_A })
+		);
 	});
 
 	it("a wall exactly at the limit, within it, or in the past is returned unchanged", () => {
@@ -276,7 +292,9 @@ describe("clampHlc", () => {
 
 	it("takes the limit as a third argument", () => {
 		const hlc = formatHlc({ wall: server + 10_000, counter: 1, node: NODE_A });
-		expect(clampHlc(hlc, server, 5000)).toBe(formatHlc({ wall: server + 5000, counter: 1, node: NODE_A }));
+		expect(clampHlc(hlc, server, 5000)).toBe(
+			formatHlc({ wall: server + 5000, counter: 1, node: NODE_A })
+		);
 		expect(clampHlc(hlc, server, 10_000)).toBe(hlc);
 	});
 });
@@ -490,7 +508,11 @@ describe("createClock on top of nextHlc and mergeHlc", () => {
 			const now = T + ((seed >> 8) % 61) - 30;
 			set(now);
 			if ((seed >> 4) % 3 === 0) {
-				const remote = formatHlc({ wall: T + ((seed >> 12) % 81) - 40, counter: (seed >> 6) % 20, node: NODE_B });
+				const remote = formatHlc({
+					wall: T + ((seed >> 12) % 81) - 40,
+					counter: (seed >> 6) % 20,
+					node: NODE_B,
+				});
 				clock.receive(remote);
 				last = mergeHlc(last, remote, NODE_A, now);
 			} else {
