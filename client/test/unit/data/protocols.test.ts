@@ -2,10 +2,10 @@
 //
 // Contract these tests fix:
 //   @/data/protocols.ts
-//     saveProtocol(id, data: ProtocolData, database = db, options = {}): Promise<void>
+//     saveProtocol(id, data: ProtocolData, database = db): Promise<void>
 //     deleteProtocol(id, database = db, options = {}): Promise<void>   tombstone; if it was the current protocol, switches
 //                                                              (see below) in the same transaction. The options
-//                                                              (`deleteData`, `deleteEntriesOf`) are tested in entry-model.test.ts
+//                                                              (`deleteData`) are tested in entry-model.test.ts
 //     setCurrentProtocol(id, database = db): Promise<void>      writes the settings record { currentProtocolId: id }
 //     duplicateProtocol(id, database = db): Promise<string>     the new protocol's id (a UUID)
 //     saveLibraryProtocol(pub: PublicProtocol, database = db): Promise<void>
