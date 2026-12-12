@@ -1,0 +1,34 @@
+{
+	// Matches the project's own tooling (CLAUDE.md, "Commands"), so the editor and `npm run lint` agree.
+	// Open the repository root: one ESLint flat config (eslint.config.js) covers server/, client/ and shared/.
+
+	/// TypeScript: the workspace's version, with the editor's checks on (strict, as `npm run typecheck`)
+	"typescript.tsdk": "node_modules/typescript/lib",
+	"typescript.enablePromptUseWorkspaceTsdk": true,
+
+	/// ESLint (flat config at the root) and stylelint (client/.stylelintrc.js, found next to the styles)
+	"eslint.workingDirectories": [{ "mode": "auto" }],
+	"eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+	"stylelint.validate": ["css", "scss"],
+	"css.validate": false,
+	"scss.validate": false,
+
+	/// Prettier: the client's config, on code only, never on docs (CLAUDE.md)
+	// configPath applies everywhere, server/ and shared/ included, so no config search is needed
+	"prettier.requireConfig": false,
+	"prettier.configPath": "client/.prettierrc.js",
+	"prettier.ignorePath": "client/.prettierignore",
+	"editor.formatOnSave": false,
+	"[javascript][javascriptreact][typescript][typescriptreact]": {
+		"editor.defaultFormatter": "esbenp.prettier-vscode",
+		"editor.formatOnSave": true
+	},
+	"[markdown]": {
+		"editor.formatOnSave": false,
+		"editor.wordWrap": "on"
+	},
+
+	/// Tabs, as Prettier writes them
+	"editor.insertSpaces": false,
+	"editor.tabSize": 2
+}

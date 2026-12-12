@@ -15,7 +15,7 @@ const LONE_SURROGATE = /\p{Surrogate}/gu; // in unicode mode a pair is one code 
  * no lone surrogates, so a save can't fail on them. `multiline` text (descriptions and notes) keeps line feeds and tabs;
  * there a carriage return before a line feed goes, and a lone one becomes a line feed.
  */
-export function cleanText(
+export function cleanInput(
 	text: string,
 	{ multiline = false }: { multiline?: boolean } = {}
 ): string {

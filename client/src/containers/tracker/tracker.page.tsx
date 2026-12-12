@@ -1,5 +1,6 @@
 import { useEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
+import { DATA_LIMITS } from "@workout-optimizer/shared";
 import type { EntryData } from "@workout-optimizer/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -10,7 +11,7 @@ import { visibleTargets } from "./tracker.utils";
 
 // No recovery lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
 // every recovery that reaches into the table.
-const MAX_RECOVERY_DAYS = 14;
+const MAX_RECOVERY_DAYS = DATA_LIMITS.recovery;
 
 const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 	const [cols, setCols] = useState(0); // N of cols loaded

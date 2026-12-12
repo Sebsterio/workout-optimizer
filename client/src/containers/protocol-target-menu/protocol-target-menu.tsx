@@ -7,10 +7,10 @@ import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, Heading, Menu, Row, Stack } from "@/components";
-import { cleanText } from "@/utils/text";
+import { cleanInput } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
-import { validateTarget } from "./protocol-target-menu.utils";
+import { renewRetypedIds, validateTarget } from "./protocol-target-menu.utils";
 import type { Level, Metric } from "./protocol-target-menu.utils";
 
 /** Everything a tab can use; each tab's component takes the part it needs. */
@@ -95,7 +95,14 @@ const ProtocolTargetMenu = ({
 		// The id stays, so the target's entries stay with it. The fields the menu doesn't edit (hidden) come from the
 		// target as saved now, so a Hide made meanwhile (another tab, a sync) isn't undone
 		const live = protocol.targets.find((f) => f.id === target.id) ?? target;
-		const newTarget: Target = { ...live, name, levels, metrics, icon };
+		const newTarget: Target = {
+			...live,
+			name,
+			levels,
+			// Against the target as saved now: a type change synced meanwhile is overwritten, as the whole target is
+			metrics: renewRetypedIds(live.metrics, metrics),
+			icon,
+		};
 		if (description) newTarget.description = description;
 		else delete newTarget.description;
 		if (isNew && protocol.targets.length >= MAX_TARGETS)
@@ -109,7 +116,7 @@ const ProtocolTargetMenu = ({
 	};
 
 	// Uniqueness is checked at Save (P-25), so a name can grow through another target's name ("arms" to "arms 2")
-	const handleEditName = (val: string) => setName(cleanText(val));
+	const handleEditName = (val: string) => setName(cleanInput(val));
 
 	const isTabActive = (aTab: Tab) => aTab === tab;
 
@@ -143,7 +150,7 @@ const ProtocolTargetMenu = ({
 				name,
 				handleEditName,
 				description,
-				setDescription: (text) => setDescription(cleanText(text, { multiline: true })),
+				setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
 				icon,
 				setIcon,
 				metrics,

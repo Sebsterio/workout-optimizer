@@ -1,3 +1,4 @@
+import { DATA_LIMITS } from "@workout-optimizer/shared";
 import type { ProtocolData, PublicProtocol } from "@workout-optimizer/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 
@@ -6,6 +7,7 @@ import { truncate } from "@/utils/text";
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { importedTargetId } from "./ids.ts";
+import { COPY_SUFFIX } from "./protocol-targets.ts";
 import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
 import { putEntry, putProtocol, putSettings, write } from "./write.ts";
@@ -13,10 +15,8 @@ import { putEntry, putProtocol, putSettings, write } from "./write.ts";
 export type SavedProtocol = ProtocolData & { id: string };
 type Source = ProtocolData["sources"][number];
 
-const COPY_SUFFIX = " (copy)";
-
-/** A source list holds at most this many sources (shared/src/sync.ts, P-14). */
-const MAX_SOURCES = 20;
+/** A source list holds at most this many sources (P-14). */
+const MAX_SOURCES = DATA_LIMITS.sources;
 
 const byName = (a: SavedProtocol, b: SavedProtocol) => a.name.localeCompare(b.name);
 
@@ -109,7 +109,7 @@ export const duplicateProtocol = (id: string, database: AppDatabase = db) =>
 		if (!source?.data) throw new Error(`Protocol ${id} not found`);
 		const copyId = crypto.randomUUID();
 		// The name must stay within the schema's 100 characters
-		const base = truncate(source.data.name, 100 - COPY_SUFFIX.length);
+		const base = truncate(source.data.name, DATA_LIMITS.protocolName - COPY_SUFFIX.length);
 		await putProtocol(database, copyId, {
 			...source.data,
 			name: base + COPY_SUFFIX,

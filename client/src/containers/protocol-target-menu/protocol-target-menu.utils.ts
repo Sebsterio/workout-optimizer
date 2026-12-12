@@ -1,7 +1,8 @@
 import { newLocalId } from "@/data/ids";
 import type { Target } from "@/data/protocol-targets";
+import { DATA_LIMITS } from "@workout-optimizer/shared";
 
-import { cleanText } from "@/utils/text";
+import { cleanInput } from "@/utils/text";
 
 export type Level = Target["levels"][number];
 export type Metric = Target["metrics"][number];
@@ -12,14 +13,14 @@ export type InputValue = string | number | boolean;
 
 // What the sync accepts for a target (shared/src/sync.ts); a target over these would be rejected for good.
 export const LIMITS = {
-	name: 50,
-	description: 1000,
-	label: 30,
-	levels: 6,
-	metrics: 3,
-	intensity: 10,
-	recovery: 14,
-	metricValue: 999,
+	name: DATA_LIMITS.targetName,
+	description: DATA_LIMITS.targetDescription,
+	label: DATA_LIMITS.label,
+	levels: DATA_LIMITS.levels,
+	metrics: DATA_LIMITS.metrics,
+	intensity: DATA_LIMITS.intensity,
+	recovery: DATA_LIMITS.recovery,
+	metricValue: DATA_LIMITS.value,
 };
 
 export const isUnique = <T extends object>(val: unknown, arr: T[], propName: keyof T) =>
@@ -43,7 +44,7 @@ export const getValueFromInput = (type: string, checked: boolean, value: string)
 			? Number.isFinite(Number(value))
 				? Number(value)
 				: 0
-			: cleanText(value);
+			: cleanInput(value);
 
 // A number metric's default is a whole number from 0 to 999, like the values in lines (P-27, M-4)
 export const clampMetricDefault = (value: InputValue): InputValue =>
@@ -90,6 +91,17 @@ export const withType = (metric: Metric, type: Metric["type"]): Metric =>
 	type === "checkbox"
 		? { id: metric.id, label: metric.label, type, default: false }
 		: { id: metric.id, label: metric.label, type, default: 1 };
+
+/**
+ * The edited metrics, where a metric whose type differs from its saved version gets a new id, so the values stored
+ * under the old type count as a removed metric's (P-27, M-21). Compared at Save, so switching a type and back keeps
+ * the id.
+ */
+export const renewRetypedIds = (saved: Metric[], edited: Metric[]): Metric[] =>
+	edited.map((metric) => {
+		const before = saved.find((m) => m.id === metric.id);
+		return before && before.type !== metric.type ? { ...metric, id: newLocalId() } : metric;
+	});
 
 // Whether a list of names, compared as the records store them (trimmed), repeats one
 const hasRepeat = (names: string[]) => new Set(names.map((n) => n.trim())).size < names.length;
