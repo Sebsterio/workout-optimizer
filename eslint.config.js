@@ -97,8 +97,14 @@ export default defineConfig([
 				...baseRestrictedSyntax,
 				{
 					selector:
-						"CallExpression[callee.property.name=/^(locator|getByRole|getByText|getByLabel|getByTestId|getByPlaceholder|getByAltText|getByTitle)$/]",
+						"CallExpression[callee.property.name=/^(locator|getByRole|getByText|getByLabel|getByTestId|getByPlaceholder|getByAltText|getByTitle|frameLocator|waitForSelector|\\$|\\$\\$|\\$eval|\\$\\$eval)$/]",
 					message: "Selectors belong in a page object (test/e2e/pages/), not in a spec.",
+				},
+				{
+					selector:
+						"CallExpression[callee.object.name='page'][callee.property.name=/^(click|dblclick|fill|type|press|check|uncheck|hover|tap|focus|selectOption|textContent|innerText|inputValue|getAttribute|is[A-Z]\\w*)$/]",
+					message:
+						"A page-level call with a selector belongs in a page object (test/e2e/pages/), not in a spec.",
 				},
 			],
 		},
