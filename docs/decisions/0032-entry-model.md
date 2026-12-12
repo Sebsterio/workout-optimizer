@@ -74,7 +74,8 @@ EntryLevel = {
   checkbox stores nothing *(derived)*.
 - **A line keeps the values of metrics removed later** (M-21), stored but not shown, until its entry is saved again.
   Save writes only the values of the current protocol's metrics, so a line holds at most 3 values, like a target's
-  metrics (P-27; user, 2026-12-05). Untouched
+  metrics (P-27; user, 2026-12-05). ~~A value that another protocol's copy of the target still uses goes too.~~
+  *(Superseded by [0033](0033-targets-per-protocol.md): no other protocol holds the target.)* Untouched
   entries, their cells and their tails don't change. This closes #128, which proposed a cap of 4, the metric cap then.
 - **The level is a snapshot** (M-21). Tapping a level (M-12) writes the level's id and its current intensity and
   recovery; saving Custom (M-15) writes the two numbers and no id. Other writes keep the snapshot as stored: Duplicate
@@ -84,8 +85,8 @@ EntryLevel = {
     planned level, custom or not, stays planned after its day (M-12; *derived*).
   - The modal marks the selected level by `levelId` (M-21), so two levels with equal intensities can't both look
     selected.
-  - When the target has no level with that id (deleted later), the modal shows the level as Custom, prefilled with its
-    snapshot. Saving without changes keeps it as stored, `levelId` included (user, 2026-12-05). *(The original reason,
+  - When the target has no level with that id (deleted later, or copied from another target, D-2), the modal shows
+    the level as Custom, prefilled with its snapshot. Saving without changes keeps it as stored, `levelId` included (user, 2026-12-05). *(The original reason,
     that the same target in another protocol might still have that level, went with
     [0033](0033-targets-per-protocol.md).)*
 - **No level is `null`,** never intensity 0: intensity 0 is a valid level (P-28).
@@ -238,4 +239,5 @@ then the shapes in #161.
 - From M5 on, any change to these shapes needs a migration.
 - #164 corrects PRODUCT.md's description of the old log entry.
 - A snapshot keeps its `levelId` even when the current protocol no longer has that level, so switching to a protocol
-  that still has it shows it selected again.
+  that still has it shows it selected again. *(Superseded by [0033](0033-targets-per-protocol.md): no other protocol
+  holds the target, so the `levelId` is kept only to record what was logged.)*

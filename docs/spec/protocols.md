@@ -50,7 +50,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-13** Save imports the protocol as an ordinary private protocol, edited in place like any other. It keeps the
   published copy's id, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy on the first edit,
   only to avoid changing another user's protocol, which the immutable library copies now prevent)* Every target gets a
-  new id, so the import shares no history with another protocol (P-5; user, 2026-12-12).
+  new id, so the import shares no history with another protocol (P-5; user, 2026-12-12). The new ids are derived from
+  the published copy, so importing the same copy gives the same ids on every device, and their entries merge when they
+  sync (user, 2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)).
 
 ## Sources
 - **P-14** A protocol keeps a list of its sources: each protocol it was imported from, with that protocol's name and
@@ -85,7 +87,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
   |---|---|---|
   | Cancel | unchanged | unchanged |
   | Hide | stays in the protocol, hidden (P-22) | kept, in statistics |
-  | Archive | leaves the protocol for good | kept, in statistics |
+  | Archive | leaves the protocol; it returns only when the same library copy is imported again (P-13), or with the starter protocol (P-8) | kept, in statistics |
   | Delete | leaves the protocol | deleted |
 
 - **P-22** A hidden target isn't shown in the tracker and isn't published (P-31). Duplicating its protocol keeps it
