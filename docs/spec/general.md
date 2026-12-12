@@ -23,7 +23,7 @@ spec; before it, the code said program, field, param and log entry).
 |---|---|---|
 | Protocol | A named collection of targets. A user can keep several; one is current, and the tracker shows its targets. | `ProtocolData`, `SavedProtocol` |
 | Starter protocol | The built-in protocol (id `standard`) that the app saves on first start ([P-8](protocols.md)). | `starter-protocol.ts` |
-| Target | One item of a protocol, shown as one tracker row. It can stand for a body part (arms), a muscle group (chest, core), a type of activity (cardio, yoga) or a specific exercise (squats). It has a name, an optional description, an icon, metrics and levels. | `Target`, `targetId` |
+| Target | One item of a protocol, and of that protocol only ([P-5](protocols.md)), shown as one tracker row. It can stand for a body part (arms), a muscle group (chest, core), a type of activity (cardio, yoga) or a specific exercise (squats). It has a name, an optional description, an icon, metrics and levels. | `Target`, `targetId` |
 | Hidden target | A target kept in its protocol but not shown in the tracker, and restorable ([P-22](protocols.md)). | `hidden` |
 | Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | none (not in the protocol) |
 | Sources | The protocols a protocol was imported from, with their authors; not editable ([P-14](protocols.md)). | `sources` |

@@ -11,15 +11,16 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-3** Each protocol shows Activate, Edit, Duplicate and Delete. The current protocol is highlighted, and its
   Activate is disabled. *(today)*
 - **P-4** Activate makes the protocol current, and the tracker then shows its targets (T-4).
-- **P-5** Duplicate saves a copy named "<name> (copy)", which doesn't become current. The copy keeps the target ids, so
-  both protocols share each target's history (P-13), and it inherits the sources (P-14).
+- **P-5** Duplicate saves a copy named "<name> (copy)", which doesn't become current. Every target in the copy gets a
+  new id, so the copy starts with no history: each protocol's targets are its own, even when they are identical (user,
+  2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)). The copy inherits the sources (P-14).
 - **P-6** Delete asks for confirmation, with three choices:
 
   | Choice | Protocol | Entries of its targets |
   |---|---|---|
   | Cancel | kept | unchanged |
   | Delete protocol, keep data | deleted; its targets are archived (P-21) | kept, in statistics |
-  | Delete protocol and data | deleted | deleted, except those of targets that another saved protocol still holds *(derived)* |
+  | Delete protocol and data | deleted | deleted |
 
 - **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
   starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
@@ -45,8 +46,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   the targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
   protocol current and goes to the Private list. *(today, except the sources)*
 - **P-13** Save imports the protocol as an ordinary private protocol, edited in place like any other. It keeps the
-  published copy's id and its target ids, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy
-  on the first edit, only to avoid changing another user's protocol, which the immutable library copies now prevent)*
+  published copy's id, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy on the first edit,
+  only to avoid changing another user's protocol, which the immutable library copies now prevent)* Every target gets a
+  new id, so the import shares no history with another protocol (P-5; user, 2026-12-12).
 
 ## Sources
 - **P-14** A protocol keeps a list of its sources: each protocol it was imported from, with that protocol's name and
@@ -77,8 +79,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   |---|---|---|
   | Cancel | unchanged | unchanged |
   | Hide | stays in the protocol, hidden (P-22) | kept, in statistics |
-  | Archive | leaves the protocol; it returns only if a protocol holding it is imported again | kept, in statistics |
-  | Delete | leaves the protocol | deleted, unless another saved protocol still holds the target *(derived)* |
+  | Archive | leaves the protocol for good | kept, in statistics |
+  | Delete | leaves the protocol | deleted |
 
 - **P-22** A hidden target isn't shown in the tracker and isn't published (P-31). Duplicating its protocol keeps it
   hidden. Show restores it with its history (P-20).
@@ -109,6 +111,10 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
   imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).
+
+## Linking targets
+- **P-34** *(later)* Linking targets across protocols, for example with tags or categories, so that statistics can
+  combine them. Until then, each protocol's targets are separate (P-5).
 
 ## Open questions
 - P-8: the starter protocol's description.

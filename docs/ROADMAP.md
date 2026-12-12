@@ -110,6 +110,8 @@ exceeded.
 
 ## Later
 - **M8: Theme editor and user themes.** Salvage from `archive/theme-js-2024` (see PRODUCT.md, Theming).
+- **Linking targets across protocols** (P-34): tags or categories, so that statistics can combine targets from several
+  protocols, which are separate since [ADR 0033](decisions/0033-targets-per-protocol.md).
 - **M9: Monetization.** Ads or paid sync, decided from usage data.
 - **Performance, measure first:** React Compiler or list virtualisation only if profiling shows a need; real-user Web
   Vitals through the M5 error tracker if its free tier covers it; build-time prerendering of public pages only if M7

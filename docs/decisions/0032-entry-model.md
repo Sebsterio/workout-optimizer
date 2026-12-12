@@ -1,7 +1,8 @@
 # 0032. The entry model: lines, a planned or done level, and the protocol additions
 
 - Date: 2026-12-05
-- Status: Accepted
+- Status: Accepted. Superseded in part by [0033](0033-targets-per-protocol.md): the rules that existed because
+  another protocol could hold the same target.
 - Supersedes in part: [0020](0020-sync-per-record.md) (the wire format's record names, and the shapes of the log
   entry, the program and the published copy), [0021](0021-database-mongodb.md) (the collection names, and the
   `programs`, `logEntries` and `publicPrograms` rows) and [0022](0022-state-dexie.md) (step 10's "one value per
@@ -73,7 +74,7 @@ EntryLevel = {
   checkbox stores nothing *(derived)*.
 - **A line keeps the values of metrics removed later** (M-21), stored but not shown, until its entry is saved again.
   Save writes only the values of the current protocol's metrics, so a line holds at most 3 values, like a target's
-  metrics (P-27; user, 2026-12-05). A value that another protocol's copy of the target still uses goes too. Untouched
+  metrics (P-27; user, 2026-12-05). Untouched
   entries, their cells and their tails don't change. This closes #128, which proposed a cap of 4, the metric cap then.
 - **The level is a snapshot** (M-21). Tapping a level (M-12) writes the level's id and its current intensity and
   recovery; saving Custom (M-15) writes the two numbers and no id. Other writes keep the snapshot as stored: Duplicate
@@ -83,9 +84,10 @@ EntryLevel = {
     planned level, custom or not, stays planned after its day (M-12; *derived*).
   - The modal marks the selected level by `levelId` (M-21), so two levels with equal intensities can't both look
     selected.
-  - When the target has no level with that id (deleted later, or missing from this protocol's copy of the target), the
-    modal shows the level as Custom, prefilled with its snapshot. Saving without changes keeps it as stored, `levelId`
-    included, because the same target in another protocol may still have that level (user, 2026-12-05).
+  - When the target has no level with that id (deleted later), the modal shows the level as Custom, prefilled with its
+    snapshot. Saving without changes keeps it as stored, `levelId` included (user, 2026-12-05). *(The original reason,
+    that the same target in another protocol might still have that level, went with
+    [0033](0033-targets-per-protocol.md).)*
 - **No level is `null`,** never intensity 0: intensity 0 is a valid level (P-28).
 - **Details and level are independent** ([general.md](../spec/general.md#two-independent-systems)). The lines' `done`
   and `level.done` are separate fields, and no write derives one from the other: ticking a line leaves the level alone,
