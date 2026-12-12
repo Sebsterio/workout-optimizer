@@ -64,7 +64,7 @@ const clickBeforeRender = async (read, cell) => {
 	try {
 		await read.releaseUnrendered();
 		nothingOpen();
-		cell.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+		cell.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true, cancelable: true }));
 		// Time for a second read, which must not happen, and its render
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	} finally {
