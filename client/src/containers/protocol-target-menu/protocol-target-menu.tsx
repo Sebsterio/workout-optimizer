@@ -10,7 +10,7 @@ import { Button, Heading, Menu, Row, Stack } from "@/components";
 import { cleanText } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
-import { validateTarget } from "./protocol-target-menu.utils";
+import { renewRetypedIds, validateTarget } from "./protocol-target-menu.utils";
 import type { Level, Metric } from "./protocol-target-menu.utils";
 
 /** Everything a tab can use; each tab's component takes the part it needs. */
@@ -95,7 +95,13 @@ const ProtocolTargetMenu = ({
 		// The id stays, so the target's entries stay with it. The fields the menu doesn't edit (hidden) come from the
 		// target as saved now, so a Hide made meanwhile (another tab, a sync) isn't undone
 		const live = protocol.targets.find((f) => f.id === target.id) ?? target;
-		const newTarget: Target = { ...live, name, levels, metrics, icon };
+		const newTarget: Target = {
+			...live,
+			name,
+			levels,
+			metrics: renewRetypedIds(live.metrics, metrics),
+			icon,
+		};
 		if (description) newTarget.description = description;
 		else delete newTarget.description;
 		if (isNew && protocol.targets.length >= MAX_TARGETS)

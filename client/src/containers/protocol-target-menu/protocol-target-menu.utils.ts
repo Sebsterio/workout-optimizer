@@ -91,6 +91,17 @@ export const withType = (metric: Metric, type: Metric["type"]): Metric =>
 		? { id: metric.id, label: metric.label, type, default: false }
 		: { id: metric.id, label: metric.label, type, default: 1 };
 
+/**
+ * The edited metrics, where a metric whose type differs from its saved version gets a new id, so the values stored
+ * under the old type count as a removed metric's (P-27, M-21). Compared at Save, so switching a type and back keeps
+ * the id.
+ */
+export const renewRetypedIds = (saved: Metric[], edited: Metric[]): Metric[] =>
+	edited.map((metric) => {
+		const before = saved.find((m) => m.id === metric.id);
+		return before && before.type !== metric.type ? { ...metric, id: newLocalId() } : metric;
+	});
+
 // Whether a list of names, compared as the records store them (trimmed), repeats one
 const hasRepeat = (names: string[]) => new Set(names.map((n) => n.trim())).size < names.length;
 
