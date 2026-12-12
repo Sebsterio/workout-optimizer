@@ -91,7 +91,10 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	await expect(protocols.row("Standard protocol (copy)")).toHaveCount(0);
 });
 
-test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one isn't brought back by the other", async ({ page, context }) => {
+test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one isn't brought back by the other", async ({
+	page,
+	context,
+}) => {
 	const account = new AccountPage(page);
 	await account.goto();
 	await account.continueAsGuest();
@@ -120,7 +123,9 @@ test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one
 	await here.targetDescription().fill("My draft");
 	await there.archiveTarget("arms");
 	await here.targetSaveButton.click();
-	await here.expectAlert("This target was removed in another tab or on another device. Nothing was changed.");
+	await here.expectAlert(
+		"This target was removed in another tab or on another device. Nothing was changed."
+	);
 	await expect(here.targetDescription()).toHaveValue("My draft");
 	// The editor was blocked during the save; the keyboard is back where it was
 	await expect(here.targetSaveButton).toBeFocused();

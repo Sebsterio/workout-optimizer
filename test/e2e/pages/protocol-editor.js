@@ -21,7 +21,9 @@ export class ProtocolEditor {
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
 		this.publishButton = page.getByRole("button", { name: /^(Publish|Publishing|Published)$/ });
 		// Inside the "Edit Target" modal
-		this.targetSaveButton = page.locator(".modal").getByRole("button", { name: "Save", exact: true });
+		this.targetSaveButton = page
+			.locator(".modal")
+			.getByRole("button", { name: "Save", exact: true });
 	}
 
 	// A full page load of the editor for `protocolId`
