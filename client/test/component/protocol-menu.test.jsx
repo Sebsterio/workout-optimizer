@@ -93,7 +93,7 @@ describe("Protocol editor", () => {
 		);
 	});
 
-	it("P-15: keeps unsaved input in the name field when a target is edited", async () => {
+	it("keeps unsaved input in the name field when a target is edited", async () => {
 		await renderEditor();
 		await userEvent.type(screen.getByLabelText("Protocol Name:"), " draft");
 		const arm = screen.getByText("arms").closest(".snippet");
